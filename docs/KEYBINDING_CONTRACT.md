@@ -67,6 +67,7 @@ Code and configuration always use the English notation above. Everything shown t
 - `compose_hover_text` / `compose_hover_text_for_intent`: tooltip line `Shortcut: …`.
 - `compose_menu_label(label, shortcut)`: menu text `Label (Strg+Z)`.
 - `format_shortcut_label` / `compose_action_label`: compact `Label [Strg+R]`.
+- `humanize_key_group(keys)`: related keys as one group for key lines; shared modifiers are named once (`Strg+Links/Rechts`, `Strg++/-/0`), all four arrows with the same modifiers become `Pfeile` (`Strg+Shift+Pfeile`).
 
 All of them also take several alternatives (a tuple of shortcuts, unbound `None` entries left out), shown as `Strg+Entf oder Strg+Rücktaste`; `compose_hover_text_for_intent(intent=(a, b))` resolves one key per intent.
 

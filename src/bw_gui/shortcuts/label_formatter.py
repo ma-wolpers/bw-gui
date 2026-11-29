@@ -107,6 +107,29 @@ def humanize_shortcut(shortcut: KeySpec | str | None) -> str:
     return _normalize_display_text(text)
 
 
+_ARROW_KEYS = frozenset({"Left", "Right", "Up", "Down"})
+
+
+def humanize_key_group(keys: Sequence[KeySpec | None]) -> str:
+    """Readable label of related keys shown as one group in a key line (``"Strg+Links/Rechts"``).
+
+    Keys with the same modifiers name them once (``"Strg++/-/0"``); all four
+    arrow keys with the same modifiers become ``"Pfeile"`` (``"Strg+Shift+Pfeile"``).
+    Keys with different modifiers are joined in full (``"Links/Strg+Rechts"``).
+    ``None`` entries (unbound intents) are left out; no keys give ``""``.
+    """
+    parts = [key.notation_parts() for key in keys if key is not None]
+    if not parts:
+        return ""
+    modifiers = {part[:-1] for part in parts}
+    if len(modifiers) != 1:
+        return "/".join(_display_parts(list(part)) for part in parts)
+    prefix = list(next(iter(modifiers)))
+    tokens = [part[-1] for part in parts]
+    names = "Pfeile" if len(tokens) == 4 and set(tokens) == _ARROW_KEYS else "/".join(_display_parts([token]) for token in tokens)
+    return _display_parts(prefix + [names])
+
+
 ShortcutHint = KeySpec | str | Sequence[KeySpec | str | None] | None
 """One shortcut, or several alternatives (``(Ctrl+Delete, Ctrl+Backspace)``)."""
 

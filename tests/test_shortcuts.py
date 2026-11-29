@@ -83,6 +83,23 @@ def test_display_is_german_while_notation_stays_english():
         assert humanize_shortcut(notation) == shown
 
 
+def test_humanize_key_group_names_shared_modifiers_once_and_all_arrows_as_pfeile():
+    from bw_gui.contracts import KeySpec
+    from bw_gui.shortcuts import humanize_key_group
+
+    def group(*notations):
+        return humanize_key_group([None if notation is None else KeySpec.parse(notation) for notation in notations])
+
+    assert group("Left", "Right") == "Links/Rechts"
+    assert group("Ctrl+Up", None, "Ctrl+Down") == "Strg+Hoch/Runter"
+    assert group("Ctrl++", "Ctrl+-", "Ctrl+0") == "Strg++/-/0"
+    assert group("Ctrl+Shift+Left", "Ctrl+Shift+Right", "Ctrl+Shift+Up", "Ctrl+Shift+Down") == "Strg+Shift+Pfeile"
+    assert group("Left", "Right", "Up", "Down") == "Pfeile"
+    assert group("Left", "Ctrl+Right") == "Links/Strg+Rechts"
+    assert group("Down (tolerate: Shift)") == "Runter"
+    assert group(None) == "" and group() == ""
+
+
 def test_compose_menu_label_appends_shortcut_in_parentheses():
     from bw_gui.shortcuts import compose_menu_label
 

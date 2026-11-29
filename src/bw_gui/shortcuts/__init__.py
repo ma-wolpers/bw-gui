@@ -6,6 +6,7 @@ from .label_formatter import (
 	compose_hover_text_for_intent,
 	compose_menu_label,
 	format_shortcut_label,
+	humanize_key_group,
 	humanize_shortcut,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
 	"compose_hover_text_for_intent",
 	"compose_menu_label",
 	"format_shortcut_label",
+	"humanize_key_group",
 	"humanize_shortcut",
 ]
