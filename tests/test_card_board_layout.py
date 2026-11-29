@@ -181,6 +181,22 @@ def test_locked_row_has_no_plus_boxes_no_slots_and_no_placeholder():
     assert slot_at(layout, (open_cell.box[0] + open_cell.box[2]) / 2, open_cell.box[1] + 2) is not None
 
 
+def test_locked_lane_locks_only_that_cell_of_the_row():
+    lanes = (BoardLane("left", "Inhalt"), BoardLane("ideas", "Ideen", LaneKind.CARDS_TEXT, placeholder="Idee …"))
+    row = BoardRow("head", "Sequenz", {"left": (BoardCard("z", "Ziel"),)}, locked_lanes=frozenset({"ideas"}))
+    layout = compute_layout((row,), lanes, 900, line_height=LINE, wrapper=TextWrapper(_measure), badge_width=_measure)
+
+    ideas = layout.cells[BoardCell("head", "ideas")]
+    assert ideas.locked and ideas.add_box is None
+    assert ideas.is_placeholder and ideas.text_lines == ("",)  # kein Platzhalter
+    x0, y0, x1, y1 = ideas.box
+    assert slot_at(layout, (x0 + x1) / 2, (y0 + y1) / 2) is None
+    left = layout.cells[BoardCell("head", "left")]
+    assert not left.locked and left.add_box is not None  # die übrigen Spalten bleiben offen
+    assert row.lane_locked("ideas") and not row.lane_locked("left")
+    assert BoardRow("x", "X", locked=True).lane_locked("left")  # gesperrte Zeile sperrt jede Spalte
+
+
 def test_row_action_button_sits_below_the_label_and_is_hit_first():
     plain = _layout((BoardRow("r", "Sprosse 3\n??"),))
     with_action = _layout((BoardRow("r", "Sprosse 3\n??", action="→ Einheit"),))

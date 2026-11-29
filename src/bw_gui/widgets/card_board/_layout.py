@@ -122,7 +122,7 @@ class CardBox:
 class CellBox:
     """One cell: its box, its cards, its "+" box and (text-holding lanes) its text area and lines.
 
-    ``locked`` cells (of a locked row) have no "+" box and take no drop.
+    ``locked`` cells (`BoardRow.lane_locked`: a locked row or a locked lane) have no "+" box and take no drop.
     ``text_box`` is the part of the cell that shows (and edits) the free text:
     the whole cell in a ``TEXT`` lane, the part below the cards in a
     ``CARDS_TEXT`` lane, ``None`` in a ``CARDS`` lane.
@@ -217,7 +217,7 @@ def compute_layout(
     """Lay out all rows top to bottom; every cell spans its row's full height.
 
     A cell stacks, top to bottom: its cards (card-holding lanes), its "+" box
-    (not in locked rows) and its text (text-holding lanes). An empty ``CARDS``
+    (not in locked cells) and its text (text-holding lanes). An empty ``CARDS``
     cell gets a full-width "+" box, every other card stack a small one.
 
     Args:
@@ -275,7 +275,7 @@ def compute_layout(
                                               divider_y)  # fmt: skip
                     keys.append(card.key)
                     stack_bottom, top = bottom, bottom + GAP
-                if not row.locked:
+                if not row.lane_locked(lane.key):
                     small = keys or draft_at >= 0 or lane_holds_text(lane.kind)
                     right = x0 + line_height + 2 * CARD_PAD_X if small else x1
                     add_box = (x0, top, right, top + (line_height + 2 if small else line_height + 2 * CARD_PAD_Y))
@@ -285,7 +285,7 @@ def compute_layout(
             lines, is_placeholder = (), False
             if lane_holds_text(lane.kind):
                 text = row.texts.get(lane.key, "")
-                shown = text or ("" if row.locked else placeholders.get(lane.key, ""))
+                shown = text or ("" if row.lane_locked(lane.key) else placeholders.get(lane.key, ""))
                 lines, is_placeholder = wrapper.wrap(shown, int(x1 - x0 - 2 * CARD_PAD_X)), not text
                 text_y0 = stack_bottom
                 bottoms.append(text_y0 + 2 * PAD + max(2, len(lines)) * line_height + 2 * CARD_PAD_Y)
@@ -295,7 +295,7 @@ def compute_layout(
             cell = BoardCell(row.key, lane.key)
             text_box = (lane.x0, text_y0, lane.x1, row_bottom) if text_y0 is not None else None
             cells[cell] = CellBox(cell, lane.kind, (lane.x0, y, lane.x1, row_bottom), keys, add_box, lines,
-                                  is_placeholder, row.locked, text_box)  # fmt: skip
+                                  is_placeholder, row.lane_locked(lane.key), text_box)  # fmt: skip
         rows_out.append(RowBox(row.key, y, row_bottom, label_lines, row.tint, row.action, action_box))
         y = row_bottom
     right = lane_boxes[-1].x1 if lane_boxes else float(LABEL_WIDTH)

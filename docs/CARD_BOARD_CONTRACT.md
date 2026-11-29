@@ -23,6 +23,9 @@ ordered stack of cards per row, a `TEXT` lane one free text per row, a `CARDS_TE
   rows in **display order** (top first). `label` may contain `\n` (first line primary, others muted).
   A **locked** row takes nothing new: no "+" boxes, no drop slots, its `TEXT` cells show no
   placeholder and open no editor; its cells stay selectable with the cursor.
+  `locked_lanes` (frozenset of lane keys) locks only those cells of the row in the same way; the
+  one rule is `BoardRow.lane_locked(lane_key)` (row locked **or** lane listed), read once by the
+  layout for `CellBox.locked`.
   `action` (text) shows a small button in the row-label column below the label; the row grows to
   fit it. Its look (fill, outline, text tokens) is the one `_ROW_ACTION_LOOK` entry in `_render.py`.
 - `BoardCard(key, text, badge=None, tone=CardTone.NORMAL, note=None)` – `key` unique across the board; `badge`

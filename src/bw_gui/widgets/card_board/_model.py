@@ -128,6 +128,9 @@ class BoardRow:
             label (e.g. ``"→ Einheit"``). A click reports the row key through
             ``on_row_action``; what it does is the consumer's business.
             ``None`` (default) shows no button.
+        locked_lanes: Lane keys whose cells in this row are locked like the
+            cells of a locked row, while the other lanes stay open (e.g. a
+            header row that holds no notes). Ignored when ``locked`` is set.
     """
 
     key: str
@@ -137,6 +140,22 @@ class BoardRow:
     tint: RowTint | None = None
     locked: bool = False
     action: str | None = None
+    locked_lanes: frozenset[str] = frozenset()
+
+    def lane_locked(self, lane_key: str) -> bool:
+        """Whether the cell of *lane_key* in this row takes nothing new -- the one lock rule.
+
+        A cell is locked when its whole row is locked or its lane is listed in
+        ``locked_lanes``. Layout, hit test, drop slots and the text editor all
+        read the resulting ``CellBox.locked``.
+
+        Args:
+            lane_key: Key of the lane.
+
+        Returns:
+            ``True`` for a locked cell.
+        """
+        return self.locked or lane_key in self.locked_lanes
 
 
 @dataclass(frozen=True)

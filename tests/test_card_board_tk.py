@@ -205,6 +205,21 @@ def test_locked_row_text_cell_selects_but_does_not_edit(make_board):
     assert board.editing_cell is None
 
 
+def test_locked_lane_text_cell_selects_but_does_not_edit(make_board):
+    seen = []
+    board = make_board(on_cursor_change=seen.append)
+    row = BoardRow("head", "Sequenz", texts={"ideas": "fest"}, locked_lanes=frozenset({"ideas", "right"}))
+    board.set_rows((row,))
+    board.flush_now()
+    x0, y0, x1, y1 = board._layout.cells[BoardCell("head", "ideas")].box
+    _event(board, "<ButtonPress-1>", int((x0 + x1) / 2), int((y0 + y1) / 2))
+    assert seen == [BoardCell("head", "ideas")]
+    assert board.editing_cell is None
+    assert board.draft_card(BoardSlot("head", "right", 0), on_done=print) is False  # gesperrte Kartenspalte
+    assert board.draft_card(BoardSlot("head", "left", 0), on_done=print) is True  # offene Spalte derselben Zeile
+    board.editor.cancel()
+
+
 def test_click_on_row_action_reports_the_row_and_uses_theme_tokens(make_board):
     from bw_gui.theming._theme_manager import get_theme
 
