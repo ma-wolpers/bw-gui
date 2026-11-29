@@ -1,5 +1,6 @@
 """Shared dialog services."""
 
+from .form_dialog import FormDialogService, FormField, FormSection
 from .service import (
 	ChoiceDialogService,
 	ChoiceOption,
@@ -22,6 +23,9 @@ __all__ = [
 	"ChoiceDialogService",
 	"ChoiceOption",
 	"FileDialogService",
+	"FormDialogService",
+	"FormField",
+	"FormSection",
 	"MessageDialogService",
 	"TextPromptDialogService",
 	"ScrollablePopupWindow",

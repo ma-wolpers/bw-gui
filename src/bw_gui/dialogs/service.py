@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -8,62 +8,27 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import simpledialog as _tk_simpledialog
 
-
-ModalCallback = Callable[[], Any]
-TextValidator = Callable[[str], "str | None"]
-"""Checks a prompt's text: an error message keeps the dialog open, ``None`` accepts it."""
-
-
-def _bind_dialog_keys(dialog: tk.Toplevel, *, on_enter: Callable[[], Any] | None, on_escape: Callable[[], Any]) -> None:
-    """Enter/Escape of a ``simpledialog`` dialog through a window binder (keyboard contract).
-
-    Replaces the raw ``<Return>``/``<Escape>`` bindings the stdlib puts on the dialog
-    toplevel (removed first: bw-gui owns the keyboard bindings of a toplevel tag). The
-    binder consumes the key, so Escape never reaches an application shortcut behind the
-    dialog. Like the former Tk bindings, both also work in the entry; Escape tolerates
-    additionally held Shift/Ctrl/Alt, Enter tolerates Shift.
-    """
-    from bw_gui.contracts.events import EventResult
-    from bw_gui.contracts.key_spec import Key, KeySpec, Mod
-    from bw_gui.runtime.shortcuts import WindowShortcutBinder
-
-    for sequence in ("<Return>", "<Escape>"):
-        dialog.unbind(sequence)
-
-    def _consume(action: Callable[[], Any]) -> Callable[[object], EventResult]:
-        def _handler(_event: object) -> EventResult:
-            action()
-            return EventResult.HANDLED
-
-        return _handler
-
-    binder = WindowShortcutBinder(dialog)
-    binder.bind(KeySpec(Key.ESCAPE, (), (Mod.CTRL, Mod.ALT, Mod.SHIFT)), _consume(on_escape),
-                binding_id="bw_gui.dialog.cancel", intent="bw_gui.dialog.cancel", allow_when_text_input=True)
-    if on_enter is not None:
-        binder.bind(KeySpec(Key.ENTER, (), (Mod.SHIFT,)), _consume(on_enter),
-                    binding_id="bw_gui.dialog.ok", intent="bw_gui.dialog.ok", allow_when_text_input=True)
+# Modal mechanics and the form dialog live in their own modules; the names stay
+# importable from here (existing consumers/tests import them from ``service``).
+from ._modal import ModalCallback, _bind_dialog_keys, _resolve_parent, _run_modal  # noqa: F401
+from .form_dialog import _PROMPT_WIDTH, FormField, FormSection, TextValidator, _FormDialog  # noqa: F401
 
 
-_PROMPT_WIDTH = 520
-"""Minimum width of the text prompt in pixels (also the prompt's wrap length plus padding)."""
-
-
-class _TextPromptDialog(_tk_simpledialog.Dialog):
-    """Roomy one-line text prompt: wide entry, inline validation, themed OK/Abbrechen.
+class _TextPromptDialog(_FormDialog):
+    """Roomy one-line text prompt: the single-field case of `_FormDialog`.
 
     Replaces the stdlib ``_QueryString`` (a cramped entry whose validation errors
-    opened a second popup). Built on ``simpledialog.Dialog`` for the modal mechanics
-    (transient, grab, ``wait_window``) like ``_ChoiceDialog``. Enter/Escape go through
-    the window binder (``_bind_dialog_keys``), so Escape never leaks to shortcuts
-    behind the dialog. A rejected text shows its message in a `FieldErrorLabel`
-    below the entry; the next edit clears it. The window can be widened (the entry
-    grows with it), never made narrower than `_PROMPT_WIDTH`.
+    opened a second popup). Layout, Enter/Escape, inline validation (`FieldErrorLabel`
+    below the entry, cleared by the next edit) and the minimum width `_PROMPT_WIDTH`
+    all come from `_FormDialog`; this class only maps the classic ``askstring``
+    signature onto one full-width field with the prompt as intro text.
 
     Attributes:
         entry: The ttk entry (tests, initial focus).
         result: Accepted text, ``None`` until OK succeeds.
     """
+
+    _FIELD_KEY = "text"
 
     def __init__(
         self,
@@ -75,7 +40,7 @@ class _TextPromptDialog(_tk_simpledialog.Dialog):
         show: str | None = None,
         parent: Any = None,
     ) -> None:
-        """Store the content, then let ``simpledialog.Dialog`` build and run the modal window.
+        """Build the one-field form and run it modally.
 
         Args:
             title: Window title.
@@ -85,99 +50,25 @@ class _TextPromptDialog(_tk_simpledialog.Dialog):
             show: Mask character (e.g. ``"*"``), as in the stdlib ``askstring``.
             parent: Parent window; defaults to Tk's default root.
         """
-        self._prompt_text, self._validate_text = prompt, validate
-        self._initial_value, self._show_char = initialvalue, show
-        super().__init__(_resolve_parent(parent), title)
+        field = FormField(self._FIELD_KEY, "", initialvalue or "", validate, show)
+        super().__init__(title, (FormSection(None, (field,)),), intro=prompt, parent=parent)
 
-    def body(self, master: Any) -> Any:
-        """Prompt, entry and the (hidden) error line; the entry gets the initial focus."""
-        from tkinter import font as tkfont
-
-        from bw_gui.widgets.field_error import FieldErrorLabel
-
-        self._body_frame = master
-        content = ttk.Frame(master, padding=(18, 16, 18, 4))
-        content.pack(fill="both", expand=True)
-        ttk.Label(content, text=self._prompt_text, justify="left", wraplength=_PROMPT_WIDTH - 36).pack(
-            anchor="w", fill="x", pady=(0, 8)
-        )
-        base = tkfont.nametofont("TkDefaultFont")
-        self._entry_font = tkfont.Font(font=base)
-        self._entry_font.configure(size=int(base.cget("size")) + (1 if int(base.cget("size")) >= 0 else -1))
-        self._text_var = tk.StringVar(master, value=self._initial_value or "")
-        chars = max(20, (_PROMPT_WIDTH - 36) // max(1, self._entry_font.measure("0")))  # entry asks for the width
-        self.entry = ttk.Entry(content, textvariable=self._text_var, font=self._entry_font, width=chars)
-        if self._show_char is not None:
-            self.entry.configure(show=self._show_char)
-        self.entry.pack(fill="x", ipady=4)
-        self._error = FieldErrorLabel(content, wraplength=_PROMPT_WIDTH - 36, pady=(6, 0))
-        self._text_var.trace_add("write", lambda *_args: self._error.show(None))
-        if self._initial_value:
-            self.entry.select_range(0, "end")
-            self.entry.icursor("end")
-        return self.entry
-
-    def buttonbox(self) -> None:
-        """OK (primary) and Abbrechen right-aligned; Enter/Escape on the window binder."""
-        self._body_frame.pack_configure(fill="both", expand=True, padx=0, pady=0)
-        box = ttk.Frame(self, padding=(18, 10, 18, 16))
-        ttk.Button(box, text="Abbrechen", command=self.cancel, style="SecondaryAction.TButton").pack(side="right")
-        ttk.Button(box, text="OK", command=self.ok, style="PrimaryAction.TButton").pack(side="right", padx=(0, 8))
-        box.pack(fill="x")
-        _bind_dialog_keys(self, on_enter=self.ok, on_escape=self.cancel)
-        self.resizable(True, False)
-        self.update_idletasks()
-        self.minsize(max(_PROMPT_WIDTH, self.winfo_reqwidth()), self.winfo_reqheight())
+    @property
+    def entry(self) -> ttk.Entry:
+        """The prompt's only entry."""
+        return self.entries[self._FIELD_KEY]
 
     @property
     def error_message(self) -> str:
         """Validation message currently shown below the entry (``""`` when none)."""
-        return self._error.message
+        return self.error_message_for(self._FIELD_KEY)
 
     def validate(self) -> int:
-        """Run the caller's validator; an error is shown inline and keeps the dialog open.
-
-        Returns:
-            ``1`` to accept (``result`` holds the text), ``0`` to stay open.
-        """
-        text = self.entry.get()
-        error = self._validate_text(text) if self._validate_text is not None else None
-        if error:
-            self._error.show(error)
-            self.entry.focus_set()
-            return 0
-        self.result = text
-        return 1
-
-
-def _resolve_parent(parent: object | None) -> object | None:
-    if parent is not None:
-        return parent
-    return tk._default_root
-
-
-def _run_modal(parent: object | None, title: str, callback: ModalCallback) -> Any:
-    """Run a blocking native dialog as a modal invocation on the overlay stack.
-
-    Native message/file dialogs have no Tk toplevel, so they are registered as
-    ``MODAL_DIALOG`` with ``toplevel=None`` for exactly the duration of the call
-    (OVERLAY_STACK_CONTRACT.md); a parent's own ``_run_modal_dialog_call`` tracking
-    still runs as before.
-    """
-    from bw_gui.runtime.overlay_stack import OverlayCategory, register_overlay
-
-    resolved_parent = _resolve_parent(parent)
-    anchor = getattr(resolved_parent, "tk_root", resolved_parent)
-    invocation = None
-    if isinstance(anchor, tk.Misc):
-        invocation = register_overlay(anchor, OverlayCategory.MODAL_DIALOG, toplevel=None)
-    try:
-        if resolved_parent is not None and hasattr(resolved_parent, "_run_modal_dialog_call"):
-            return resolved_parent._run_modal_dialog_call(title, callback)
-        return callback()
-    finally:
-        if invocation is not None:
-            invocation.remove()
+        """Like `_FormDialog.validate`, but ``result`` is the plain text instead of a dict."""
+        accepted = super().validate()
+        if accepted:
+            self.result = self.result[self._FIELD_KEY]
+        return accepted
 
 
 class MessageDialogService:
