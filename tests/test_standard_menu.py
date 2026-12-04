@@ -37,3 +37,34 @@ def test_standard_menu_rejects_duplicate_keys():
             file_section=section_spec("file", _items),
             extra_sections=(section_spec("file", _items),),
         )
+
+
+class _FakeWindow:
+    """Nur die zwei Aktionen, die der Datei-Provider von BwBaseWindow anhängt."""
+
+    def open_settings(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def test_file_provider_ends_with_settings_then_quit():
+    from bw_gui.runtime.base_window import BwBaseWindow
+
+    window = _FakeWindow()
+    items = BwBaseWindow._make_file_provider(window, _items)()
+    assert [(item.type, item.label) for item in items] == [
+        ("command", "X"),
+        ("separator", ""),
+        ("command", "Einstellungen"),
+        ("command", "Beenden"),
+    ]
+    assert items[-1].command == window.close and items[-2].command == window.open_settings
+
+
+def test_file_provider_without_program_items_has_no_separator():
+    from bw_gui.runtime.base_window import BwBaseWindow
+
+    items = BwBaseWindow._make_file_provider(_FakeWindow(), None)()
+    assert [item.label for item in items] == ["Einstellungen", "Beenden"]

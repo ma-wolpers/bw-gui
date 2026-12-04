@@ -86,7 +86,7 @@ if __name__ == "__main__":
 
 That's it. You get:
 - A themed window (default: `mono_day`)
-- A **Datei** menu with a "Einstellungen…" item (calls `open_settings()`, a no-op by default)
+- A **Datei** menu ending with "Einstellungen" (calls `open_settings()`, a no-op by default) and "Beenden" (calls `close()`, the same path as the window's close button)
 - An **Ansicht** menu with a theme-switcher for all 10 built-in themes
 
 ---
@@ -112,8 +112,7 @@ class MyApp(BwBaseWindow):
         return [
             MenuItem(type="command", label="Öffnen…",   command=self._on_open),
             MenuItem(type="command", label="Speichern", command=self._on_save),
-            MenuItem(type="separator"),
-            MenuItem(type="command", label="Beenden",   command=self.close),
+            # "Einstellungen" and "Beenden" are appended by BwBaseWindow.
         ]
 
     def _edit_items(self):

@@ -4,7 +4,9 @@
 typing, Backspace/Delete, arrows, Home/End (with Shift), copy/cut/paste, and undo/redo
 that restores the cursors. While inactive the widget behaves natively; only undo/redo
 always pass through the controller, because undoing back into a multi-cursor edit
-restores its cursors and reactivates the mode.
+restores its cursors and reactivates the mode. The keys of undo, redo, copy, cut, paste
+and select all come from ``MULTICURSOR_COMMANDS``; :meth:`MultiCursorController.invoke`
+runs the same commands from a menu.
 
 The regions are offsets, valid for exactly one text state. Any change the controller did
 not make itself (:meth:`MultiCursorController.sync`) ends the mode.
@@ -18,7 +20,7 @@ from typing import Any, Callable, Sequence
 
 from bw_gui.contracts.key_event import KeyEvent
 from bw_gui.contracts.key_modifiers import KeyModifiers
-from bw_gui.contracts.key_spec import Key, KeySpec
+from bw_gui.contracts.key_spec import Key
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.multicursor import (
     Edit,
@@ -33,6 +35,7 @@ from bw_gui.contracts.multicursor import (
     region_at,
     regions_after,
 )
+from bw_gui.contracts.multicursor_commands import MULTICURSOR_COMMANDS, multicursor_command
 from bw_gui.contracts.multicursor_history import CursorHistory, TxRecord, text_digest
 
 from .clipboard import TextClipboard, TkTextClipboard
@@ -44,6 +47,9 @@ from .widget_keys import WidgetShortcutBinder, on_key
 _WHITESPACE_KEYS = {Key.SPACE: " ", Key.ENTER: "\n", Key.TAB: "\t"}
 _WORD_MOTION_KEYS = {Key.LEFT, Key.RIGHT, Key.UP, Key.DOWN, Key.HOME, Key.END}
 _PAGE_KEYS = {Key.PAGE_UP, Key.PAGE_DOWN}
+_NATIVE_EVENTS = {"copy": "<<Copy>>", "cut": "<<Cut>>", "paste": "<<Paste>>", "select_all": "<<SelectAll>>"}
+"""Virtual events of the ``Text`` class binding for the commands whose key falls through
+to it; ``invoke`` generates them so a menu item does what the key does."""
 
 
 class MultiCursorController:
@@ -71,16 +77,20 @@ class MultiCursorController:
         bind_click(self._text, self._on_plain_click)
         on_key(self._text, self._on_key)
         binder = WidgetShortcutBinder(self._text)
-        rows: list[tuple[Sequence[KeySpec] | KeySpec, str, Callable[[Any], object]]] = [
-            (KeySpec.parse("Ctrl+Z"), "undo", lambda _e: self.undo()),
-            ([KeySpec.parse("Ctrl+Y"), KeySpec.parse("Ctrl+Shift+Z")], "redo", lambda _e: self.redo()),
-            (KeySpec.parse("Ctrl+C"), "copy", lambda _e: self._copy()),
-            (KeySpec.parse("Ctrl+X"), "cut", lambda _e: self._cut()),
-            (KeySpec.parse("Ctrl+V"), "paste", lambda _e: self._paste()),
-            (KeySpec.parse("Ctrl+A"), "select_all", lambda _e: self._leave_for_native()),
-        ]
-        for spec, name, handler in rows:
-            binder.bind(spec, handler, binding_id=f"multicursor.{name}", intent=f"multicursor.{name}", allow_when_text_input=True)
+        self._command_handlers: dict[str, Callable[[], EventResult | None]] = {
+            "undo": self.undo,
+            "redo": self.redo,
+            "copy": self._copy,
+            "cut": self._cut,
+            "paste": self._paste,
+            "select_all": self._leave_for_native,
+        }
+        for command in MULTICURSOR_COMMANDS:
+            handler = self._command_handlers[command.name]  # KeyError: table and handlers drifted apart
+            binder.bind(
+                command.keys, lambda _e, run=handler: run(), binding_id=f"multicursor.{command.name}",
+                intent=f"multicursor.{command.name}", allow_when_text_input=True,
+            )
         self._binder = binder
 
     # Public API --------------------------------------------------------------------------
@@ -137,6 +147,25 @@ class MultiCursorController:
         self._view.hide()
         self._history.reset()
         self._text.edit_reset()
+
+    def invoke(self, name: str) -> None:
+        """Run the editing command *name* from outside a key press (e.g. a menu item).
+
+        Runs exactly the handler the command's key runs (``MULTICURSOR_COMMANDS``). Where
+        the key would fall through to the ``Text`` class binding (copy/cut/paste while
+        inactive, select all always), the matching virtual event is generated instead, so
+        key and menu behave the same. The focus is not moved; the caller focuses the
+        widget first if it should end up there. Contract: ``docs/MULTICURSOR_CONTRACT.md``,
+        "Commands for menus".
+
+        Raises:
+            ValueError: *name* is not a command of ``MULTICURSOR_COMMANDS``.
+        """
+        handler = self._command_handlers.get(name)
+        if handler is None:
+            multicursor_command(name)  # raises the ValueError naming the known commands
+        if handler() is None:
+            self._text.event_generate(_NATIVE_EVENTS[name])
 
     def undo(self) -> EventResult:
         return self._history_step(self._text.edit_undo, self._history.match_undo)

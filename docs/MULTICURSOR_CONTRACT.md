@@ -8,7 +8,8 @@
 | `contracts/multicursor_history.py` | `CursorHistory`: cursor records matched by text content |
 | `runtime/multicursor_text.py` | `TextSurface`: offsets, motion, transaction |
 | `runtime/multicursor_view.py` | selection tag, caret bars, scroll hook |
-| `runtime/multicursor.py` | `MultiCursorController`: gestures, keys, mode, undo/redo |
+| `contracts/multicursor_commands.py` | `MULTICURSOR_COMMANDS`: names and keys of undo, redo, cut, copy, paste, select all (pure, no Tk) |
+| `runtime/multicursor.py` | `MultiCursorController`: gestures, keys, mode, undo/redo, `invoke` for menus |
 
 ## Gestures
 
@@ -34,6 +35,19 @@
 The consumer binds what belongs to its own key registry: `add_cursor(±1)` (e.g. Ctrl+Alt+↑/↓) and `handle_escape()`, which returns `True` when the mode consumed the key. Escape order: multi-cursor first, then the consumer's own uses.
 
 A consumer shortcut on a key the controller also uses (↑/↓, Tab, Enter, a character) must declare `applies_when=lambda _e: not controller.is_active()`. An executed widget shortcut suppresses `on_key` even if it returns `None` (`KEYBINDING_CONTRACT.md`), so the controller would never see the key.
+
+## Commands for menus
+
+`contracts/multicursor_commands.py` holds `MULTICURSOR_COMMANDS`: the names and keys of undo, redo, cut, copy, paste and select all. It is the one source for the controller's bindings and for the key a consumer shows next to the same command in a menu (`compose_menu_label(label, command.primary_key)`). The table has no labels; consumers name the commands. `multicursor_command(name)` looks one up.
+
+`controller.invoke(name)` runs a command without a key press. Binding rules:
+
+- **Same path as the key.** `invoke` runs the handler the key runs. Where the key would fall through to the `Text` class binding (copy/cut/paste while inactive, select all always), `invoke` generates the matching virtual event (`<<Copy>>`, `<<Cut>>`, `<<Paste>>`, `<<SelectAll>>`) instead, so key and menu behave the same. On Windows, `<<Paste>>` replaces the selection, as Ctrl+V does.
+- **When to call:** from a UI callback such as a menu command, after `attach_multicursor` and while the `Text` exists. Not from inside an `apply_per_region`/`run_on_regions` plan, a `TextSurface` transaction or a drag callback; `invoke` is not re-entrant.
+- **Focus:** `invoke` never moves the focus. Virtual events reach the widget without focus; a consumer that wants the cursor visible afterwards focuses the widget **before** calling.
+- **Return value:** always `None` (`undo()`/`redo()` keep returning `EventResult`).
+- **Errors:** an unknown name raises `ValueError`. An empty undo/redo stack, nothing to copy and an empty or non-text clipboard are silent. A destroyed widget raises `TclError`.
+- **Not covered:** queries such as "can undo" or "has selection", widget `-state` (a consumer greys its menu items itself), new key bindings. On X11 Ctrl+A moves to the line start, so there key and menu differ for select all.
 
 ## Normalisation
 

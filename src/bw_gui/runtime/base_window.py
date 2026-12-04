@@ -18,9 +18,10 @@ Subclass, implement the three hooks, and call run()::
     if __name__ == "__main__":
         MyApp().run()
 
-BwBaseWindow automatically injects a ``Einstellungen`` item into the Datei menu
-(calling ``open_settings()``) and a theme radio group at the bottom of the
-Ansicht menu.
+BwBaseWindow automatically ends the Datei menu with ``Einstellungen`` (calling
+``open_settings()``) and ``Beenden`` (calling ``close()``, i.e. the normal close path
+with the ``on_close`` check), and adds a theme radio group at the bottom of the
+Ansicht menu. Programs therefore list neither item themselves.
 """
 
 from __future__ import annotations
@@ -136,8 +137,9 @@ class BwBaseWindow(TkRootHost):
     def build_menu(self) -> list:
         """Return program-specific ``MenuSectionSpec`` objects.
 
-        BwBaseWindow injects ``Einstellungen`` into the file section and theme
-        radios into the view section automatically — do not add them here.
+        BwBaseWindow appends ``Einstellungen`` and ``Beenden`` to the file
+        section and theme radios to the view section automatically — do not
+        add them here.
         """
         return []
 
@@ -172,19 +174,26 @@ class BwBaseWindow(TkRootHost):
     # ── Internal helpers ─────────────────────────────────────────────────────
 
     def _make_file_provider(self, user_provider):
-        """Wrap *user_provider* with a trailing ``Einstellungen`` command item.
+        """Wrap *user_provider* with the trailing ``Einstellungen`` and ``Beenden`` items.
 
         Returns a zero-argument callable suitable for ``section_spec()``.
         If the subclass supplied ``file`` section items they appear first,
-        followed by a separator and the settings entry.
+        followed by a separator, the settings entry and the quit entry -- in
+        this order, so ``Beenden`` is always the last item of the Datei menu.
+        ``Beenden`` runs ``close()``: the same path as the window's close
+        button, so an ``on_close`` check (e.g. unsaved changes) also applies.
+        Programs must not add their own ``Beenden``.
         """
         def items():
             """Yield the merged file-section menu items."""
             user_items = list(user_provider()) if user_provider is not None else []
-            settings_item = MenuItem(type="command", label="Einstellungen", command=self.open_settings)
+            closing_items = [
+                MenuItem(type="command", label="Einstellungen", command=self.open_settings),
+                MenuItem(type="command", label="Beenden", command=self.close),
+            ]
             if user_items:
-                return user_items + [MenuItem(type="separator"), settings_item]
-            return [settings_item]
+                return user_items + [MenuItem(type="separator"), *closing_items]
+            return closing_items
         return items
 
     def _make_view_provider(self, user_provider):
