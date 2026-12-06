@@ -10,7 +10,8 @@ This module is the single source for their look (``docs/THEME_CONTRACT.md``,
 
 * :data:`CLASSIC_WIDGET_TOKENS` -- Tk class name -> option (Tk database name) ->
   theme token. :data:`CLASSIC_WIDGET_CONSTANTS` holds the theme-independent
-  options of the same widgets (flat splitter handle).
+  options of the same widgets (flat splitter handle, the shared ``Text`` font
+  ``BwTextFont`` from ``_text_font`` instead of Tk's Courier).
 * :func:`apply_classic_widget_theme` -- called by ``configure_ttk_theme`` before
   the listener phase. It writes the table into Tk's option database (every
   widget created afterwards starts themed) and walks the existing widget tree:
@@ -30,6 +31,7 @@ from __future__ import annotations
 import tkinter as tk
 from typing import Any, Mapping
 
+from ._text_font import TEXT_FONT_NAME, ensure_text_font
 from ._theme_manager import get_theme
 
 __all__ = [
@@ -88,6 +90,7 @@ CLASSIC_WIDGET_TOKENS: dict[str, dict[str, str]] = {
 
 CLASSIC_WIDGET_CONSTANTS: dict[str, dict[str, str]] = {
     "Panedwindow": {"sashRelief": "flat"},  # no 3D bevel on the splitter handle
+    "Text": {"font": TEXT_FONT_NAME},  # not Tk's TkFixedFont (Courier New); see _text_font
 }
 
 # Values the table gave per (class, option) at the last switch: an option still
@@ -155,6 +158,7 @@ def apply_classic_widget_theme(widget: tk.Misc, theme_key: str | None = None) ->
     from ..runtime._tk_identity import interpreter_root  # late: runtime imports theming
 
     root = interpreter_root(widget)
+    ensure_text_font(root)  # the table names it; it must exist before any Text uses it
     table = _resolved_table(get_theme(theme_key))
     for cls, options in table.items():
         for option, value in options.items():

@@ -92,6 +92,17 @@ registered themes, including dark themes, with no branching in consumer code.
 - Guard: `tests/test_classic_widget_theme.py` discovers every classic widget class of `tkinter`, fails for a class missing from the table, checks every table option against the theme and, on win32, fails for any colour option still starting with `System`.
 - GRENZE: a classic widget created with a custom `class_=` is not matched by its class name (no program uses `class_=`, checked 2026-11-08).
 
+### Text field font
+
+**No text field keeps Tk's Courier.** A `tk.Text` without `font=` would show Tk's `TkFixedFont` (on Windows *Courier New*). `CLASSIC_WIDGET_CONSTANTS` gives every `Text` the named font `BwTextFont` instead (`theming/_text_font.py`, the single source):
+
+- `configure_ttk_theme` creates `BwTextFont` in the interpreter if it is missing (`ensure_text_font`; default **Consolas 10 pt**) before writing the table, so new `Text` widgets start with it and existing ones still on `TkFixedFont` take it at the next switch. A font set explicitly stays.
+- `set_text_font(widget, family, size)` reconfigures the named font; Tk redraws every `Text` using it at once (no listener, no walk). A family that is not installed falls back to `DEFAULT_TEXT_FONT_FAMILY`, then to Tk's fixed family; the size is clamped to `MIN_TEXT_FONT_SIZE..MAX_TEXT_FONT_SIZE` (8-20). A theme switch never resets the chosen font.
+- `TEXT_FONT_CHOICES` is the one list apps offer in their settings (Consolas, Cascadia Mono, Segoe UI, Calibri, Arial, Courier New); apps persist the choice themselves and call `set_text_font` on start and on change.
+- The font is created through Tk's `font create`, not `tkinter.font.Font(name=...)`: such a font is deleted when its Python object is garbage-collected.
+- GRENZE: named fonts live per Tk interpreter; `set_text_font` changes only the interpreter of the widget passed in.
+- Guard: `tests/test_text_font.py`.
+
 ## Theme lifecycle: listeners
 
 `configure_ttk_theme(root, theme_key)` first applies the ttk styles, then runs the theme listeners **exactly once** (`bw_gui.theming.register_theme_listener`, implemented in `_theme_listeners`).

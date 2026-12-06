@@ -53,6 +53,14 @@ from ._theme_manager import (
     tinted_foreground,
 )
 from ._theme_listeners import ThemeChange, register_theme_listener
+from ._text_font import (
+    DEFAULT_TEXT_FONT_FAMILY,
+    DEFAULT_TEXT_FONT_SIZE,
+    MAX_TEXT_FONT_SIZE,
+    MIN_TEXT_FONT_SIZE,
+    TEXT_FONT_CHOICES,
+    set_text_font,
+)
 from ._widget_utils import (
     canvas_domain_fill,
     canvas_domain_outline,
@@ -97,6 +105,13 @@ __all__ = [
     "theme_label_tinted",
     "theme_widget_border",
     "theme_listbox",
+    # Shared font of classic Text widgets (settings choice + live switch)
+    "set_text_font",
+    "TEXT_FONT_CHOICES",
+    "DEFAULT_TEXT_FONT_FAMILY",
+    "DEFAULT_TEXT_FONT_SIZE",
+    "MIN_TEXT_FONT_SIZE",
+    "MAX_TEXT_FONT_SIZE",
     # Canvas item drawing primitives
     "canvas_fill",
     "canvas_tinted_fill",
