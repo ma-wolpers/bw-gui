@@ -17,10 +17,14 @@ from bw_gui.theming import (
     MAX_TEXT_FONT_SIZE,
     MIN_TEXT_FONT_SIZE,
     TEXT_FONT_CHOICES,
+    TEXT_FONT_ITALIC_NAME,
+    TEXT_FONT_NAME,
     configure_ttk_theme,
+    normalize_text_font_choice,
     set_text_font,
+    text_font_char_width,
 )
-from bw_gui.theming._text_font import TEXT_FONT_NAME, ensure_text_font
+from bw_gui.theming._text_font import ensure_text_font
 
 _DARK, _LIGHT = "mono_night", "mono_day"
 
@@ -100,3 +104,29 @@ def test_unknown_family_falls_back(root):
 @pytest.mark.parametrize(("raw", "expected"), [(3, MIN_TEXT_FONT_SIZE), (99, MAX_TEXT_FONT_SIZE), ("x", DEFAULT_TEXT_FONT_SIZE), ("11.6", 12)])
 def test_size_is_clamped(root, raw, expected):
     assert set_text_font(root, DEFAULT_TEXT_FONT_FAMILY, raw)[1] == expected
+
+
+def test_italic_twin_follows_family_and_size(root):
+    family, size = set_text_font(root, "Courier New", 13)
+    italic = tkfont.Font(root=root, name=TEXT_FONT_ITALIC_NAME, exists=True)
+    assert (str(italic.cget("family")), int(italic.cget("size")), italic.cget("slant")) == (family, size, "italic")
+
+
+def test_char_width_grows_with_the_size(root):
+    set_text_font(root, DEFAULT_TEXT_FONT_FAMILY, MIN_TEXT_FONT_SIZE)
+    small = text_font_char_width(root)
+    set_text_font(root, DEFAULT_TEXT_FONT_FAMILY, MAX_TEXT_FONT_SIZE)
+    assert text_font_char_width(root) > small >= 1
+
+
+@pytest.mark.parametrize(
+    ("family", "size", "expected"),
+    [
+        (None, None, (DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE)),
+        ("segoe ui", 12, ("Segoe UI", 12)),
+        ("Wingdings", "x", (DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE)),
+        (42, 99, (DEFAULT_TEXT_FONT_FAMILY, MAX_TEXT_FONT_SIZE)),
+    ],
+)
+def test_normalize_choice_without_tk(family, size, expected):
+    assert normalize_text_font_choice(family, size) == expected

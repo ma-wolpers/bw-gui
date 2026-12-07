@@ -18,6 +18,15 @@ from .settings_dialog import (
 	coerce_settings_payload,
 	open_tabbed_settings_dialog,
 )
+from .text_font_settings import (
+	DEFAULT_TEXT_FONT_FAMILY_LABEL,
+	DEFAULT_TEXT_FONT_SIZE_LABEL,
+	TEXT_FONT_FAMILY_KEY,
+	TEXT_FONT_SIZE_KEY,
+	apply_text_font_settings,
+	normalize_text_font_settings,
+	text_font_settings_fields,
+)
 
 __all__ = [
 	"ChoiceDialogService",
@@ -36,4 +45,11 @@ __all__ = [
 	"TabbedSettingsDialog",
 	"coerce_settings_payload",
 	"open_tabbed_settings_dialog",
+	"DEFAULT_TEXT_FONT_FAMILY_LABEL",
+	"DEFAULT_TEXT_FONT_SIZE_LABEL",
+	"TEXT_FONT_FAMILY_KEY",
+	"TEXT_FONT_SIZE_KEY",
+	"apply_text_font_settings",
+	"normalize_text_font_settings",
+	"text_font_settings_fields",
 ]

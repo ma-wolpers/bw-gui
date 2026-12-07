@@ -59,7 +59,11 @@ from ._text_font import (
     MAX_TEXT_FONT_SIZE,
     MIN_TEXT_FONT_SIZE,
     TEXT_FONT_CHOICES,
+    TEXT_FONT_ITALIC_NAME,
+    TEXT_FONT_NAME,
+    normalize_text_font_choice,
     set_text_font,
+    text_font_char_width,
 )
 from ._widget_utils import (
     canvas_domain_fill,
@@ -107,6 +111,10 @@ __all__ = [
     "theme_listbox",
     # Shared font of classic Text widgets (settings choice + live switch)
     "set_text_font",
+    "normalize_text_font_choice",
+    "text_font_char_width",
+    "TEXT_FONT_NAME",
+    "TEXT_FONT_ITALIC_NAME",
     "TEXT_FONT_CHOICES",
     "DEFAULT_TEXT_FONT_FAMILY",
     "DEFAULT_TEXT_FONT_SIZE",

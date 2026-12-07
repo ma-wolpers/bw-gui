@@ -98,10 +98,16 @@ registered themes, including dark themes, with no branching in consumer code.
 
 - `configure_ttk_theme` creates `BwTextFont` in the interpreter if it is missing (`ensure_text_font`; default **Consolas 10 pt**) before writing the table, so new `Text` widgets start with it and existing ones still on `TkFixedFont` take it at the next switch. A font set explicitly stays.
 - `set_text_font(widget, family, size)` reconfigures the named font; Tk redraws every `Text` using it at once (no listener, no walk). A family that is not installed falls back to `DEFAULT_TEXT_FONT_FAMILY`, then to Tk's fixed family; the size is clamped to `MIN_TEXT_FONT_SIZE..MAX_TEXT_FONT_SIZE` (8-20). A theme switch never resets the chosen font.
-- `TEXT_FONT_CHOICES` is the one list apps offer in their settings (Consolas, Cascadia Mono, Segoe UI, Calibri, Arial, Courier New); apps persist the choice themselves and call `set_text_font` on start and on change.
+- `TEXT_FONT_CHOICES` is the one list apps offer in their settings (Consolas, Cascadia Mono, Segoe UI, Calibri, Arial, Courier New).
+- `BwTextFontItalic` (`TEXT_FONT_ITALIC_NAME`) is the italic twin, kept in sync by `set_text_font`. Consumers that set `font=` themselves but must follow the choice use `TEXT_FONT_NAME`/`TEXT_FONT_ITALIC_NAME` instead of a font tuple (e.g. Kursplaner's grid cells). `text_font_char_width(widget)` is the width of "0" in the shared font, for layouts that size a `Text` in characters (`pixels // char_width`).
+- **Every program whose text fields change also offers the setting** (rule 2026-12-06). `bw_gui.dialogs.text_font_settings` is the one source of the settings fields: `text_font_settings_fields(family_label=…, size_label=…)` returns the two `live_apply` fields (keys `text_font_family`/`text_font_size`; an app may only rename the labels, default "Schrift der Textfelder"/"Schriftgröße der Textfelder (pt)"). Apps
+  - store the two values as **raw values** (`None` = not set) in their own store, so a persistence or core layer that must not import bw-gui needs no default literals;
+  - pass `normalize_text_font_settings(stored)` as `initial_values` (pure, no Tk: unknown family -> default, size clamped; the same rules as `normalize_text_font_choice`);
+  - call `apply_text_font_settings(root, values)` at start, in `on_live_apply` and after the commit;
+  - persist the font in `on_commit`: Cancel keeps a live choice and reports it there (`TOGGLE_CONTRACT.md`).
 - The font is created through Tk's `font create`, not `tkinter.font.Font(name=...)`: such a font is deleted when its Python object is garbage-collected.
 - GRENZE: named fonts live per Tk interpreter; `set_text_font` changes only the interpreter of the widget passed in.
-- Guard: `tests/test_text_font.py`.
+- Guard: `tests/test_text_font.py`, `tests/test_text_font_settings.py`.
 
 ## Theme lifecycle: listeners
 
