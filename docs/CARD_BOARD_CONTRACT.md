@@ -77,8 +77,9 @@ ordered stack of cards per row, a `TEXT` lane one free text per row, a `CARDS_TE
     shown below the field (`FieldErrorLabel`, the same look as `askstring`) while the editor stays
     open. It may instead return `TextRejection(message, replacement)`: the message is shown and the
     field text becomes the replacement (cursor at its end), so a second Enter accepts it after it
-    passes `validate` again. Focus loss commits a valid text and discards an invalid one (a pending
-    replacement too – nobody saw it). An unchanged rename reports
+    passes `validate` again. Leaving the editor (`leave`: focus loss, or opening another editor or
+    draft) commits a valid text and discards an invalid one (a pending replacement too – nobody saw
+    it); it always closes, so no orphaned field or error label stays on the canvas. An unchanged rename reports
     nothing; a draft always reports its text. The board never adds or renames the card itself –
     `on_done(text)` goes to the consumer, which updates its rows.
   - After every re-layout (`set_rows`, resize) the open editor follows its target, or closes

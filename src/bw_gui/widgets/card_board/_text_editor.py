@@ -1,6 +1,7 @@
 """Inline editor of the CardBoard: one WrappedTextField placed over a box of the body canvas.
 
-At most one editor is open; opening another commits the open one first. Two modes:
+At most one editor is open; opening another leaves the open one first (`leave`:
+like losing focus, a valid text is committed and an invalid one discarded). Two modes:
 
 - **Text** (the free text of a ``TEXT``/``CARDS_TEXT`` cell): Ctrl+Enter or losing
   focus commits, Escape cancels. The result is reported only when the text
@@ -110,7 +111,7 @@ class InlineTextEditor:
         card: bool = False,
         validate: TextValidator | None = None,
     ) -> None:
-        """Open over *box* with *text*; an editor already open elsewhere is committed first.
+        """Open over *box* with *text*; an editor already open elsewhere is left first (`leave`).
 
         Args:
             target: What is edited (card key, text cell or draft slot).
@@ -121,7 +122,7 @@ class InlineTextEditor:
             card: Card mode (one line, Enter commits, *validate* applies).
             validate: Card mode only: error message (or `TextRejection`) for a text, ``None`` to accept.
         """
-        self.commit()
+        self.leave()
         self._card, self._line_height = card, line_height
         x0, y0, x1, y1 = box
         frame = tui.Frame(self._canvas)
@@ -137,7 +138,7 @@ class InlineTextEditor:
             action = self.cancel if notation == "Escape" else self.commit
             keys.bind(KeySpec.parse(notation), lambda _e, act=action: self._key(act), binding_id=binding_id,
                       intent=binding_id, allow_when_text_input=True)  # fmt: skip
-        on_focus_change(field.text, on_lost=lambda _change: self.commit(from_focus=True))
+        on_focus_change(field.text, on_lost=lambda _change: self.leave())
         self._frame, self._field, self._target, self._original = frame, field, target, text
         self._validate, self._on_done = validate, on_done
         field.text.focus_set()
@@ -163,11 +164,21 @@ class InlineTextEditor:
         action()
         return EventResult.HANDLED
 
+    def leave(self) -> None:
+        """The user leaves the editor (focus loss, or another editor/draft opens): close it in any case.
+
+        The one rule for leaving: a valid text is committed, an invalid card text
+        is discarded (`commit(from_focus=True)`). Opening another editor must never
+        keep this one open -- its frame and error label would stay orphaned on the
+        canvas with nothing left to close them.
+        """
+        self.commit(from_focus=True)
+
     def commit(self, *, from_focus: bool = False) -> None:
         """Close and report the text (see the module docstring for the rules; no-op when closed).
 
         Args:
-            from_focus: The editor lost the focus -- an invalid card text is
+            from_focus: The editor is being left (`leave`) -- an invalid card text is
                 discarded instead of being shown (a `TextRejection`'s suggestion too:
                 nobody sees it, so it must not be committed silently).
         """

@@ -214,7 +214,7 @@ class CardBoard:
         cell = layout.cells.get(slot.cell) if layout is not None else None
         if cell is None or not lane_holds_cards(cell.kind) or cell.locked:
             return False
-        self._editor.commit()
+        self._editor.leave()  # never keep an invalid editor open beside the new draft
         self._draft = slot
         self._mark_content()
         layout = self._current_layout()

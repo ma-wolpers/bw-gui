@@ -154,6 +154,35 @@ def test_draft_card_enter_reports_text_even_with_initial_value(make_board):
     assert done == ["Kopie"]
 
 
+def _editor_windows(board):
+    canvas = board.key_widget
+    return [item for item in canvas.find_all() if canvas.type(item) == "window"]
+
+
+def test_opening_another_editor_drops_an_invalid_draft_instead_of_leaving_it_behind(make_board):
+    """Leerer Entwurf, dann Klick ins Textfeld: der Entwurf verschwindet samt Fehler (kein verwaistes Feld)."""
+    board = make_board()
+    done = []
+    board.draft_card(BoardSlot("r2", "ideas", 1), on_done=done.append, validate=lambda t: None if t.strip() else "leer")
+    board.edit_text(BoardCell("r2", "ideas"))
+    board.flush_now()
+    assert done == [] and board.editing_cell == BoardCell("r2", "ideas")
+    assert board._layout.draft_box is None
+    assert board.editor.error_message == "" and len(_editor_windows(board)) == 1
+    press_key(board.editor.field.text, "Escape")
+    assert board.editing is None and _editor_windows(board) == []
+
+
+def test_a_new_draft_drops_an_open_invalid_draft(make_board):
+    board = make_board()
+    done = []
+    board.draft_card(BoardSlot("r2", "left", 2), on_done=done.append, validate=_unique)
+    board.editor.field.set("a")
+    assert board.draft_card(BoardSlot("r1", "left", 1), on_done=done.append, validate=_unique) is True
+    assert board.editing == BoardSlot("r1", "left", 1) and len(_editor_windows(board)) == 1
+    assert done == []
+
+
 def test_draft_card_refuses_locked_cells(make_board):
     board = make_board()
     assert board.draft_card(BoardSlot("lzk", "left", 0), on_done=print) is False
