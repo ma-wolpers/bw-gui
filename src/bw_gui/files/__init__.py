@@ -4,7 +4,6 @@ Tk-free: no module here imports ``tkinter`` or a Tk-bound bw-gui package, so the
 works in worker threads, CLIs and without a display (``tests/test_files_tk_free.py``).
 Contract: ``docs/FILE_SERVICE_CONTRACT.md``.
 
-BAUSTELLE: Exports follow in bw-gui plan step 4.1f.
 """
 
 from __future__ import annotations
@@ -31,7 +30,19 @@ from .errors import (
 )
 from . import query
 from ._external_open import open_folder, open_with_default_app, reveal_in_file_manager
+from ._export_model import (
+    BatchItem,
+    BroadExpectedError,
+    Container,
+    ExportArtifact,
+    ExportFailure,
+    ExportResult,
+    ExportSkipped,
+    OnItemFailure,
+    PostExportOutcome,
+)
 from .assets import AssetRoot
+from .export import ExportService
 from .export_settings import ExportSettings, normalize_export_settings
 from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
 from .logs import rotating_handler
@@ -61,9 +72,17 @@ __all__ = [
     "AppContext",
     "AppPaths",
     "AssetRoot",
+    "BatchItem",
+    "BroadExpectedError",
+    "Container",
     "Entry",
+    "ExportArtifact",
     "ExportFailedError",
+    "ExportFailure",
+    "ExportResult",
+    "ExportService",
     "ExportSettings",
+    "ExportSkipped",
     "ExternalOpenError",
     "ExternalOpener",
     "FileAccessError",
@@ -74,6 +93,8 @@ __all__ = [
     "FileReadOnlyError",
     "FileServiceError",
     "OnExisting",
+    "OnItemFailure",
+    "PostExportOutcome",
     "ProcessLock",
     "app_context",
     "apply_export_settings",

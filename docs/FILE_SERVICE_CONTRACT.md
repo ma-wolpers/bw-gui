@@ -227,6 +227,84 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
   2026-12-10: the PDF opened, Explorer selected a file whose path has spaces, brackets
   and an umlaut).
 
+## Exports (`files.export`, binding from Rev. 7 + F13)
+
+```text
+ExportService(app=None, *, is_locked=None)        # app: configure_app's context
+  .prepare_target(target) -> Path                  # before rendering
+  .export_file(kind, target, writer, *, on_existing, container=FILE, post_action=True, expected_errors=())
+  .export_batch(kind, target_dir, items, *, on_existing, on_item_failure, preflight=False,
+                post_action=True, expected_errors=())
+ExportArtifact(path, kind, container: FILE | ZIP)  # path = where it was PUBLISHED
+ExportFailure(target, stage: preflight | write | commit, category: file_service | io | declared_format, error)
+ExportSkipped(target, reason: exists_refused | preflight_conflict | preflight_failed
+                              | duplicate_name | batch_rejected | stopped_after_failure)
+PostExportOutcome(action, target, skipped_reason, error)
+ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failure()
+```
+
+- **`kind`** is the content (`"pdf"`, `"csv"` ...) and must be declared in `configure_app`
+  (otherwise `ValueError`). The **container** is separate: `FILE` or `ZIP` (a ZIP of
+  PDFs is `kind="pdf", container=ZIP`). A batch writes `FILE` artifacts into one folder.
+- `writer(path)` writes the complete file to the hidden temp next to the target.
+  `on_existing` is required.
+- **Locked target** (decisions 44/46, from Blattwerk `export_staging`):
+  - before rendering, `prepare_target` checks with the lock probe. Under `"error"`
+    (default) this gives `ExportFailure(stage="preflight", FileLockedError)` and the
+    writer never runs. Under `"alternate_name"` the export goes to "Name (neu).pdf",
+    "Name (neu 2).pdf" … (an existing mark is stripped first);
+  - a lock that appears during the build is retried at publish (4 × 0.25 s); only
+    under `"alternate_name"` the alternate names follow;
+  - a write-protected target is `FileReadOnlyError` (category `file_service`), never a
+    lock, and never unprotected.
+- **`status`, binding truth table** (`a` artifacts, `f` failures, `s` skipped):
+
+  | a | f | s | status |
+  |---:|---:|---:|---|
+  | 0 | 0 | 0 | `nothing_written` |
+  | 0 | 0 | >0 | `nothing_written` (only skipped, no error) |
+  | 0 | >0 | 0 | `failed` |
+  | 0 | >0 | >0 | `failed` |
+  | >0 | 0 | 0 | `success` |
+  | >0 | 0 | >0 | `partial` |
+  | >0 | >0 | 0 | `partial` |
+  | >0 | >0 | >0 | `partial` |
+
+- **Batch names** are plain file names: not empty, no `/` or `\`, not `.`/`..`, no drive,
+  no NUL; on Windows also no device name (`CON`, `COM1` … with any suffix), none of
+  `<>:"|?*` and no trailing dot or space. A violation is a `ValueError` before anything
+  is written (cleaning data-driven names is the consumer's job).
+- **Duplicates** are always checked first (Windows: case-insensitive). If there are
+  any, nothing is written: the colliding items get `duplicate_name`, all others
+  `batch_rejected`.
+- **`preflight=True`** checks existence and access per target through `files.query`,
+  without writing:
+  - with `REFUSE`, an existing target means nothing is written (`exists_refused` for
+    it, `preflight_conflict` for the rest);
+  - an access error, or a locked target under `"error"`, gives
+    `ExportFailure(stage="preflight")` and all items `preflight_failed`.
+- **`REFUSE` at commit** without preflight is `ExportSkipped("exists_refused")`, not a
+  failure, and does not stop a `STOP` batch.
+- **Batch strategy:** each item is atomic; `CONTINUE` goes on; `STOP` skips the rest
+  (`stopped_after_failure`). There is no batch rollback.
+- **Classification:** `file_service` > `io` > `declared_format`. `expected_errors` may
+  not contain `Exception`/`BaseException`, builtins (unless
+  `BroadExpectedError(cls, reason)` with a reason, which is logged when used) or
+  `OSError`/`FileServiceError` subclasses (`ValueError` at the call).
+- **Programming errors:** the item is rolled back (temp removed) and the original
+  propagates without a result; in a batch it carries a note naming the item.
+- **Post-export action** runs only if the setting is on **and** `kind == "pdf"` **and** at
+  least one artifact was committed in this export (an existing target is not enough):
+  `FILE` → open the document, `ZIP` → reveal it, batch → open the folder. Otherwise
+  `skipped_reason` is `disabled`, `no_artifact`, `not_pdf` or `setting_off`. A failure of
+  the action is `PostExportOutcome.error`, never an export failure.
+- `files` holds no UI texts for export feedback; those live in `dialogs.export_feedback`
+  (4.1g).
+- **Context (Rev. 8.3, decision 48):** the app context and the settings snapshot are
+  process-wide (`configure_app`, `apply_export_settings(raw)` without a context
+  argument), unlike Rev. 7's context factory. `ExportService(app=...)` accepts an
+  explicit context; tests reset with `reset_app_context()`.
+
 ## Spike results (2026-12-10, Windows 11, NTFS, local SSD)
 
 | Case | Result | Consequence |
@@ -252,4 +330,4 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | 4.1d |
 | `files/_external_open.py` | open document, open folder, reveal; `SystemOpener` | 4.1e |
-| `files/export.py` | `ExportService` (lock policy, probe, retry, published path) | *follows* 4.1f |
+| `files/export.py`, `_export_model.py` | `ExportService` (lock policy, probe, retry, published path, batch, post-action); result model, status table, input checks | 4.1f |
