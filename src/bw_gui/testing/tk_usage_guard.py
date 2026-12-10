@@ -54,6 +54,8 @@ import ast
 import re
 from pathlib import Path
 
+from ._source_index import parse_text, python_files, read_source, report_key
+
 RULE = (
     "Apps bind no Tk event sequences, do not read raw Tk event fields, never return "
     '"break" and never mutate selections directly -- use the bw-gui keyboard, pointer and '
@@ -113,7 +115,7 @@ def _call_findings(node: ast.Call) -> list[str]:
 
 def scan_source(source: str, filename: str = "<source>") -> list[tuple[int, str]]:
     """Return ``(line, rule id)`` findings in *source* (opt-out lines excluded), sorted."""
-    tree = ast.parse(source, filename=filename)
+    tree = parse_text(source, filename)
     lines = source.splitlines()
     docstrings = _docstring_ids(tree)
     called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
@@ -143,26 +145,21 @@ def scan_source(source: str, filename: str = "<source>") -> list[tuple[int, str]
     )
 
 
-def _python_files(app_root: Path):
-    return (path for path in sorted(app_root.rglob("*.py")) if "__pycache__" not in path.parts)
-
-
 def find_offenders(app_root: Path) -> dict[str, list[tuple[int, str]]]:
     """All findings below *app_root* as ``{relative path: [(line, rule id), ...]}``."""
     result: dict[str, list[tuple[int, str]]] = {}
-    for path in _python_files(app_root):
-        # utf-8-sig: some consumer files start with a BOM, which ast.parse rejects.
-        found = scan_source(path.read_text(encoding="utf-8-sig"), str(path))
+    for path in python_files(app_root):
+        found = scan_source(read_source(path), str(path))
         if found:
-            result[str(path.relative_to(app_root.parent))] = found
+            result[report_key(path, app_root)] = found
     return result
 
 
 def opt_outs(app_root: Path) -> dict[str, list[int]]:
     """Lines carrying ``# bw-tk:`` below *app_root* (deliberate, documented exceptions)."""
     result: dict[str, list[int]] = {}
-    for path in _python_files(app_root):
-        numbers = [i for i, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1) if OPT_OUT in line]
+    for path in python_files(app_root):
+        numbers = [i for i, line in enumerate(read_source(path).splitlines(), 1) if OPT_OUT in line]
         if numbers:
-            result[str(path.relative_to(app_root.parent))] = numbers
+            result[report_key(path, app_root)] = numbers
     return result

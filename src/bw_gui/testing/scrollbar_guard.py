@@ -22,6 +22,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from ._source_index import parse_text, python_files, read_source, report_key
+
 RULE = (
     "Apps create scrollbars only as bw_gui.runtime.widgets.Scrollbar (native, themed, dark mode on "
     "Windows) -- never ttk.Scrollbar or a raw tk/ui.Scrollbar."
@@ -33,7 +35,7 @@ _RAW_MODULES = frozenset({"tkinter", "tkinter.ttk"})
 
 def scrollbar_lines(source: str) -> list[int]:
     """Line numbers of raw scrollbar creations/imports in *source*."""
-    tree = ast.parse(source)
+    tree = parse_text(source)
     lines: set[int] = set()
     for node in ast.walk(tree):
         if (
@@ -53,10 +55,8 @@ def scrollbar_lines(source: str) -> list[int]:
 def find_offenders(app_root: Path) -> dict[str, list[int]]:
     """All findings below *app_root* as ``{relative path: [line numbers]}``."""
     result: dict[str, list[int]] = {}
-    for path in sorted(app_root.rglob("*.py")):
-        if "__pycache__" in path.parts:
-            continue
-        found = scrollbar_lines(path.read_text(encoding="utf-8-sig"))
+    for path in python_files(app_root):
+        found = scrollbar_lines(read_source(path))
         if found:
-            result[str(path.relative_to(app_root.parent))] = found
+            result[report_key(path, app_root)] = found
     return result

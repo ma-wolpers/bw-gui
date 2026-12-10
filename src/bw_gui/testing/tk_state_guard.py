@@ -18,6 +18,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from ._source_index import parse_source, python_files, report_key
+
 RULE = (
     "Apps must not interpret Tk modifier bits themselves (backend-specific: on Windows "
     "0x0008 is NumLock). Use bw-gui's WindowShortcutBinder or "
@@ -74,8 +76,7 @@ def raw_state_bitmask_lines(path: Path) -> list[int]:
     Aliases are tracked per function (including nested functions); module-level code
     is checked with aliases from module-level statements only.
     """
-    # utf-8-sig: some consumer files start with a BOM, which ast.parse rejects.
-    tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+    _source, tree = parse_source(path)
     scopes: list[tuple[ast.AST, frozenset[str]]] = [
         (node, _state_aliases(node))
         for node in ast.walk(tree)
@@ -98,7 +99,5 @@ def raw_state_bitmask_lines(path: Path) -> list[int]:
 def find_offenders(app_root: Path) -> dict[str, list[int]]:
     """All findings below *app_root* as ``{relative path: [line numbers]}``."""
     return {
-        str(path.relative_to(app_root.parent)): lines
-        for path in sorted(app_root.rglob("*.py"))
-        if (lines := raw_state_bitmask_lines(path))
+        report_key(path, app_root): lines for path in python_files(app_root) if (lines := raw_state_bitmask_lines(path))
     }

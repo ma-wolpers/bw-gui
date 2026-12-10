@@ -162,6 +162,7 @@ re-exports the moved names, so import paths stay stable:
 | `widgets/data_grid/` | `DataGrid` (`_grid.py`), regions (`_region.py`), Tk-free layout/visibility/clipping (`_model.py`); see `DATA_GRID_CONTRACT.md` |
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |
 | `testing/tk_root.py` | `create_tk_root`: the one rule for real Tk roots in tests (retry the init race, skip only without a display) |
+| `testing/_source_index.py` | the one file walker, read rule (`utf-8-sig`), result key and parse cache (by content) of all AST guards (`tk_usage_guard`, `tk_state_guard`, `checkbutton_guard`, `scrollbar_guard`); cached trees are read-only |
 
 ### Line-limit exceptions
 

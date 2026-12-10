@@ -33,6 +33,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from ._source_index import parse_source, python_files, report_key
+
 RULE = (
     "Apps must not use raw Tk/ttk checkbuttons. Use bw_gui.widgets.Checkbox (staged, effective "
     "on submit) or Switch (immediate effect); in menus MenuItem(type='switch'/'checkbox') or "
@@ -124,7 +126,7 @@ def _is_menu_checkbutton_call(node: ast.Call) -> bool:
 
 def checkbutton_lines(path: Path) -> list[int]:
     """Line numbers in *path* that create or import a raw Tk/ttk checkbutton."""
-    tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+    _source, tree = parse_source(path)
     scan = _FileScan(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and (scan.is_checkbutton(node.func) or _is_menu_checkbutton_call(node)):
@@ -136,8 +138,4 @@ def checkbutton_lines(path: Path) -> list[int]:
 
 def find_offenders(app_root: Path) -> dict[str, list[int]]:
     """All findings below *app_root* as ``{relative path: [line numbers]}``."""
-    return {
-        str(path.relative_to(app_root.parent)): lines
-        for path in sorted(app_root.rglob("*.py"))
-        if (lines := checkbutton_lines(path))
-    }
+    return {report_key(path, app_root): lines for path in python_files(app_root) if (lines := checkbutton_lines(path))}
