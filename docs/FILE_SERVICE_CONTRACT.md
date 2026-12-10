@@ -170,6 +170,36 @@ behaves as `bw_libs/app_paths.py` did:
 `rotating_handler(path, max_bytes=1_500_000, backup_count=5)` creates the folder.
 Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception class 2).
 
+## App context and export settings (`files.context`, `files.export_settings`)
+
+- `configure_app(app_id, export_kinds, *, external_opener=None)` is called once in the
+  composition root, before workers start. A second call replaces the context and
+  leaves the settings alone. `app_context()` raises `RuntimeError` without it (a wiring
+  error). Reading and writing need no context; only exports and their follow-up
+  actions do.
+- `export_kinds` are lower-case content kinds (`"pdf"`, `"csv"`, `"png"` ...). An app with
+  `"pdf"` must offer the export settings fields (checked from 4.1g on).
+- Keys, values and defaults live only in `files/export_settings.py` (decision 48):
+
+  | Key | Values | Default |
+  |---|---|---|
+  | `export_open_after` | `True`/`False` | `True` |
+  | `export_locked_target_policy` | `"error"` (block with a warning) / `"alternate_name"` | `"error"` (decisions 44/46) |
+
+  The key and values are Blattwerk's, so a stored choice stays valid. Writing
+  "Name (neu)" instead of the requested file only happens after the user explicitly
+  chose it.
+- `normalize_export_settings(raw)` returns both keys with valid values. A missing key,
+  `None`, a non-`bool` "open" value or an unknown policy gives the default; this is the
+  dict for the dialog's `initial_values`.
+- The app's own store is the only source of the raw values; bw-gui stores nothing.
+  `apply_export_settings(raw)` normalizes and swaps the frozen `ExportSettings`
+  snapshot as a whole. The app calls it at start and after every settings commit.
+  `current_export_settings()` returns the snapshot. An export reads it once at its
+  start, so a change during an export never takes half effect.
+- **GRENZE:** one context per process (single-process assumption).
+  `reset_app_context()` exists for test isolation only.
+
 ## Spike results (2026-12-10, Windows 11, NTFS, local SSD)
 
 | Case | Result | Consequence |
@@ -193,6 +223,6 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
 | `files/_cleanup.py` | the one cleanup rule (`run_cleanup`, `remove_file`, `remove_tree`) | 4.1b |
 | `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | 4.1b |
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |
-| `files/context.py`, `export_settings.py` | app context, export settings snapshot | *follows* 4.1d |
+| `files/context.py`, `export_settings.py` | app context, export settings snapshot | 4.1d |
 | `files/_external_open.py` | open document, open folder, reveal | *follows* 4.1e |
 | `files/export.py` | `ExportService` (lock policy, probe, retry, published path) | *follows* 4.1f |

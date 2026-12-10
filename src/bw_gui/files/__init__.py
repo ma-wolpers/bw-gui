@@ -4,12 +4,19 @@ Tk-free: no module here imports ``tkinter`` or a Tk-bound bw-gui package, so the
 works in worker threads, CLIs and without a display (``tests/test_files_tk_free.py``).
 Contract: ``docs/FILE_SERVICE_CONTRACT.md``.
 
-BAUSTELLE: The app context, external opening and exports follow in bw-gui plan
-steps 4.1d-4.1f.
+BAUSTELLE: External opening and exports follow in bw-gui plan steps 4.1e-4.1f.
 """
 
 from __future__ import annotations
 
+from .context import (
+    AppContext,
+    ExternalOpener,
+    app_context,
+    apply_export_settings,
+    configure_app,
+    current_export_settings,
+)
 from .errors import (
     ExportFailedError,
     ExternalOpenError,
@@ -24,6 +31,7 @@ from .errors import (
 )
 from . import query
 from .assets import AssetRoot
+from .export_settings import ExportSettings, normalize_export_settings
 from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
 from .logs import rotating_handler
 from .ops import copy_file, delete_file, delete_tree, ensure_dir, move
@@ -49,11 +57,14 @@ from .write import (
 )
 
 __all__ = [
+    "AppContext",
     "AppPaths",
     "AssetRoot",
     "Entry",
     "ExportFailedError",
+    "ExportSettings",
     "ExternalOpenError",
+    "ExternalOpener",
     "FileAccessError",
     "FileAlreadyExistsError",
     "FileLockedError",
@@ -63,11 +74,15 @@ __all__ = [
     "FileServiceError",
     "OnExisting",
     "ProcessLock",
+    "app_context",
+    "apply_export_settings",
     "atomic_output_path",
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "configure_app",
     "copy_file",
+    "current_export_settings",
     "delete_file",
     "delete_tree",
     "ensure_dir",
@@ -76,6 +91,7 @@ __all__ = [
     "held_elsewhere",
     "list_entries",
     "move",
+    "normalize_export_settings",
     "open_append_stream",
     "query",
     "read_bytes",
