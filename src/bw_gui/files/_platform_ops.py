@@ -248,6 +248,44 @@ def is_locked(path: Path) -> bool:
     return False
 
 
+def lock_first_byte(handle) -> bool:
+    """Try to take the OS byte lock on the first byte of the open file *handle*.
+
+    Windows ``msvcrt.locking`` (non-blocking), elsewhere ``fcntl.flock``. The operating
+    system releases the lock when the process ends, so a crashed process never leaves
+    a held lock behind.
+
+    Returns:
+        ``True`` if the lock is now held, ``False`` if another process holds it.
+    """
+    try:
+        if IS_WINDOWS:
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+def unlock_first_byte(handle) -> None:
+    """Release the byte lock taken by :func:`lock_first_byte`."""
+    if IS_WINDOWS:
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def is_lock_error(error: OSError) -> bool:
     """Whether *error* is one of the Windows codes a lock on the target produces (5/32/33).
 

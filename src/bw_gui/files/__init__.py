@@ -4,8 +4,8 @@ Tk-free: no module here imports ``tkinter`` or a Tk-bound bw-gui package, so the
 works in worker threads, CLIs and without a display (``tests/test_files_tk_free.py``).
 Contract: ``docs/FILE_SERVICE_CONTRACT.md``.
 
-BAUSTELLE: Queries, operations, assets, the app context, external opening and exports
-follow in bw-gui plan steps 4.1c-4.1f.
+BAUSTELLE: The app context, external opening and exports follow in bw-gui plan
+steps 4.1d-4.1f.
 """
 
 from __future__ import annotations
@@ -22,7 +22,13 @@ from .errors import (
     FileServiceError,
     to_file_service_error,
 )
+from . import query
+from .assets import AssetRoot
+from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
+from .logs import rotating_handler
+from .ops import copy_file, delete_file, delete_tree, ensure_dir, move
 from .paths import AppPaths
+from .query import Entry, file_entry, find_files, list_entries
 from .read import (
     read_bytes,
     read_json,
@@ -44,6 +50,8 @@ from .write import (
 
 __all__ = [
     "AppPaths",
+    "AssetRoot",
+    "Entry",
     "ExportFailedError",
     "ExternalOpenError",
     "FileAccessError",
@@ -54,11 +62,22 @@ __all__ = [
     "FileReadOnlyError",
     "FileServiceError",
     "OnExisting",
+    "ProcessLock",
     "atomic_output_path",
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "copy_file",
+    "delete_file",
+    "delete_tree",
+    "ensure_dir",
+    "file_entry",
+    "find_files",
+    "held_elsewhere",
+    "list_entries",
+    "move",
     "open_append_stream",
+    "query",
     "read_bytes",
     "read_json",
     "read_json_or_default",
@@ -66,7 +85,10 @@ __all__ = [
     "read_parsed",
     "read_text",
     "read_text_or_default",
+    "remove_stale",
+    "rotating_handler",
     "scratch_dir",
     "scratch_file",
     "to_file_service_error",
+    "try_acquire",
 ]

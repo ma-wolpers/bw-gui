@@ -1,0 +1,174 @@
+"""``bw_gui.files.ops`` and ``bw_gui.files.query``. All files live in ``tmp_path``.
+
+``ops``: nothing is overwritten unless ``REPLACE`` is asked for; ``copy_file`` keeps
+times (whole NTFS ticks) and only applies mode bits on request.
+``query``: ``list_entries`` takes size, time and hidden flag from the listing itself.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+import pytest
+
+from bw_gui.files import _platform_ops
+from bw_gui.files.errors import FileAlreadyExistsError, FileMissingError
+from bw_gui.files.ops import copy_file, delete_file, delete_tree, ensure_dir, move
+from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries
+from bw_gui.files.write import OnExisting
+
+_TICK = 100
+
+
+def _names(folder):
+    return sorted(p.name for p in folder.iterdir())
+
+
+def test_ensure_dir_creates_parents_and_returns_the_path(tmp_path):
+    assert ensure_dir(tmp_path / "a" / "b") == tmp_path / "a" / "b"
+    assert (tmp_path / "a" / "b").is_dir()
+    ensure_dir(tmp_path / "a" / "b")  # second call is fine
+
+
+def test_delete_file_and_missing_ok(tmp_path):
+    path = tmp_path / "x.txt"
+    path.write_bytes(b"x")
+    delete_file(path)
+    assert not path.exists()
+    with pytest.raises(FileMissingError):
+        delete_file(path)
+    delete_file(path, missing_ok=True)
+
+
+def test_delete_tree_removes_everything(tmp_path):
+    (tmp_path / "d" / "e").mkdir(parents=True)
+    (tmp_path / "d" / "e" / "f.txt").write_bytes(b"x")
+    delete_tree(tmp_path / "d")
+    assert _names(tmp_path) == []
+    with pytest.raises(FileMissingError):
+        delete_tree(tmp_path / "d")
+    delete_tree(tmp_path / "d", missing_ok=True)
+
+
+def test_move_refuses_by_default_and_keeps_both(tmp_path):
+    src, dst = tmp_path / "a.txt", tmp_path / "b.txt"
+    src.write_bytes(b"neu")
+    dst.write_bytes(b"alt")
+    with pytest.raises(FileAlreadyExistsError):
+        move(src, dst)
+    assert src.read_bytes() == b"neu" and dst.read_bytes() == b"alt"
+
+
+def test_move_replace_must_be_asked_for(tmp_path):
+    src, dst = tmp_path / "a.txt", tmp_path / "b.txt"
+    src.write_bytes(b"neu")
+    dst.write_bytes(b"alt")
+    move(src, dst, on_existing=OnExisting.REPLACE)
+    assert _names(tmp_path) == ["b.txt"]
+    assert dst.read_bytes() == b"neu"
+
+
+def test_move_creates_the_target_folder_and_moves_folders(tmp_path):
+    (tmp_path / "einheit").mkdir()
+    (tmp_path / "einheit" / "stunde.md").write_bytes(b"x")
+    move(tmp_path / "einheit", tmp_path / "2026" / "einheit")
+    assert (tmp_path / "2026" / "einheit" / "stunde.md").read_bytes() == b"x"
+    assert not (tmp_path / "einheit").exists()
+
+
+def test_move_refuses_onto_an_existing_folder(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    with pytest.raises(FileAlreadyExistsError):
+        move(tmp_path / "a", tmp_path / "b")
+    assert (tmp_path / "a").is_dir()
+
+
+def test_move_of_a_missing_source_names_the_source(tmp_path):
+    with pytest.raises(FileMissingError) as caught:
+        move(tmp_path / "fehlt.txt", tmp_path / "ziel.txt")
+    assert caught.value.path == tmp_path / "fehlt.txt"
+
+
+def test_copy_file_keeps_content_and_times_and_refuses_by_default(tmp_path):
+    src = tmp_path / "quelle.pdf"
+    src.write_bytes(b"%PDF")
+    mtime = 1_700_000_000_123_456_700
+    _platform_ops.set_times(src, 1_600_000_000_000_000_000, mtime)
+    dst = tmp_path / "kopie" / "ziel.pdf"
+
+    copy_file(src, dst)
+
+    assert dst.read_bytes() == b"%PDF"
+    assert os.stat(dst).st_mtime_ns == mtime // _TICK * _TICK
+    assert _names(dst.parent) == ["ziel.pdf"]
+    with pytest.raises(FileAlreadyExistsError):
+        copy_file(src, dst)
+    assert _names(dst.parent) == ["ziel.pdf"]
+
+
+def test_copy_file_mode_only_on_request(tmp_path):
+    src = tmp_path / "schutz.txt"
+    src.write_bytes(b"x")
+    _platform_ops.set_readonly(src, True)
+    try:
+        copy_file(src, tmp_path / "ohne.txt")
+        copy_file(src, tmp_path / "mit.txt", preserve_mode=True)
+        assert not _platform_ops.is_readonly(tmp_path / "ohne.txt")
+        assert _platform_ops.is_readonly(tmp_path / "mit.txt")
+    finally:
+        for name in ("schutz.txt", "mit.txt"):
+            _platform_ops.set_readonly(tmp_path / name, False)
+
+
+def test_copy_of_a_missing_source_leaves_nothing(tmp_path):
+    with pytest.raises(FileMissingError):
+        copy_file(tmp_path / "fehlt.txt", tmp_path / "ziel.txt")
+    assert _names(tmp_path) == []
+
+
+def test_simple_questions(tmp_path):
+    (tmp_path / "d").mkdir()
+    (tmp_path / "f.txt").write_bytes(b"x")
+    assert exists(tmp_path / "d") and is_dir(tmp_path / "d") and not is_file(tmp_path / "d")
+    assert is_file(tmp_path / "f.txt") and not exists(tmp_path / "nein")
+
+
+def test_list_entries_sorted_with_size_time_and_hidden(tmp_path):
+    (tmp_path / "b.txt").write_bytes(b"12345")
+    (tmp_path / "A").mkdir()
+    (tmp_path / ".versteckt").write_bytes(b"")
+    entries = list_entries(tmp_path)
+    assert [entry.name for entry in entries] == [".versteckt", "A", "b.txt"]
+    by_name = {entry.name: entry for entry in entries}
+    assert by_name["b.txt"].size == 5 and not by_name["b.txt"].is_dir
+    assert by_name["b.txt"].mtime_ns == os.stat(tmp_path / "b.txt").st_mtime_ns
+    assert by_name["A"].is_dir and by_name["A"].size == 0
+    assert by_name[".versteckt"].hidden
+    assert [entry.name for entry in list_entries(tmp_path, include_hidden=False)] == ["A", "b.txt"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows-Attribut HIDDEN")
+def test_list_entries_sees_the_windows_hidden_attribute(tmp_path):
+    path = tmp_path / "fortschritt.json"
+    path.write_bytes(b"{}")
+    _platform_ops.set_hidden(path, True)
+    assert list_entries(tmp_path)[0].hidden
+
+
+def test_list_entries_of_a_missing_folder(tmp_path):
+    with pytest.raises(FileMissingError):
+        list_entries(tmp_path / "fehlt")
+
+
+def test_file_entry_and_find_files(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "a.pdf").write_bytes(b"x")
+    (tmp_path / "sub" / "b.pdf").write_bytes(b"xy")
+    (tmp_path / "c.txt").write_bytes(b"")
+    assert file_entry(tmp_path / "fehlt") is None
+    assert file_entry(tmp_path / "sub" / "b.pdf").size == 2
+    assert find_files(tmp_path, "*.pdf") == [tmp_path / "a.pdf"]
+    assert find_files(tmp_path, "*.pdf", recursive=True) == [tmp_path / "a.pdf", tmp_path / "sub" / "b.pdf"]
+    assert find_files(tmp_path / "fehlt") == []

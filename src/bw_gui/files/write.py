@@ -66,18 +66,36 @@ def temp_name_for(target: Path, token: str | None = None) -> Path:
     return target.with_name(f".{target.stem}.{token}.tmp{target.suffix}")
 
 
-def _ensure_parent(target: Path) -> None:
+def ensure_parent(target: Path) -> None:
+    """Create the folder of *target* if missing (package-internal).
+
+    Raises:
+        FileServiceError: The folder could not be created.
+    """
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
     except OSError as error:
         raise to_file_service_error(error, target.parent) from error
 
 
-def _publish(temp: Path, target: Path, on_existing: OnExisting) -> None:
+def publish_temp(temp: Path, target: Path, on_existing: OnExisting, *, sync: bool = True) -> None:
+    """Publish the finished *temp* as *target* (package-internal; ``ops.copy_file`` uses it).
+
+    Args:
+        temp: The written temp sibling of *target*.
+        target: The final file.
+        on_existing: ``REPLACE`` swaps it in, ``REFUSE`` never overwrites.
+        sync: ``fsync`` the temp first (``False`` only if the caller already did).
+
+    Raises:
+        RuntimeError: *temp* does not exist (nothing was written).
+        FileServiceError: Publishing failed; *temp* is left for the caller to clean up.
+    """
     if not temp.exists():
         raise RuntimeError(f"atomic_output_path: nothing was written to {temp.name}")
     try:
-        _platform_ops.fsync_file(temp)
+        if sync:
+            _platform_ops.fsync_file(temp)
         if on_existing is OnExisting.REFUSE:
             _platform_ops.rename_no_replace(temp, target)
         else:
@@ -107,11 +125,11 @@ def atomic_output_path(target: Path, *, on_existing: OnExisting = OnExisting.REP
         ...     document.save(temp)
     """
     target = Path(target)
-    _ensure_parent(target)
+    ensure_parent(target)
     temp = temp_name_for(target)
     try:
         yield temp
-        _publish(temp, target, on_existing)
+        publish_temp(temp, target, on_existing)
     except BaseException as failure:
         _cleanup.remove_file(temp, failure=failure)
         raise
@@ -165,7 +183,7 @@ def open_append_stream(target: Path, *, encoding: str = "utf-8") -> Iterator[Tex
         FileServiceError: The file could not be opened.
     """
     target = Path(target)
-    _ensure_parent(target)
+    ensure_parent(target)
     try:
         handle = open(target, "a", encoding=encoding, newline="")
     except OSError as error:

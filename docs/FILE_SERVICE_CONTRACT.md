@@ -120,6 +120,56 @@ behaves as `bw_libs/app_paths.py` did:
 - by default the folder is created. `ensure=False` only resolves the folder, for the
   Blattwerk config migration and the aiza loader.
 
+## Queries (`files.query`)
+
+- `exists`, `is_file`, `is_dir`; `file_entry(path)` returns an `Entry` or `None`.
+- `list_entries(folder, include_hidden=True)` returns `Entry` objects (path, `is_dir`,
+  size, `mtime_ns`, hidden), sorted by name, without following links. It uses
+  `os.scandir`: on Windows the listing already carries size, time and attributes, so
+  there is no extra `stat` per file (speed check S3).
+- `find_files(folder, pattern, recursive=False)` returns sorted files. A missing folder
+  gives an empty list.
+- Prefer "read or default" to "exists, then read": the file can vanish in between.
+- Pure path arithmetic (`/`, `with_suffix`, `absolute`, `home`) is not file-system
+  access.
+
+## Operations (`files.ops`)
+
+- `ensure_dir`, `delete_file(missing_ok=False)`, `delete_tree(missing_ok=False)`.
+- `move(src, dst, on_existing=REFUSE)` and `copy_file(src, dst, on_existing=REFUSE)`
+  never overwrite by default (`FileAlreadyExistsError`). `REPLACE` must be asked for.
+- `copy_file` order: content into the hidden temp next to `dst` → `fsync` → times
+  (`atime`/`mtime` in ns) → publish. With `preserve_mode=True` the mode bits (Windows:
+  write protection) are applied to the published copy **last**: a write-protected temp
+  could neither be synced nor cleaned up. No ACLs, no creation time.
+- **GRENZE:** `move` renames, so both paths must be on the same drive. On POSIX,
+  moving a folder with `REFUSE` checks the target first; the gap is not closed there.
+- Domain transactions (Korrektor `pdf_replacement`) stay in the apps and use these
+  operations; `files` has no transaction abstraction.
+
+## Process locks (`files.locks`)
+
+- `try_acquire(path)` returns a `ProcessLock`, or `None` if another process holds it.
+  `release()` is idempotent. `held_elsewhere(path)` checks without keeping the lock;
+  `remove_stale(path)` deletes a lock file nobody holds.
+- The lock is an OS byte lock (`msvcrt.locking`/`fcntl.flock`). The system frees it when
+  the process ends, so a crash never leaves a held lock.
+- The protocol on top (Blattwerk: app instance vs. migration) stays in the app.
+
+## Bundled assets (`files.assets`)
+
+- `AssetRoot(__file__, "icons")` is the only allowed use of `__file__` outside the
+  bootstrap.
+- `read_bytes`/`read_text` keep a process-wide byte cache (S6). `path_for_library(name)`
+  is for libraries that need a path (Tk `PhotoImage(file=)`, `registerFont`, Chrome);
+  the file must exist.
+- A name that leaves the root (`..`, absolute) raises `ValueError`. Nothing writes.
+
+## Log files (`files.logs`)
+
+`rotating_handler(path, max_bytes=1_500_000, backup_count=5)` creates the folder.
+Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception class 2).
+
 ## Spike results (2026-12-10, Windows 11, NTFS, local SSD)
 
 | Case | Result | Consequence |
@@ -142,7 +192,7 @@ behaves as `bw_libs/app_paths.py` did:
 | `files/_platform_ops.py` | Win32/POSIX primitives: no-replace rename, exclusive create, times, attributes, write protection, lock probe | 4.1a |
 | `files/_cleanup.py` | the one cleanup rule (`run_cleanup`, `remove_file`, `remove_tree`) | 4.1b |
 | `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | 4.1b |
-| `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | *follows* 4.1c |
+| `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | *follows* 4.1d |
 | `files/_external_open.py` | open document, open folder, reveal | *follows* 4.1e |
 | `files/export.py` | `ExportService` (lock policy, probe, retry, published path) | *follows* 4.1f |
