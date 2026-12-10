@@ -166,6 +166,8 @@ re-exports the moved names, so import paths stay stable:
 | `testing/filesystem_guard.py`, `_filesystem_rules.py` | file-system guard (scanner, API, report CLI) and its rule tables (qualified calls, `pathlib` methods with arity, writer libraries, Win32 file APIs); baseline in `FILESYSTEM_INVENTORY.md` |
 | `files/errors.py` | Tk-free file layer (`FILE_SERVICE_CONTRACT.md`): `FileServiceError` family (no `OSError` subclass) and the one `OSError` translation `to_file_service_error`; read-only vs. locked told apart by attribute |
 | `files/_platform_ops.py` | the only Win32/ctypes file adapter (own `kernel32` binding): no-replace rename, exclusive create, times, attributes, `set_hidden`, write protection, lock probe, `access_failure`; moved up from Blattwerk `fs_ops`/`file_lock_probe_adapter` |
+| `files/_cleanup.py` | the one cleanup rule of `files`: after success a failing removal is only logged, after a failure it becomes a note on the original exception |
+| `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths` (from `bw_libs/app_paths.py`); reading with explicit `tolerate` categories (replaces `safe_read.py`); `atomic_output_path` as the one atomic-write mechanism (hidden temp, `fsync`, `REPLACE`/`REFUSE`); self-cleaning `scratch_dir`/`scratch_file` |
 
 ### Line-limit exceptions
 

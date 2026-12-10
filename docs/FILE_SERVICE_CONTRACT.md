@@ -36,6 +36,7 @@ in `files/_platform_ops.py`. Every other module calls its functions.
 | Class | Meaning | Typical cause |
 |---|---|---|
 | `FileMissingError` | the file or folder does not exist | `FileNotFoundError` |
+| `FileAlreadyExistsError` | the target exists and the operation must never overwrite (`REFUSE`) | `FileExistsError` |
 | `FileAccessError` | access refused | `PermissionError`, other access errors |
 | `FileLockedError(FileAccessError)` | open in another program, cannot be replaced right now | WinError 5/32/33 on a writable file |
 | `FileReadOnlyError(FileAccessError)` | the file is write-protected | WinError 5 on a read-only file |
@@ -65,6 +66,60 @@ the cleanup error is attached with `add_note`.
 **GRENZE:** Atomic replace is guaranteed only on the same local file system. Network
 and cloud folders may show intermediate states.
 
+## Reading (`files.read`)
+
+- `read_bytes`, `read_text` (universal newlines, like `Path.read_text`), `read_json`,
+  `read_parsed(path, parse, parse_errors=...)`.
+- Undecodable text is a `FileParseError`. In `read_parsed`, only the exceptions listed in
+  `parse_errors` become `FileParseError`; every other exception of `parse` propagates.
+- `read_or_default(path, default, *, tolerate, parse=None, parse_errors=())` and the
+  `read_text_or_default`/`read_json_or_default` shortcuts return the default **only** for
+  the categories named in `tolerate`, which has no default value:
+  - `"missing"`: `FileMissingError`;
+  - `"unreadable"`: any other `FileServiceError` except a parse error (access, lock, I/O);
+  - `"invalid"`: `FileParseError`.
+
+  Programming errors are never tolerated. This replaces Kursplaner's
+  `bw_libs/safe_read.py`, which swallowed every exception.
+
+## Atomic writing (`files.write`)
+
+- `atomic_output_path(target, *, on_existing=REPLACE)` yields a temp path; writers that
+  want a path (`save`, `savefig`, Chrome) write there. When the block ends without an
+  exception, the temp is published.
+- The temp is `.{stem}.{token}.tmp{suffix}` in the target folder. The suffix stays last
+  so format-by-extension writers keep working. The parent folder is created if missing.
+- Publishing: `fsync` the temp (always), then `REPLACE` uses `os.replace`, and `REFUSE`
+  uses the no-replace rename, raising `FileAlreadyExistsError` if the target exists.
+  The rename itself is the check, so there is no race.
+- If the block raises or publishing fails, the target is unchanged and the temp is
+  removed (cleanup rule). A block that wrote nothing raises `RuntimeError`.
+- The target never inherits mode bits from the temp. A write-protected target raises
+  `FileReadOnlyError` and stays protected.
+- `atomic_write_bytes`, `atomic_write_text` and `atomic_write_json` are built on it.
+  The golden bytes are the same as before: UTF-8 without BOM, line endings as given,
+  JSON with `indent=2`, `ensure_ascii=False` and no final newline. A non-`str` text
+  raises `TypeError`.
+- `open_append_stream(target)` is for log-like files. It creates the folder and the
+  file, writes line endings as given, and is not atomic.
+
+## Temp files (`files.temp`)
+
+- `scratch_dir(prefix)` yields a fresh folder and removes it with its content.
+- `scratch_file(name, suffix=...)` yields a not-yet-existing path in its own scratch
+  folder, without an open handle, so external programs can write it on Windows.
+- Both follow the cleanup rule.
+
+## App data folder (`files.paths`)
+
+`AppPaths.discover(app_name, portable_markers=(".portable",), start_dir=None, *, ensure=True)`
+behaves as `bw_libs/app_paths.py` did:
+
+- a portable marker in the start folder or a parent selects `<root>/.appdata/<name>`;
+- otherwise `%APPDATA%/<name>` is used, falling back to `~/.<name lower>`;
+- by default the folder is created. `ensure=False` only resolves the folder, for the
+  Blattwerk config migration and the aiza loader.
+
 ## Spike results (2026-12-10, Windows 11, NTFS, local SSD)
 
 | Case | Result | Consequence |
@@ -85,7 +140,8 @@ and cloud folders may show intermediate states.
 |---|---|---|
 | `files/errors.py` | error classes, `to_file_service_error` | 4.1a |
 | `files/_platform_ops.py` | Win32/POSIX primitives: no-replace rename, exclusive create, times, attributes, write protection, lock probe | 4.1a |
-| `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | *follows* 4.1b |
+| `files/_cleanup.py` | the one cleanup rule (`run_cleanup`, `remove_file`, `remove_tree`) | 4.1b |
+| `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | 4.1b |
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | *follows* 4.1c |
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | *follows* 4.1d |
 | `files/_external_open.py` | open document, open folder, reveal | *follows* 4.1e |

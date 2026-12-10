@@ -22,6 +22,7 @@ __all__ = [
     "ExportFailedError",
     "ExternalOpenError",
     "FileAccessError",
+    "FileAlreadyExistsError",
     "FileLockedError",
     "FileMissingError",
     "FileParseError",
@@ -51,6 +52,10 @@ class FileServiceError(Exception):
 
 class FileMissingError(FileServiceError):
     """The file or folder does not exist."""
+
+
+class FileAlreadyExistsError(FileServiceError):
+    """The target exists and the operation was told never to overwrite (``REFUSE``)."""
 
 
 class FileAccessError(FileServiceError):
@@ -91,7 +96,8 @@ def to_file_service_error(error: OSError, path: Path | str) -> FileServiceError:
         path: The file the operation was about (shown in the message).
 
     Returns:
-        ``FileMissingError`` for a missing file; for access errors (classified by
+        ``FileMissingError`` for a missing file, ``FileAlreadyExistsError`` for an
+        existing one (never-overwrite operations); for access errors (classified by
         ``_platform_ops.access_failure``) ``FileReadOnlyError`` when *path* is
         write-protected, ``FileLockedError`` when another program holds it, otherwise
         ``FileAccessError``; any other ``OSError`` becomes a plain ``FileServiceError``.
@@ -103,6 +109,8 @@ def to_file_service_error(error: OSError, path: Path | str) -> FileServiceError:
     target = Path(path)
     if isinstance(error, FileNotFoundError):
         return FileMissingError(f"Die Datei {_quoted(target)} wurde nicht gefunden.", path=target)
+    if isinstance(error, FileExistsError):
+        return FileAlreadyExistsError(f"Die Datei {_quoted(target)} gibt es schon.", path=target)
     failure = _platform_ops.access_failure(error, target)
     if failure == "readonly":
         return FileReadOnlyError(f"Die Datei {_quoted(target)} ist schreibgeschützt.", path=target)
