@@ -1,0 +1,92 @@
+# File Service Contract (`bw_gui.files`)
+
+Status: **skeleton (bw-gui plan, step 4.1a)**. The sections marked *follows* are filled
+by the commits 4.1b–4.1h; the invariants below are binding from now on.
+
+## Prinzip F
+
+App code does not touch the file system itself. Opening, reading, writing, moving,
+deleting, temp files, external programs, third-party readers and writers, queries and
+the app's own location all go through `bw_gui.files`. `bw_gui.testing.filesystem_guard`
+detects violations (categories and baseline: `FILESYSTEM_INVENTORY.md`).
+
+Role-based exceptions (worded the same in the guard):
+
+1. `bw_gui/files/` itself.
+2. **Pre-bw_gui bootstrap:** entry scripts and `bw_libs/`. Their error logs must work
+   when `bw_gui` cannot be imported at all.
+3. `tests/`.
+4. Bundled assets, read-only, only through `AssetRoot` (*follows*, 4.1c). `__file__` is
+   allowed only there and in the bootstrap.
+
+## Invariants (binding)
+
+**Tk-free.** No module of `bw_gui.files` imports `tkinter` or a Tk-bound bw-gui package
+(`runtime`, `widgets`, `dialogs`, `theming`, `menu`, `shortcuts`). `files` may import the
+standard library and `bw_gui.files.*`. Checked statically by
+`tests/test_files_tk_free.py`. (Importing the `bw_gui` package itself loads `tkinter`;
+"Tk-free" means `files` never *uses* Tk, so it works in worker threads, CLIs and
+without a display.)
+
+**Platform isolation.** Win32 calls (`ctypes`, `CreateFileW`, attributes, times) live only
+in `files/_platform_ops.py`. Every other module calls its functions.
+
+**Errors.** Everything `files` raises for a file-system problem is a `FileServiceError`:
+
+| Class | Meaning | Typical cause |
+|---|---|---|
+| `FileMissingError` | the file or folder does not exist | `FileNotFoundError` |
+| `FileAccessError` | access refused | `PermissionError`, other access errors |
+| `FileLockedError(FileAccessError)` | open in another program, cannot be replaced right now | WinError 5/32/33 on a writable file |
+| `FileReadOnlyError(FileAccessError)` | the file is write-protected | WinError 5 on a read-only file |
+| `FileParseError` | read, but the content is not valid (JSON, CSV, ...) | parse errors given in `parse_errors=` |
+| `ExportFailedError` | an export could not be published (*follows*, 4.1f) | |
+| `ExternalOpenError` | opening a file or folder in another program failed (*follows*, 4.1e) | |
+
+- `FileServiceError` does **not** inherit from `OSError`, so an `except OSError` cannot
+  swallow it by accident. The original `OSError` is kept as `__cause__`.
+- Each error carries `path` (the file concerned) and a German message for the user that
+  names the file.
+- `to_file_service_error(error, path)` is the one translation from `OSError` to these
+  classes. A read-only target is told apart from a locked one by its attribute, not by
+  the error code (both give WinError 5, see spike).
+- Programming errors (`TypeError`, `ValueError`, ...) are never translated; they
+  propagate unchanged.
+
+**Threads.** All functions of `files` except the app context are stateless and safe to
+call from any thread. The app context (*follows*, 4.1d) is configured once in the
+composition root before any worker starts; `ExportSettings` is an immutable snapshot
+swapped as a whole.
+
+**Cleanup.** After **success**, a failing cleanup (temp file, temp folder) never fails the
+operation; it is logged. After a **failure**, the original exception stays primary and
+the cleanup error is attached with `add_note`.
+
+**GRENZE:** Atomic replace is guaranteed only on the same local file system. Network
+and cloud folders may show intermediate states.
+
+## Spike results (2026-12-10, Windows 11, NTFS, local SSD)
+
+| Case | Result | Consequence |
+|---|---|---|
+| `os.replace` onto a read-only target | WinError 5, like a file open elsewhere | `FileReadOnlyError` vs. `FileLockedError` by attribute; the write protection is never lifted silently |
+| `os.replace` with a read-only temp file | works, target is read-only afterwards | atomic writes do not carry the temp's mode bits; only `copy_file` copies them on purpose |
+| `os.rename` onto an existing file | `FileExistsError` (183), both unchanged | basis of "never overwrite" (`REFUSE`, `rename_no_replace`) |
+| `os.replace` onto a file open for reading | WinError 5 | matches the exclusive-open lock probe |
+| times set in `ns` | stored in 100-ns ticks, the rest is cut off | tests compare in whole ticks |
+| `fsync` in an atomic write (4 KiB) | 1.2 → 2.1 ms per file | always `fsync`, no switch |
+| `os.startfile` on a PDF | returns after ~350 ms without waiting for the viewer | the opener does not block |
+| `explorer` with `["/select,<path>"]` as a list | opens "Documents" **without** selection (path with spaces/brackets) | never as a list |
+| command line `explorer /select,"<path>"` | file selected, exit code still 1 | `reveal_in_file_manager` builds exactly this line; exit code 1 is no error |
+
+## Modules
+
+| Module | Content | Commit |
+|---|---|---|
+| `files/errors.py` | error classes, `to_file_service_error` | 4.1a |
+| `files/_platform_ops.py` | Win32/POSIX primitives: no-replace rename, exclusive create, times, attributes, write protection, lock probe | 4.1a |
+| `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | *follows* 4.1b |
+| `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | *follows* 4.1c |
+| `files/context.py`, `export_settings.py` | app context, export settings snapshot | *follows* 4.1d |
+| `files/_external_open.py` | open document, open folder, reveal | *follows* 4.1e |
+| `files/export.py` | `ExportService` (lock policy, probe, retry, published path) | *follows* 4.1f |

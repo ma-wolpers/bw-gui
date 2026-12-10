@@ -164,6 +164,8 @@ re-exports the moved names, so import paths stay stable:
 | `testing/tk_root.py` | `create_tk_root`: the one rule for real Tk roots in tests (retry the init race, skip only without a display) |
 | `testing/_source_index.py` | the one file walker, read rule (`utf-8-sig`), result key and parse cache (by content) of all AST guards (`tk_usage_guard`, `tk_state_guard`, `checkbutton_guard`, `scrollbar_guard`, `filesystem_guard`); cached trees are read-only |
 | `testing/filesystem_guard.py`, `_filesystem_rules.py` | file-system guard (scanner, API, report CLI) and its rule tables (qualified calls, `pathlib` methods with arity, writer libraries, Win32 file APIs); baseline in `FILESYSTEM_INVENTORY.md` |
+| `files/errors.py` | Tk-free file layer (`FILE_SERVICE_CONTRACT.md`): `FileServiceError` family (no `OSError` subclass) and the one `OSError` translation `to_file_service_error`; read-only vs. locked told apart by attribute |
+| `files/_platform_ops.py` | the only Win32/ctypes file adapter (own `kernel32` binding): no-replace rename, exclusive create, times, attributes, `set_hidden`, write protection, lock probe, `access_failure`; moved up from Blattwerk `fs_ops`/`file_lock_probe_adapter` |
 
 ### Line-limit exceptions
 
