@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 from pathlib import Path
 
 from . import _cleanup, _platform_ops
@@ -102,15 +103,22 @@ def move(src: Path, dst: Path, *, on_existing: OnExisting = OnExisting.REFUSE) -
         raise to_file_service_error(error, dst) from error
 
 
-def copy_file(
-    src: Path, dst: Path, *, on_existing: OnExisting = OnExisting.REFUSE, preserve_mode: bool = False
-) -> None:
-    """Copy the file *src* to *dst* atomically, keeping its access and modification time.
+def copy_file(src: Path, dst: Path, *, on_existing: OnExisting, preserve_metadata: bool = True) -> None:
+    """Copy the file *src* to *dst* atomically (Rev. 7 contract, metadata before publish).
 
-    Order: content into the hidden temp next to *dst* → ``fsync`` → times
-    (``atime``/``mtime`` in ns) → publish. With *preserve_mode* the mode bits (Windows:
-    write protection) are applied to the published copy last: a write-protected temp
-    could neither be synced nor cleaned up. No ACLs, no creation time.
+    Order: content into the hidden temp next to *dst* → ``fsync`` → metadata on the
+    **temp** → publish. Nothing is applied to *dst* after publishing, so the new file
+    never shows an intermediate state.
+
+    Args:
+        src: The file to copy.
+        dst: The copy (its folder is created if missing).
+        on_existing: Required -- ``REFUSE`` or ``REPLACE``; there is no default.
+        preserve_metadata: ``True`` (default) takes exactly the mode bits (Windows: the
+            write protection) and ``atime``/``mtime`` in ns from *src*, explicitly via
+            ``os.utime``/``os.chmod``; also when replacing, the old target's metadata
+            is not kept. ``False``: content only, default rights, time = now. Never
+            copied: ACLs, owner, creation time, extended attributes, alternate streams.
 
     Raises:
         FileServiceError: *src* unreadable, *dst* exists with ``REFUSE``, locks ...
@@ -121,17 +129,14 @@ def copy_file(
     try:
         try:
             shutil.copyfile(src, temp)
-            source_stat = os.stat(src)
             _platform_ops.fsync_file(temp)
-            _platform_ops.set_times(temp, source_stat.st_atime_ns, source_stat.st_mtime_ns)
+            if preserve_metadata:
+                source = os.stat(src)
+                os.utime(temp, ns=(source.st_atime_ns, source.st_mtime_ns))
+                os.chmod(temp, stat.S_IMODE(source.st_mode))
         except OSError as error:
             raise to_file_service_error(error, src if not src.exists() else dst) from error
         publish_temp(temp, dst, on_existing, sync=False)
     except BaseException as failure:
-        _cleanup.remove_file(temp, failure=failure)
+        _cleanup.remove_file(temp, failure=failure, clear_readonly=True)
         raise
-    if preserve_mode:
-        try:
-            shutil.copymode(src, dst)
-        except OSError as error:
-            raise to_file_service_error(error, dst) from error

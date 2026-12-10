@@ -136,12 +136,21 @@ behaves as `bw_libs/app_paths.py` did:
 ## Operations (`files.ops`)
 
 - `ensure_dir`, `delete_file(missing_ok=False)`, `delete_tree(missing_ok=False)`.
-- `move(src, dst, on_existing=REFUSE)` and `copy_file(src, dst, on_existing=REFUSE)`
-  never overwrite by default (`FileAlreadyExistsError`). `REPLACE` must be asked for.
-- `copy_file` order: content into the hidden temp next to `dst` → `fsync` → times
-  (`atime`/`mtime` in ns) → publish. With `preserve_mode=True` the mode bits (Windows:
-  write protection) are applied to the published copy **last**: a write-protected temp
-  could neither be synced nor cleaned up. No ACLs, no creation time.
+- `move(src, dst, on_existing=REFUSE)` never overwrites by default
+  (`FileAlreadyExistsError`); `REPLACE` must be asked for.
+- `copy_file(src, dst, *, on_existing, preserve_metadata=True)`: `on_existing` is
+  required (no default). Order: content into the hidden temp next to `dst` → `fsync` →
+  metadata on the **temp** → publish; nothing touches `dst` afterwards, so the new file
+  never shows an intermediate state.
+  - `preserve_metadata=True` takes exactly the mode bits (Windows: write protection)
+    and `atime`/`mtime` in ns from the source, explicitly via `os.utime`/`os.chmod`. When
+    replacing, the source's metadata wins, not the old target's.
+  - `preserve_metadata=False`: content only, default rights, time = now.
+  - Never copied: ACLs, owner/group, creation time, extended attributes, alternate data
+    streams, file flags.
+  - A write-protected temp is published normally. If publishing fails, the cleanup
+    lifts the protection of **this temp only** before deleting it; a user's file is
+    never unprotected.
 - **GRENZE:** `move` renames, so both paths must be on the same drive. On POSIX,
   moving a folder with `REFUSE` checks the target first; the gap is not closed there.
 - Domain transactions (Korrektor `pdf_replacement`) stay in the apps and use these

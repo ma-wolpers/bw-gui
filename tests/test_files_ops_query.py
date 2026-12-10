@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -91,40 +92,80 @@ def test_move_of_a_missing_source_names_the_source(tmp_path):
     assert caught.value.path == tmp_path / "fehlt.txt"
 
 
-def test_copy_file_keeps_content_and_times_and_refuses_by_default(tmp_path):
+def test_copy_file_keeps_content_and_times_and_honours_refuse(tmp_path):
     src = tmp_path / "quelle.pdf"
     src.write_bytes(b"%PDF")
     mtime = 1_700_000_000_123_456_700
     _platform_ops.set_times(src, 1_600_000_000_000_000_000, mtime)
     dst = tmp_path / "kopie" / "ziel.pdf"
 
-    copy_file(src, dst)
+    copy_file(src, dst, on_existing=OnExisting.REFUSE)
 
     assert dst.read_bytes() == b"%PDF"
     assert os.stat(dst).st_mtime_ns == mtime // _TICK * _TICK
     assert _names(dst.parent) == ["ziel.pdf"]
     with pytest.raises(FileAlreadyExistsError):
-        copy_file(src, dst)
+        copy_file(src, dst, on_existing=OnExisting.REFUSE)
     assert _names(dst.parent) == ["ziel.pdf"]
 
 
-def test_copy_file_mode_only_on_request(tmp_path):
+def test_copy_file_has_no_default_overwrite_policy(tmp_path):
+    (tmp_path / "a").write_bytes(b"x")
+    with pytest.raises(TypeError):
+        copy_file(tmp_path / "a", tmp_path / "b")  # type: ignore[call-arg]
+
+
+def test_copy_file_applies_metadata_to_the_temp_before_publishing(tmp_path, monkeypatch):
+    """Rev. 7: utime/chmod hit the temp, then replace; nothing touches the target afterwards."""
+    src = tmp_path / "quelle.txt"
+    src.write_bytes(b"x")
+    dst = tmp_path / "ziel.txt"
+    dst.write_bytes(b"alt")
+    calls = []
+    for name in ("utime", "chmod", "replace"):
+        real = getattr(os, name)
+        monkeypatch.setattr(os, name, lambda *a, _n=name, _r=real, **k: calls.append((_n, Path(a[0]).name)) or _r(*a, **k))
+
+    copy_file(src, dst, on_existing=OnExisting.REPLACE)
+
+    assert [name for name, _ in calls] == ["utime", "chmod", "replace"]
+    assert all(target.startswith(".ziel.") for name, target in calls)
+    assert dst.read_bytes() == b"x"
+
+
+def test_copy_file_publishes_a_write_protected_copy(tmp_path):
     src = tmp_path / "schutz.txt"
     src.write_bytes(b"x")
     _platform_ops.set_readonly(src, True)
     try:
-        copy_file(src, tmp_path / "ohne.txt")
-        copy_file(src, tmp_path / "mit.txt", preserve_mode=True)
-        assert not _platform_ops.is_readonly(tmp_path / "ohne.txt")
+        copy_file(src, tmp_path / "mit.txt", on_existing=OnExisting.REFUSE)
+        copy_file(src, tmp_path / "ohne.txt", on_existing=OnExisting.REFUSE, preserve_metadata=False)
         assert _platform_ops.is_readonly(tmp_path / "mit.txt")
+        assert not _platform_ops.is_readonly(tmp_path / "ohne.txt")
     finally:
         for name in ("schutz.txt", "mit.txt"):
             _platform_ops.set_readonly(tmp_path / name, False)
 
 
+def test_failed_publish_removes_even_a_write_protected_temp(tmp_path):
+    src = tmp_path / "schutz.txt"
+    src.write_bytes(b"neu")
+    dst = tmp_path / "ziel.txt"
+    dst.write_bytes(b"alt")
+    _platform_ops.set_readonly(src, True)
+    try:
+        with pytest.raises(FileAlreadyExistsError) as caught:
+            copy_file(src, dst, on_existing=OnExisting.REFUSE)
+        assert not getattr(caught.value, "__notes__", [])
+    finally:
+        _platform_ops.set_readonly(src, False)
+    assert _names(tmp_path) == ["schutz.txt", "ziel.txt"]
+    assert dst.read_bytes() == b"alt"
+
+
 def test_copy_of_a_missing_source_leaves_nothing(tmp_path):
     with pytest.raises(FileMissingError):
-        copy_file(tmp_path / "fehlt.txt", tmp_path / "ziel.txt")
+        copy_file(tmp_path / "fehlt.txt", tmp_path / "ziel.txt", on_existing=OnExisting.REFUSE)
     assert _names(tmp_path) == []
 
 

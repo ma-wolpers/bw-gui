@@ -18,6 +18,8 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
+from . import _platform_ops
+
 LOGGER = logging.getLogger("bw_gui.files")
 
 
@@ -39,11 +41,21 @@ def run_cleanup(action: Callable[[], object], *, what: str, failure: BaseExcepti
             failure.add_note(message)
 
 
-def remove_file(path: Path, *, failure: BaseException | None) -> None:
-    """Delete *path* if it exists, under the cleanup rule."""
+def remove_file(path: Path, *, failure: BaseException | None, clear_readonly: bool = False) -> None:
+    """Delete *path* if it exists, under the cleanup rule.
+
+    Args:
+        path: The file to delete -- always a temp file ``files`` created itself.
+        failure: The exception the operation is failing with, or ``None``.
+        clear_readonly: Lift the write protection first. Only for the operation's own
+            temp (``copy_file`` gives it the source's mode before publishing); a user's
+            file is never unprotected.
+    """
 
     def _remove() -> None:
         try:
+            if clear_readonly and _platform_ops.readonly_state(path):
+                _platform_ops.set_readonly(path, False)
             os.remove(path)
         except FileNotFoundError:
             pass
