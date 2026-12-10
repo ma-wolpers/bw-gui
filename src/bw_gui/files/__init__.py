@@ -4,7 +4,7 @@ Tk-free: no module here imports ``tkinter`` or a Tk-bound bw-gui package, so the
 works in worker threads, CLIs and without a display (``tests/test_files_tk_free.py``).
 Contract: ``docs/FILE_SERVICE_CONTRACT.md``.
 
-BAUSTELLE: External opening and exports follow in bw-gui plan steps 4.1e-4.1f.
+BAUSTELLE: Exports follow in bw-gui plan step 4.1f.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from .errors import (
     to_file_service_error,
 )
 from . import query
+from ._external_open import open_folder, open_with_default_app, reveal_in_file_manager
 from .assets import AssetRoot
 from .export_settings import ExportSettings, normalize_export_settings
 from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
@@ -93,6 +94,8 @@ __all__ = [
     "move",
     "normalize_export_settings",
     "open_append_stream",
+    "open_folder",
+    "open_with_default_app",
     "query",
     "read_bytes",
     "read_json",
@@ -102,6 +105,7 @@ __all__ = [
     "read_text",
     "read_text_or_default",
     "remove_stale",
+    "reveal_in_file_manager",
     "rotating_handler",
     "scratch_dir",
     "scratch_file",

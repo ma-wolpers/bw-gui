@@ -200,6 +200,24 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
 - **GRENZE:** one context per process (single-process assumption).
   `reset_app_context()` exists for test isolation only.
 
+## External opening (`files._external_open`)
+
+- `open_with_default_app(path)`, `open_folder(path)` and `reveal_in_file_manager(path)`
+  first check that the target exists (`FileMissingError`, nothing opens). They return
+  at once and never wait for the program. A system failure becomes
+  `ExternalOpenError` (cause kept).
+- They go through the app's `ExternalOpener` (`configure_app(..., external_opener=...)`);
+  without one, `SystemOpener` is used. Windows: `os.startfile`; reveal is exactly the
+  command line `explorer /select,"<path>"`, its exit code (1 even on success) is never
+  read. macOS `open`/`open -R`; other systems `xdg-open` (reveal opens the folder).
+- **Tests never open real windows.** `bw_gui.testing.external_open.RecordingOpener`
+  records `(action, path)`. The autouse fixture `block_real_external_open`, imported in
+  `tests/conftest.py`, replaces the system opener with one that raises `RuntimeError`.
+  Opt-in live tests mark themselves `live_open`
+  (`BW_GUI_LIVE_OPEN=1 pytest -m live_open tests/live/test_live_open.py`, confirmed
+  2026-12-10: the PDF opened, Explorer selected a file whose path has spaces, brackets
+  and an umlaut).
+
 ## Spike results (2026-12-10, Windows 11, NTFS, local SSD)
 
 | Case | Result | Consequence |
@@ -224,5 +242,5 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
 | `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | 4.1b |
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | 4.1d |
-| `files/_external_open.py` | open document, open folder, reveal | *follows* 4.1e |
+| `files/_external_open.py` | open document, open folder, reveal; `SystemOpener` | 4.1e |
 | `files/export.py` | `ExportService` (lock policy, probe, retry, published path) | *follows* 4.1f |

@@ -21,6 +21,9 @@ import pytest
 # (no stolen keystrokes while the suite runs); disabled with TK_FOCUS_TESTS=1.
 from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: F401
 
+# No test opens a real PDF viewer or Explorer window (opt-in: @pytest.mark.live_open).
+from bw_gui.testing.external_open import block_real_external_open  # noqa: F401
+
 from bw_gui.runtime import ui
 from bw_gui.testing.tk_root import create_tk_root
 

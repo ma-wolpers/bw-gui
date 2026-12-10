@@ -171,6 +171,8 @@ re-exports the moved names, so import paths stay stable:
 | `files/query.py`, `ops.py` | questions (`list_entries` on `os.scandir`, `file_entry`, `find_files`) and operations (`ensure_dir`, `delete_*`, `move`/`copy_file` with `REFUSE` as default) |
 | `files/locks.py`, `assets.py`, `logs.py` | crash-safe process locks (byte lock from Blattwerk `process_locks`; the protocol stays there); `AssetRoot` for bundled read-only files (byte cache, never leaves its root); `rotating_handler` |
 | `files/export_settings.py`, `context.py` | the one source of export setting keys, values and defaults (Tk-free normalization, frozen `ExportSettings`); app context (`configure_app`) and the snapshot swapped only by `apply_export_settings` |
+| `files/_external_open.py` | the only place that starts other programs for files: `os.startfile`, Explorer reveal as the spike-verified command line, through the app's `ExternalOpener` |
+| `testing/external_open.py` | `RecordingOpener` and the autouse safety net `block_real_external_open` (tests never open a real viewer or Explorer; opt-in `live_open`) |
 
 ### Line-limit exceptions
 
