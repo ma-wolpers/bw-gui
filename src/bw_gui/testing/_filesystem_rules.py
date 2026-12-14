@@ -16,7 +16,13 @@ Data only; the matching logic lives in ``filesystem_guard``. Categories
   ``os.path.*``, ``glob``) -- stage B.
 * ``module_file`` -- reading ``__file__`` (allowed only in ``AssetRoot`` and bootstrap).
 * ``core_import`` -- a module of the app core imports ``bw_gui``.
-* ``oserror_handler`` -- ``except`` of the ``OSError`` family (audit list, F7).
+* ``expected_errors`` -- a literal ``expected_errors=`` entry the export service rejects
+  (same rule as ``check_expected_errors``; see ``_filesystem_error_checks``).
+* ``dead_oserror_handler`` -- ``except`` of the ``OSError`` family around a ``try`` body
+  that reaches the file system only through ``bw_gui.files`` (can never fire, F7).
+* ``oserror_handler`` -- every ``except`` of the ``OSError`` family: the **audit list**
+  for step 6 of each app block, never a binding stage (a handler around a third-party
+  call may be right).
 """
 
 from __future__ import annotations
@@ -30,10 +36,13 @@ STAGE_A = (
     "write_boundary",
     "module_file",
     "core_import",
-    "oserror_handler",
+    "expected_errors",
+    "dead_oserror_handler",
 )
 STAGE_B = ("query",)
-CATEGORIES = STAGE_A + STAGE_B
+AUDIT = ("oserror_handler",)
+BINDING = STAGE_A + STAGE_B
+CATEGORIES = BINDING + AUDIT
 
 QUALIFIED_CALLS: dict[str, str] = {
     **dict.fromkeys(

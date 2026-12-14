@@ -163,7 +163,9 @@ re-exports the moved names, so import paths stay stable:
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |
 | `testing/tk_root.py` | `create_tk_root`: the one rule for real Tk roots in tests (retry the init race, skip only without a display) |
 | `testing/_source_index.py` | the one file walker, read rule (`utf-8-sig`), result key and parse cache (by content) of all AST guards (`tk_usage_guard`, `tk_state_guard`, `checkbutton_guard`, `scrollbar_guard`, `filesystem_guard`); cached trees are read-only |
-| `testing/filesystem_guard.py`, `_filesystem_rules.py` | file-system guard (scanner, API, report CLI) and its rule tables (qualified calls, `pathlib` methods with arity, writer libraries, Win32 file APIs); baseline in `FILESYSTEM_INVENTORY.md` |
+| `testing/filesystem_guard.py`, `_filesystem_rules.py` | file-system guard (scanner, API, report CLI; binding stages `STAGE_A`/`STAGE_B`, audit-only `AUDIT`, `exclude_dirs` for exception folders) and its rule tables (qualified calls, `pathlib` methods with arity, writer libraries, Win32 file APIs); baseline in `FILESYSTEM_INVENTORY.md` |
+| `testing/_filesystem_names.py` | import-alias and qualified-name resolution shared by the guard and its error checks |
+| `testing/_filesystem_error_checks.py` | `expected_errors` (calls `files.check_expected_errors` itself, no second rule), `dead_oserror_handler` (F7) and the `AssetRoot(__file__)` exemption |
 | `files/errors.py` | Tk-free file layer (`FILE_SERVICE_CONTRACT.md`): `FileServiceError` family (no `OSError` subclass) and the one `OSError` translation `to_file_service_error`; read-only vs. locked told apart by attribute |
 | `files/_platform_ops.py` | the only Win32/ctypes file adapter (own `kernel32` binding): no-replace rename, exclusive create, times, attributes, `set_hidden`, write protection, lock probe, `access_failure`; moved up from Blattwerk `fs_ops`/`file_lock_probe_adapter` |
 | `files/_cleanup.py` | the one cleanup rule of `files`: after success a failing removal is only logged, after a failure it becomes a note on the original exception |

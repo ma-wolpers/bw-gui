@@ -37,6 +37,11 @@ Notes:
   and `pdf_printers`). No app opens exported files yet; that comes with `files.export`.
 - **`oserror_handler`:** the audit list of finding F7. Each handler is checked when its
   call site moves to `bw_gui.files`; handlers left without a file-system call are removed.
+- **New in 4.1h (binding guard):** stage A also holds `expected_errors` and
+  `dead_oserror_handler`; the regenerated table has these two columns. Both were 0 in
+  every app at the time of this baseline: no app called `bw_gui.files` yet (checked on
+  2026-12-14 with `git grep`). `oserror_handler` moved to the audit set (`AUDIT`) and is
+  never binding.
 - **Spot checks:** Korrektor, Blattwerk, Kursplaner and Kartograph were sampled line by
   line. Remaining known false positives are listed in the guard docstring (domain objects
   with `pathlib`-like names, a memory stream reached through an attribute).

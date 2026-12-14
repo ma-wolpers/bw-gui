@@ -23,9 +23,10 @@ Three levels, as in the other guards:
      ``io.BytesIO``/``StringIO`` (a call or a name bound to one anywhere in the module)
      or that gets no path at all (``fitz.open()``, ``fitz.open(stream=data)``) -- it
      works in memory;
-   * ``__file__`` (``module_file``), ``bw_gui`` imports inside the app core
-     (``core_import``) and ``except`` clauses of the ``OSError`` family
-     (``oserror_handler``, the audit list of finding F7).
+   * ``__file__`` outside ``AssetRoot(...)`` (``module_file``), ``bw_gui`` imports inside
+     the app core (``core_import``) and ``except`` clauses of the ``OSError`` family
+     (``oserror_handler``, the audit list of finding F7);
+   * ``expected_errors`` and ``dead_oserror_handler``: see ``_filesystem_error_checks``.
 
 3. **Known false negatives/positives.**
 
@@ -40,11 +41,21 @@ Three levels, as in the other guards:
 deliberate exception carries ``# bw-files: <category> <reason>`` on its line; such lines
 are not findings and are counted by :func:`opt_outs`.
 
-**Report mode (bw-gui plan, step 4.0):** until ``bw_gui.files`` exists, consumer suites
-do not assert on this guard. :func:`inventory` counts the findings per category, and
-``python -m bw_gui.testing.filesystem_guard <app root> ...`` prints the table that the
-dev log records. Categories become binding per app in step 4.2 (stage A) and 4.3
-(stage B, ``query``).
+**Binding (bw-gui plan, step 4.1h).** An app switches on a stage once it meets it --
+stage A (:data:`STAGE_A`: handles, writes, processes, temp, third-party boundaries,
+``__file__``, core imports, ``expected_errors``, ``dead_oserror_handler``) in its 4.2
+block, stage B (:data:`STAGE_B`: ``query``) in 4.3 -- and asserts in
+``tests/test_no_raw_file_io.py``::
+
+    from bw_gui.testing.filesystem_guard import RULE, STAGE_A, find_offenders
+    assert find_offenders(REPO_ROOT / "app", STAGE_A, core_dirs=("core",)) == {}, RULE
+
+There are no exception lists; a deliberate exception is an opt-out line. bw-gui guards
+itself the same way (``tests/test_filesystem_self_guard.py``, all of :data:`BINDING`,
+``exclude_dirs=("files", "testing")``). :data:`AUDIT` (``oserror_handler``) is never
+binding: it lists every ``OSError``-family handler for the audit step of each app block.
+:func:`inventory` counts per category, and ``python -m bw_gui.testing.filesystem_guard
+<app root> ...`` prints the table for the dev log.
 """
 
 from __future__ import annotations
@@ -57,58 +68,33 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from . import _filesystem_rules as rules
+from ._filesystem_error_checks import (
+    asset_root_file_names,
+    catches_oserror,
+    dead_oserror_handler_lines,
+    expected_errors_lines,
+)
+from ._filesystem_names import dotted_parts as _dotted_parts
+from ._filesystem_names import import_aliases as _import_aliases
+from ._filesystem_names import qualified_name as _qualified_name
 from ._source_index import parse_text, python_files, read_source, report_key
 
-__all__ = ["CATEGORIES", "OPT_OUT", "RULE", "STAGE_A", "STAGE_B", "find_offenders", "inventory", "opt_outs", "scan_source"]
+__all__ = [
+    "AUDIT", "BINDING", "CATEGORIES", "OPT_OUT", "RULE", "STAGE_A", "STAGE_B",
+    "find_offenders", "inventory", "opt_outs", "scan_source",
+]
 
 CATEGORIES = rules.CATEGORIES
 STAGE_A = rules.STAGE_A
 STAGE_B = rules.STAGE_B
+BINDING = rules.BINDING
+AUDIT = rules.AUDIT
 OPT_OUT = "# bw-files:"
 RULE = (
     "Apps reach the file system only through bw_gui.files: no open/Path.read_text/os.replace/"
     "shutil/tempfile/subprocess, no third-party readers or writers given a path, no __file__ "
     "outside AssetRoot (opt-out per line: '# bw-files: <category> <reason>')."
 )
-
-
-def _import_aliases(tree: ast.Module) -> tuple[dict[str, str], set[str]]:
-    """Map local names to the qualified names they import; also the top-level modules."""
-    aliases: dict[str, str] = {}
-    modules: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                top = alias.name.split(".")[0]
-                modules.add(top)
-                aliases[alias.asname or top] = alias.name if alias.asname else top
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            modules.add(node.module.split(".")[0])
-            for alias in node.names:
-                aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
-    return aliases, modules
-
-
-def _dotted_parts(node: ast.AST) -> list[str] | None:
-    """``a.b.c`` -> ``["a", "b", "c"]``; ``None`` if the chain does not end in a name."""
-    parts: list[str] = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if not isinstance(node, ast.Name):
-        return None
-    parts.append(node.id)
-    return parts[::-1]
-
-
-def _qualified_name(func: ast.AST, aliases: dict[str, str]) -> str | None:
-    """Qualified name of a callable through the module's imports (builtin ``open`` too)."""
-    parts = _dotted_parts(func)
-    if not parts:
-        return None
-    if parts[0] in aliases:
-        return ".".join([aliases[parts[0]], *parts[1:]])
-    return "open" if parts == ["open"] else None
 
 
 def _is_own_or_module(receiver: ast.AST, aliases: dict[str, str]) -> bool:
@@ -200,12 +186,6 @@ def _raw_call_category(call: ast.Call, aliases: dict[str, str], writes_files: bo
     return _path_method_category(call, aliases)
 
 
-def _catches_oserror(handler: ast.ExceptHandler) -> bool:
-    caught = handler.type
-    names = caught.elts if isinstance(caught, ast.Tuple) else [caught] if caught is not None else []
-    return any(isinstance(name, ast.Name) and name.id in rules.OSERROR_FAMILY for name in names)
-
-
 def _imports_bw_gui(node: ast.AST) -> bool:
     if isinstance(node, ast.Import):
         return any(alias.name == "bw_gui" or alias.name.startswith("bw_gui.") for alias in node.names)
@@ -226,18 +206,25 @@ def scan_source(source: str, filename: str = "<source>", *, core: bool = False) 
     aliases, modules = _import_aliases(tree)
     writes_files = bool(modules & rules.WRITER_LIBRARIES)
     memory_names = _memory_names(tree)
+    asset_anchors = asset_root_file_names(tree, aliases)
     findings: set[tuple[int, str]] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             category = _call_category(node, aliases, writes_files, memory_names)
             if category:
                 findings.add((node.lineno, category))
-        elif isinstance(node, ast.Name) and node.id == "__file__" and isinstance(node.ctx, ast.Load):
+        elif (
+            isinstance(node, ast.Name) and node.id == "__file__" and isinstance(node.ctx, ast.Load)
+            and id(node) not in asset_anchors
+        ):
             findings.add((node.lineno, "module_file"))
-        elif isinstance(node, ast.ExceptHandler) and _catches_oserror(node):
+        elif isinstance(node, ast.ExceptHandler) and catches_oserror(node):
             findings.add((node.lineno, "oserror_handler"))
         elif core and _imports_bw_gui(node):
             findings.add((node.lineno, "core_import"))
+    findings.update((line, "expected_errors") for line in expected_errors_lines(tree, aliases))
+    touches = lambda call: _call_category(call, aliases, writes_files, memory_names) is not None  # noqa: E731
+    findings.update((line, "dead_oserror_handler") for line in dead_oserror_handler_lines(tree, aliases, touches))
     lines = source.splitlines()
     return sorted(
         (line, category) for line, category in findings if not (0 < line <= len(lines) and OPT_OUT in lines[line - 1])
@@ -250,7 +237,11 @@ def _in_core(path: Path, app_root: Path, core_dirs: Sequence[str]) -> bool:
 
 
 def find_offenders(
-    app_root: Path, categories: Iterable[str] | None = None, *, core_dirs: Sequence[str] = ()
+    app_root: Path,
+    categories: Iterable[str] | None = None,
+    *,
+    core_dirs: Sequence[str] = (),
+    exclude_dirs: Sequence[str] = (),
 ) -> dict[str, list[tuple[int, str]]]:
     """Findings below *app_root* as ``{relative path: [(line, category), ...]}``.
 
@@ -259,6 +250,8 @@ def find_offenders(
         categories: Only these categories (default: all of :data:`CATEGORIES`).
         core_dirs: Folders below *app_root* that form the app core (e.g. ``("core",)``);
             ``bw_gui`` imports there are ``core_import`` findings.
+        exclude_dirs: Folders below *app_root* that are an exception class of Prinzip F
+            and therefore not scanned (bw-gui's self-guard: ``("files", "testing")``).
 
     Raises:
         ValueError: An unknown category name.
@@ -269,6 +262,8 @@ def find_offenders(
         raise ValueError(f"unknown filesystem_guard categories: {sorted(unknown)}")
     result: dict[str, list[tuple[int, str]]] = {}
     for path in python_files(app_root):
+        if exclude_dirs and _in_core(path, Path(app_root), exclude_dirs):
+            continue
         core = _in_core(path, Path(app_root), core_dirs)
         found = [item for item in scan_source(read_source(path), str(path), core=core) if item[1] in wanted]
         if found:

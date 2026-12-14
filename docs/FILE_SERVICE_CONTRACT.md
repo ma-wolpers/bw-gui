@@ -16,8 +16,30 @@ Role-based exceptions (worded the same in the guard):
 2. **Pre-bw_gui bootstrap:** entry scripts and `bw_libs/`. Their error logs must work
    when `bw_gui` cannot be imported at all.
 3. `tests/`.
-4. Bundled assets, read-only, only through `AssetRoot` (*follows*, 4.1c). `__file__` is
-   allowed only there and in the bootstrap.
+4. Bundled assets, read-only, only through `AssetRoot`. `__file__` is allowed only as
+   the anchor of `AssetRoot(__file__, ...)` (the guard does not count it there) and in
+   the bootstrap.
+
+For bw-gui itself, `bw_gui/testing/` is an exception class too (guards read source
+files, `line_limits` runs git). The self-guard `tests/test_filesystem_self_guard.py`
+asserts all binding categories over `src/bw_gui` with `exclude_dirs=("files", "testing")`.
+
+**Guard (binding since 4.1h).** Apps switch on stage A (`STAGE_A`) in their 4.2 block and
+stage B (`STAGE_B`, `query`) in 4.3 by asserting
+`find_offenders(app_root, STAGE_A, core_dirs=(...)) == {}` in
+`tests/test_no_raw_file_io.py`. There are no exception lists; a deliberate exception is a
+counted opt-out line `# bw-files: <category> <reason>`. Besides the access categories,
+stage A holds two error rules:
+
+- `expected_errors`: a literal `expected_errors=(...)` entry that `check_expected_errors`
+  rejects. The guard calls that same function for every entry it can resolve without
+  importing third-party code (builtins, `bw_gui.*`, `BroadExpectedError(cls, reason="…")`).
+- `dead_oserror_handler` (F7): `except` of the `OSError` family around a `try` body that
+  reaches the file system only through `bw_gui.files`. It can never fire, because
+  `FileServiceError` is no `OSError`; catch `FileServiceError` or a subclass instead.
+
+`oserror_handler` (every `OSError`-family handler) is the audit list (`AUDIT`) for step 6
+of each app block and never binding.
 
 ## Invariants (binding)
 
