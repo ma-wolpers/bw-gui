@@ -304,7 +304,9 @@ and deliberately undetected forms is documented in the guard's module docstring.
   `src/bw_gui/assets/toggles/`. Channels are coverage maps, not colours:
   R = fill, G = outline, B = mark/knob, A = focus ring. Re-run the script after
   changing indicator geometry and commit the output.
-- **Theming** (`theming/_toggle_assets.py`): decodes the masks with the private
+- **Theming** (`theming/_toggle_assets.py`): reads the masks through
+  `AssetRoot(__file__, "../assets/toggles")` (Prinzip F, `FILE_SERVICE_CONTRACT.md`),
+  decodes them with the private
   stdlib codec (`theming/_png_codec.py`, 8-bit RGBA only), colours each role from
   the theme (with the contrast guard) and composites to straight-alpha RGBA.
   Data contract: PNG bytes → base64 → `PhotoImage(format="png", data=...)`

@@ -379,7 +379,7 @@ class MultiCursorController:
             return None
         selected = self._selected_text()
         if selected:
-            self._clipboard.write_text(selected)
+            self._clipboard.set_text(selected)
         return EventResult.HANDLED
 
     def _cut(self) -> EventResult | None:
@@ -396,7 +396,7 @@ class MultiCursorController:
     def _paste(self) -> EventResult | None:
         if not self._active or not self.sync():
             return None
-        clipboard = self._clipboard.read_text()
+        clipboard = self._clipboard.get_text()
         if clipboard is not None:
             self._commit_edits(plan_lines_or_text(self._regions, clipboard))
         return EventResult.HANDLED

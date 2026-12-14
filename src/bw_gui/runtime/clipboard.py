@@ -19,11 +19,11 @@ from typing import Protocol
 class TextClipboard(Protocol):
     """Read and write plain text in a clipboard."""
 
-    def read_text(self) -> str | None:
+    def get_text(self) -> str | None:
         """Current clipboard text, ``None`` when the clipboard holds no text."""
         ...
 
-    def write_text(self, text: str) -> None:
+    def set_text(self, text: str) -> None:
         """Replace the clipboard content with *text*."""
         ...
 
@@ -39,7 +39,7 @@ class TkTextClipboard:
     def __init__(self, widget: tkinter.Misc) -> None:
         self._widget = widget
 
-    def read_text(self) -> str | None:
+    def get_text(self) -> str | None:
         """System clipboard text with ``"\\n"`` line endings, or ``None``.
 
         Returns:
@@ -50,7 +50,7 @@ class TkTextClipboard:
         except tkinter.TclError:
             return None
 
-    def write_text(self, text: str) -> None:
+    def set_text(self, text: str) -> None:
         """Put *text* into the system clipboard.
 
         Args:
@@ -70,11 +70,11 @@ class MemoryTextClipboard:
     def __init__(self, text: str | None = None) -> None:
         self.text = text
 
-    def read_text(self) -> str | None:
+    def get_text(self) -> str | None:
         """Stored text or ``None``."""
         return self.text
 
-    def write_text(self, text: str) -> None:
+    def set_text(self, text: str) -> None:
         """Store *text*.
 
         Args:

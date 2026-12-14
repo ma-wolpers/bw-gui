@@ -28,21 +28,21 @@ class _FakeTkWidget:
 def test_tk_clipboard_round_trip():
     widget = _FakeTkWidget("alt")
     clipboard = TkTextClipboard(widget)
-    clipboard.write_text("neu")
+    clipboard.set_text("neu")
     assert widget.content == "neu"
-    assert clipboard.read_text() == "neu"
+    assert clipboard.get_text() == "neu"
 
 
 def test_tk_clipboard_without_text_reads_none():
-    assert TkTextClipboard(_FakeTkWidget(None)).read_text() is None
+    assert TkTextClipboard(_FakeTkWidget(None)).get_text() is None
 
 
 def test_tk_clipboard_normalizes_windows_line_endings():
-    assert TkTextClipboard(_FakeTkWidget("a\r\nb\r\n")).read_text() == "a\nb\n"
+    assert TkTextClipboard(_FakeTkWidget("a\r\nb\r\n")).get_text() == "a\nb\n"
 
 
 def test_memory_clipboard_round_trip():
     clipboard = MemoryTextClipboard()
-    assert clipboard.read_text() is None
-    clipboard.write_text("x")
-    assert clipboard.read_text() == "x"
+    assert clipboard.get_text() is None
+    clipboard.set_text("x")
+    assert clipboard.get_text() == "x"

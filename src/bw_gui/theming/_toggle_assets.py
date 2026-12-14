@@ -19,12 +19,14 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
+
+from bw_gui.files.assets import AssetRoot
 
 from ._png_codec import decode_rgba, encode_rgba
 from ._theme_manager import _mix, contrast_text_color, relative_luminance
 
-ASSET_DIR = Path(__file__).resolve().parents[1] / "assets" / "toggles"
+# Bundled masks, located only through AssetRoot (Prinzip F, exception class 4).
+TOGGLE_ASSETS = AssetRoot(__file__, "../assets/toggles")
 CONTROLS = ("checkbox", "switch")
 SHAPES = ("off", "on", "mixed")
 OVERLAYS = ("rest", "hover", "focus", "hover_focus")
@@ -147,8 +149,8 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
 @lru_cache(maxsize=None)
 def _mask(control: str, shape: str, density: float) -> tuple[int, int, bytes]:
     """Decoded role mask for one control/shape/density (cached for the process)."""
-    path = ASSET_DIR / f"{control}_{shape}_{round(density * 100)}.png"
-    width, height, pixels = decode_rgba(path.read_bytes())
+    name = f"{control}_{shape}_{round(density * 100)}.png"
+    width, height, pixels = decode_rgba(TOGGLE_ASSETS.read_bytes(name))
     return width, height, bytes(pixels)
 
 

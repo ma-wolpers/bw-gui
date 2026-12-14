@@ -55,7 +55,7 @@ class ZoomableDocText(widgets.Frame):
         self._max_size = max_size
         self._base_size = self._clamp(base_size)
         self._on_zoom_changed = on_zoom_changed
-        self._on_copy = on_copy or TkTextClipboard(self).write_text
+        self._on_copy = on_copy or TkTextClipboard(self).set_text
         self.text = ui.Text(self, wrap="word", relief="flat", borderwidth=0, padx=10, pady=8, takefocus=0)
         self._scrollbar = widgets.Scrollbar(self, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=self._scrollbar.set, state="disabled")

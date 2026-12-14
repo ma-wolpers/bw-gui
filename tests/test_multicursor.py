@@ -197,7 +197,7 @@ def test_copy_cut_paste_distribute_lines(text, mc, clipboard):
     assert _value(text) == " two\n four\n"
     press_key(text, "v", state=CTRL)
     assert _value(text) == "one two\nthree four\n"
-    clipboard.write_text("Q")
+    clipboard.set_text("Q")
     press_key(text, "v", state=CTRL)
     assert _value(text) == "oneQ two\nthreeQ four\n"
 

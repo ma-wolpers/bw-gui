@@ -50,10 +50,17 @@ class ThemeChange:
 
 
 class _Entry:
-    __slots__ = ("resolve", "active")
+    """One registered listener.
 
-    def __init__(self, resolve: Callable[[], Callable[[ThemeChange], object] | None]) -> None:
-        self.resolve = resolve
+    ``live_callback()`` returns the callback, or ``None`` once a ``WeakMethod`` target is
+    gone. (Not named ``resolve``: the file-system guard reads ``x.resolve()`` as
+    ``Path.resolve``, the F8 kind of name collision.) ``active`` turns false on removal.
+    """
+
+    __slots__ = ("live_callback", "active")
+
+    def __init__(self, live_callback: Callable[[], Callable[[ThemeChange], object] | None]) -> None:
+        self.live_callback = live_callback
         self.active = True
 
 
@@ -125,7 +132,7 @@ def _dispatch(root: Any, state: tuple[str, str]) -> None:
     _phase["dispatching"] = True
     try:
         for entry in list(_entries):
-            callback = entry.resolve() if entry.active else None
+            callback = entry.live_callback() if entry.active else None
             if callback is None:
                 if entry in _entries and entry.active:
                     _entries.remove(entry)  # dead WeakMethod
