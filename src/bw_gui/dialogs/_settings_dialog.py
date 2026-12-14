@@ -15,6 +15,7 @@ from bw_gui.theming import apply_window_theme, configure_ttk_theme
 from bw_gui.theming._theme_manager import get_theme
 from bw_gui.widgets.toggles import Checkbox, Switch
 
+from ._settings_enum import render_enum_field
 from ._settings_spec import SettingsDialogSpec, SettingsFieldSpec, coerce_settings_payload
 
 
@@ -262,7 +263,8 @@ class TabbedSettingsDialog:
 
         Bool fields render a ``Switch`` when live (see ``_is_live``) and a
         ``Checkbox`` otherwise, labelled by the toggle itself across both columns;
-        enum fields render a combobox; all other types render a text entry with
+        enum fields render a combobox (labels and the chosen option's hint, see
+        ``_settings_enum``); all other types render a text entry with
         optional hint labels below.
 
         Args:
@@ -289,14 +291,7 @@ class TabbedSettingsDialog:
         label.grid(row=row_index, column=0, sticky="w", padx=(0, 12), pady=5)
 
         if field.field_type == "enum":
-            widgets.Combobox(
-                self.content_frame,
-                textvariable=var,
-                values=list(field.enum_values),
-                state="readonly",
-                width=36,
-            ).grid(row=row_index, column=1, sticky="w", pady=5)
-            return row_index + 1
+            return render_enum_field(self.content_frame, row_index, field, var)
 
         widgets.Entry(self.content_frame, textvariable=var, width=40).grid(row=row_index, column=1, sticky="w", pady=5)
 
@@ -319,6 +314,34 @@ class TabbedSettingsDialog:
             return row_index + 2
 
         return row_index + 1
+
+    def reset_section_defaults(self, section_key: str | None = None) -> None:
+        """Set every field of one section (default: the active one) to its ``field.default``.
+
+        The one reset rule of all settings dialogs (bw-gui plan F12c): the spec's
+        default, coerced like a stored value -- never an empty string for a key the app's
+        own defaults do not know (e.g. bw-gui's built-in fields).
+        """
+        key = section_key or self._active_section_key
+        section = next((item for item in self.spec.sections if item.key == key), None)
+        if section is not None:
+            self._reset_fields(section.fields)
+
+    def reset_all_defaults(self) -> None:
+        """Set every field of every section to its ``field.default`` (see :meth:`reset_section_defaults`)."""
+        self._reset_fields([field for section in self.spec.sections for field in section.fields])
+
+    def _reset_fields(self, fields: list[SettingsFieldSpec] | tuple[SettingsFieldSpec, ...]) -> None:
+        """Write the coerced defaults of *fields* into their variables, like ``_initialize_fields``.
+
+        Coerces against the whole spec (not a one-section spec), so a ``visible_when``
+        pointing into another section stays valid. Writing the variables fires the
+        usual traces: live-apply fields report the reset, dependent fields re-render.
+        """
+        defaults = coerce_settings_payload({}, self.spec)
+        for field in fields:
+            var = self._field_vars[field.key]
+            var.set(bool(defaults[field.key]) if field.field_type == "bool" else str(defaults[field.key]))
 
     def _collect_values(self) -> dict[str, object]:
         """Read all field variables and return a coerced values dict."""

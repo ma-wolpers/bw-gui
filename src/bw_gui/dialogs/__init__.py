@@ -18,6 +18,15 @@ from .settings_dialog import (
 	coerce_settings_payload,
 	open_tabbed_settings_dialog,
 )
+from .export_settings import (
+	DEFAULT_LOCKED_TARGET_LABEL,
+	DEFAULT_OPEN_AFTER_EXPORT_LABEL,
+	LOCKED_TARGET_POLICY_KEY,
+	OPEN_AFTER_EXPORT_KEY,
+	apply_export_settings,
+	export_settings_fields,
+	normalize_export_settings,
+)
 from .text_font_settings import (
 	DEFAULT_TEXT_FONT_FAMILY_LABEL,
 	DEFAULT_TEXT_FONT_SIZE_LABEL,
@@ -52,4 +61,11 @@ __all__ = [
 	"apply_text_font_settings",
 	"normalize_text_font_settings",
 	"text_font_settings_fields",
+	"DEFAULT_LOCKED_TARGET_LABEL",
+	"DEFAULT_OPEN_AFTER_EXPORT_LABEL",
+	"LOCKED_TARGET_POLICY_KEY",
+	"OPEN_AFTER_EXPORT_KEY",
+	"apply_export_settings",
+	"export_settings_fields",
+	"normalize_export_settings",
 ]

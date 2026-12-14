@@ -187,7 +187,16 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
   error). Reading and writing need no context; only exports and their follow-up
   actions do.
 - `export_kinds` are lower-case content kinds (`"pdf"`, `"csv"`, `"png"` ...). An app with
-  `"pdf"` must offer the export settings fields (checked from 4.1g on).
+  `"pdf"` must offer the export settings fields:
+  `bw_gui.testing.export_settings_check.check_export_settings_offered(spec, export_kinds)`
+  returns the missing keys (`[]` = fine).
+- **Settings fields** (`bw_gui.dialogs.export_settings`, same pattern as the text field
+  font): `export_settings_fields(*, open_label=…, lock_label=…)` returns the switch
+  „PDFs nach dem Export automatisch öffnen“ and the choice „Gesperrte Zieldatei“ with the
+  options „Fehler melden“ / „Als ‚Name (neu)‘ speichern“; below the choice only the
+  explanation of the chosen option is shown. Neither field is `live_apply` (an export
+  reads the snapshot at its start, so applying on commit is enough). Apps may rename
+  the two labels only; keys, values and defaults come from `files/export_settings.py`.
 - Keys, values and defaults live only in `files/export_settings.py` (decision 48):
 
   | Key | Values | Default |
@@ -299,7 +308,15 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
   `skipped_reason` is `disabled`, `no_artifact`, `not_pdf` or `setting_off`. A failure of
   the action is `PostExportOutcome.error`, never an export failure.
 - `files` holds no UI texts for export feedback; those live in `dialogs.export_feedback`
-  (4.1g).
+  (pure functions, no Tk):
+  - `export_error_text(error, *, lock_label=…, policy=None)`: the service's own message;
+    a locked target under „Fehler melden“ also names the way out (close the file, or
+    choose „Als ‚Name (neu)‘ speichern“ in the settings, under the app's `lock_label`).
+    The cause of `raise_on_failure` is recognised.
+  - `published_elsewhere_text(requested, published)`: the notice that the file went to
+    „Name (neu)“; apps show it whenever `ExportArtifact.path` differs from the requested
+    target, so another file than asked for is never written silently.
+  - `post_export_error_text(outcome)`: saved, but opening failed.
 - **Context (Rev. 8.3, decision 48):** the app context and the settings snapshot are
   process-wide (`configure_app`, `apply_export_settings(raw)` without a context
   argument), unlike Rev. 7's context factory. `ExportService(app=...)` accepts an
@@ -331,3 +348,4 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | 4.1d |
 | `files/_external_open.py` | open document, open folder, reveal; `SystemOpener` | 4.1e |
 | `files/export.py`, `_export_model.py` | `ExportService` (lock policy, probe, retry, published path, batch, post-action); result model, status table, input checks | 4.1f |
+| `dialogs/export_settings.py`, `export_feedback.py`, `testing/export_settings_check.py` | settings fields with option labels/hints, UI texts around an export, the offered-check | 4.1g |

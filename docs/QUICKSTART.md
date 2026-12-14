@@ -263,6 +263,32 @@ class MyApp(BwBaseWindow):
 > provides theme switching in the **Ansicht** menu — adding a second entry would be
 > redundant and would require keeping it in sync manually.
 
+**Choices as named levels.** An `enum` field stores its raw value but can show labels and,
+below the field in full width, the explanation of the **chosen** option only:
+
+```python
+SettingsFieldSpec(key="backup", label="Sicherung", field_type="enum", default="daily",
+                  enum_values=("daily", "never"),
+                  enum_labels=("Täglich", "Nie"),
+                  enum_hints=("Einmal am Tag eine Kopie im Ordner „Sicherungen“.",
+                              "Es werden keine Kopien angelegt."))
+```
+
+A stored `None` means "never saved" and gives `default` for every field type.
+`TabbedSettingsDialog.reset_section_defaults()` / `reset_all_defaults()` set fields back
+to their `default`; apps need no reset code of their own.
+
+**Built-in fields.** Settings that bw-gui itself evaluates come as ready-made fields;
+the app adds them to a section and stores the raw values in its own store:
+
+- text field font: `text_font_settings_fields()` (`THEME_CONTRACT.md`, "Text field font");
+- every app exporting PDFs: `export_settings_fields()` ("PDFs nach dem Export automatisch
+  öffnen", "Gesperrte Zieldatei"). Pass `normalize_export_settings(stored)` as initial
+  values and call `apply_export_settings(values)` at start and after the commit. In the
+  app's tests, `check_export_settings_offered(spec, export_kinds) == []` from
+  `bw_gui.testing.export_settings_check` checks that the fields are offered
+  (`FILE_SERVICE_CONTRACT.md`, "App context and export settings").
+
 ---
 
 ## Running the Program

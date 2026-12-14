@@ -43,6 +43,12 @@ class SettingsFieldSpec:
                       ``required_value`` — e.g. a "fixed cutoff time" field
                       that only appears once a sibling mode field is switched
                       to ``"fixed"``. ``None`` (default) means always visible.
+        enum_labels:  Display text per entry of ``enum_values`` (same order); the
+                      stored value stays the raw ``enum_values`` entry. Empty = show
+                      the raw values.
+        enum_hints:   Explanation per entry of ``enum_values``; the dialog shows only
+                      the one of the chosen option, below the field, always visible
+                      and in full width ("compact surfaces"). Empty = no explanation.
     """
 
     key: str
@@ -55,10 +61,38 @@ class SettingsFieldSpec:
     hint: str = ""
     live_apply: bool = False
     visible_when: tuple[str, object] | None = None
+    enum_labels: tuple[str, ...] = ()
+    enum_hints: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.field_type == "enum" and not self.enum_values:
             raise ValueError(f"SettingsFieldSpec '{self.key}' of type enum needs enum_values")
+        for name in ("enum_labels", "enum_hints"):
+            given = getattr(self, name)
+            if given and len(given) != len(self.enum_values):
+                raise ValueError(f"SettingsFieldSpec '{self.key}': {name} needs one entry per enum value")
+        if self.enum_labels and len(set(self.enum_labels)) != len(self.enum_labels):
+            raise ValueError(f"SettingsFieldSpec '{self.key}': enum_labels must be unique")
+
+    def enum_label(self, value: object) -> str:
+        """Display text of the enum *value* (the raw value without ``enum_labels``)."""
+        text = str(value)
+        if self.enum_labels and text in self.enum_values:
+            return self.enum_labels[self.enum_values.index(text)]
+        return text
+
+    def enum_value(self, label: str) -> str:
+        """Raw enum value for a display *label* (inverse of :meth:`enum_label`)."""
+        if self.enum_labels and label in self.enum_labels:
+            return self.enum_values[self.enum_labels.index(label)]
+        return label
+
+    def enum_hint(self, value: object) -> str:
+        """Explanation of the enum *value* (``""`` without ``enum_hints``)."""
+        text = str(value)
+        if self.enum_hints and text in self.enum_values:
+            return self.enum_hints[self.enum_values.index(text)]
+        return ""
 
 
 @dataclass(frozen=True)
@@ -130,12 +164,21 @@ def _apply_bounds(value: float | int, spec: SettingsFieldSpec) -> float | int:
 
 
 def _coerce_one(value: object, spec: SettingsFieldSpec) -> object:
-    """Coerce a single raw field value to the type declared in *spec*."""
+    """Coerce a single raw field value to the type declared in *spec*.
+
+    ``None`` means "never saved" for **every** field type (the convention of the
+    built-in fields, decision 48: an app's store returns ``None`` for an unset key) and
+    gives ``spec.default`` -- so a switch first offered after an update shows its default,
+    not "off", and a number field its default, not 0/the minimum.
+    """
+    if value is None:
+        value = spec.default
+
     if spec.field_type == "bool":
         return _parse_bool(value)
 
     if spec.field_type == "enum":
-        text = str(value if value is not None else spec.default).strip()
+        text = str(value if value is not None else "").strip()
         if text in spec.enum_values:
             return text
         if str(spec.default).strip() in spec.enum_values:
@@ -163,8 +206,8 @@ def coerce_settings_payload(raw_values: dict[str, object], spec: SettingsDialogS
     """Return a fully typed settings dict by coercing every raw form value.
 
     Iterates all sections and fields in *spec* and applies ``_coerce_one`` to
-    each raw value.  Missing keys in *raw_values* fall back to
-    ``field.default``.
+    each raw value.  Missing keys and ``None`` values in *raw_values* fall back
+    to ``field.default`` (for every field type).
 
     Args:
         raw_values: Mapping of field keys to raw (uncoerced) values from the UI.
