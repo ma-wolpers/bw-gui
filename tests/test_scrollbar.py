@@ -43,12 +43,32 @@ def test_is_a_native_tk_scrollbar_with_only_the_allowed_options(top):
     assert tuple(round(v, 1) for v in bar.get()) == (0.2, 0.6)
 
 
+def _load_tk_library_proc(widget, name: str, attempts: int = 3) -> None:
+    """Load the Tk library procedure *name* before use; skip only if that keeps failing.
+
+    ``tk_focusNext`` is autoloaded from Tk's script library on first use. On Windows
+    reading Tk's ``tclIndex`` intermittently fails (the Tcl-library flake that
+    ``bw_gui.testing.tk_root`` retries for interpreter creation). Tcl then keeps an index
+    with only its own ~75 procedures for the whole session and never rereads it, because
+    ``auto_path`` did not change -- so the call fails with "invalid command name" and a
+    plain retry of ``auto_load`` sees the same stale index (diagnosed 2026-12-14).
+    ``auto_reset`` drops the index, and the next ``auto_load`` rebuilds it. A skip remains
+    only if even that keeps failing; the assertions themselves stay strict.
+    """
+    for _attempt in range(attempts):
+        if widget.tk.eval(f"info commands {name}") or widget.tk.eval(f"auto_load {name}") == "1":
+            return
+        widget.tk.eval("auto_reset")
+    pytest.skip(f"Tk library procedure {name} could not be loaded, even after auto_reset (Tcl library flake)")
+
+
 def test_takefocus_none_keeps_the_former_tab_behaviour(top):
     entry_a, bar, entry_b = tk.Entry(top), widgets.Scrollbar(top), tk.Entry(top)
     forced = widgets.Scrollbar(top, takefocus=True)
     for w in (entry_a, bar, entry_b, forced):
         w.pack()
     top.update()
+    _load_tk_library_proc(top, "tk_focusNext")
     assert entry_a.tk_focusNext() is entry_b  # skipped, like the former ttk scrollbars
     assert entry_b.tk_focusNext() is forced
     with pytest.raises(TypeError):
