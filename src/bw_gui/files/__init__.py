@@ -65,6 +65,7 @@ from .write import (
     atomic_write_bytes,
     atomic_write_json,
     atomic_write_text,
+    bytes_writer,
     open_append_stream,
 )
 
@@ -102,6 +103,7 @@ __all__ = [
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "bytes_writer",
     "configure_app",
     "copy_file",
     "current_export_settings",

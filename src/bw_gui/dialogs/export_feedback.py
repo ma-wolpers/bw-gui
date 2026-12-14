@@ -4,8 +4,8 @@ The file service already words its errors for the user (each names the file). Th
 module adds what only the UI side knows:
 
 * :func:`export_error_text` -- the message for a failed export; a locked target with
-  the setting „Fehler melden“ also says how to get past it (close the file, or choose
-  the other option in the settings; decisions 44/46).
+  the setting „Fehler melden“ also says how to get past it (close the file, or -- in
+  an app that offers the field -- choose the other option in the settings; 44/46).
 * :func:`published_elsewhere_text` -- the notice that the file went to „Name (neu)“
   because the target was open. Writing another file than asked for is never silent,
   even after the user chose it.
@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_gui.files import FileLockedError, FileServiceError, PostExportOutcome, current_export_settings
-from bw_gui.files.export_settings import LOCK_POLICY_ALTERNATE, LOCK_POLICY_ERROR
+from bw_gui.files import FileLockedError, FileServiceError, PostExportOutcome, app_context, current_export_settings
+from bw_gui.files.export_settings import LOCK_POLICY_ALTERNATE, LOCK_POLICY_ERROR, export_settings_required
 
 from .export_settings import DEFAULT_LOCKED_TARGET_LABEL, locked_target_policy_label
 
@@ -35,6 +35,7 @@ def export_error_text(
     *,
     lock_label: str = DEFAULT_LOCKED_TARGET_LABEL,
     policy: str | None = None,
+    setting_offered: bool | None = None,
 ) -> str:
     """The message for an export that failed with *error*.
 
@@ -46,20 +47,35 @@ def export_error_text(
         policy: The locked-target setting in force; ``None`` reads the current
             snapshot. Only with ``"error"`` does the text point to the other option --
             with ``"alternate_name"`` every alternate name was locked as well.
+        setting_offered: Whether the app offers the locked-target field; ``None``
+            derives it from the configured app (``export_settings_required`` of its
+            export kinds). Without the field (e.g. an app exporting only PNG) the text
+            only says to close the file -- it never points to a setting that is not there.
 
     Returns:
         The file service's own message for a ``FileServiceError``; for a locked target
         plus the way out. Any other exception gives a generic sentence with its text.
 
+    Raises:
+        RuntimeError: *setting_offered* is ``None`` and ``configure_app`` was not called.
+
     Example:
         >>> from bw_gui.files.errors import FileLockedError
-        >>> print(export_error_text(FileLockedError("Die Datei „a.pdf“ ist noch geöffnet."), policy="error"))
+        >>> locked = FileLockedError("Die Datei „a.pdf“ ist noch geöffnet.")
+        >>> print(export_error_text(locked, policy="error", setting_offered=True))
         Die Datei „a.pdf“ ist noch geöffnet.
         Schließe sie und exportiere erneut, oder stelle in den Einstellungen „Gesperrte Zieldatei“ auf „Als ‚Name (neu)‘ speichern“.
+        >>> print(export_error_text(locked, policy="error", setting_offered=False))
+        Die Datei „a.pdf“ ist noch geöffnet.
+        Schließe sie und exportiere erneut.
     """
     locked = _locked_error(error)
     if locked is not None:
         active = policy if policy is not None else current_export_settings().locked_target_policy
+        if setting_offered is None:
+            setting_offered = export_settings_required(app_context().export_kinds)
+        if active == LOCK_POLICY_ERROR and not setting_offered:
+            return f"{locked}\nSchließe sie und exportiere erneut."
         if active == LOCK_POLICY_ERROR:
             other = locked_target_policy_label(LOCK_POLICY_ALTERNATE)
             return (

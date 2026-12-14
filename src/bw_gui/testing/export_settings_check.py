@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from bw_gui.files.export_settings import LOCKED_TARGET_POLICY_KEY, OPEN_AFTER_EXPORT_KEY
+from bw_gui.files.export_settings import LOCKED_TARGET_POLICY_KEY, OPEN_AFTER_EXPORT_KEY, export_settings_required
 
 __all__ = ["EXPORT_SETTINGS_KEYS", "check_export_settings_offered"]
 
@@ -34,7 +34,7 @@ def check_export_settings_offered(fields: object, export_kinds: Iterable[str]) -
         ``[]`` if ``"pdf"`` is not among *export_kinds* or both keys are offered;
         otherwise the missing keys in a fixed order (open-after first).
     """
-    if "pdf" not in set(export_kinds):
+    if not export_settings_required(export_kinds):
         return []
     offered = set(_field_keys(fields))
     return [key for key in EXPORT_SETTINGS_KEYS if key not in offered]

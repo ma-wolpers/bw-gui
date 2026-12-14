@@ -41,7 +41,7 @@ from ._export_model import (
     check_expected_errors,
 )
 from .errors import FileAlreadyExistsError, FileLockedError, FileServiceError
-from .export_settings import LOCK_POLICY_ALTERNATE, ExportSettings
+from .export_settings import LOCK_POLICY_ALTERNATE, PDF_KIND, ExportSettings
 from .write import OnExisting, ensure_parent, publish_temp, temp_name_for
 
 LOGGER = logging.getLogger("bw_gui.files")
@@ -244,7 +244,7 @@ class ExportService:
         reason = (
             "disabled" if not enabled
             else "no_artifact" if not result.artifacts
-            else "not_pdf" if kind != "pdf"
+            else "not_pdf" if kind != PDF_KIND
             else "setting_off" if not settings.open_after_export
             else None
         )

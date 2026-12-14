@@ -22,6 +22,7 @@ from bw_gui.files.write import (
     atomic_write_bytes,
     atomic_write_json,
     atomic_write_text,
+    bytes_writer,
     open_append_stream,
     temp_name_for,
 )
@@ -186,3 +187,22 @@ def test_cleanup_after_success_is_only_logged(tmp_path, caplog):
     with caplog.at_level(logging.WARNING, logger="bw_gui.files"):
         _cleanup.run_cleanup(failing, what="Test", failure=None)
     assert "Aufräumen fehlgeschlagen (Test)" in caplog.text
+
+
+def test_bytes_writer_fills_the_temp_it_gets(tmp_path):
+    data = bytearray(b"PK\x03\x04 fertig")
+    writer = bytes_writer(data)
+    data[:] = b"spaeter"  # the bytes are captured when the writer is made
+    target = tmp_path / "bilder.zip"
+    with atomic_output_path(target) as temp:
+        writer(temp)
+    assert target.read_bytes() == b"PK\x03\x04 fertig"
+    assert [p.name for p in tmp_path.iterdir()] == ["bilder.zip"]
+
+
+def test_bytes_writer_never_overwrites_and_leaves_oserror_to_the_service(tmp_path):
+    existing = tmp_path / "da.zip"
+    existing.write_bytes(b"alt")
+    with pytest.raises(FileExistsError):
+        bytes_writer(b"neu")(existing)
+    assert existing.read_bytes() == b"alt"

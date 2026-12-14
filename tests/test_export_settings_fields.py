@@ -25,7 +25,9 @@ from bw_gui.files import (
     FileMissingError,
     PostExportOutcome,
     apply_export_settings,
+    configure_app,
 )
+from bw_gui.files.export_settings import export_settings_required
 from bw_gui.files.context import reset_app_context
 from bw_gui.testing.export_settings_check import check_export_settings_offered
 
@@ -34,7 +36,9 @@ LOCKED = FileLockedError("Die Datei „Blatt.pdf“ ist noch in einem anderen Pr
 
 @pytest.fixture(autouse=True)
 def _fresh_context():
+    """A configured PDF app (offers the fields) with default settings, per test."""
     reset_app_context()
+    configure_app("Testprogramm", ["pdf"])
     yield
     reset_app_context()
 
@@ -91,6 +95,21 @@ def test_locked_cause_of_raise_on_failure_is_recognised() -> None:
         raise ExportFailedError("Export von „Blatt.pdf“ fehlgeschlagen") from LOCKED
     except ExportFailedError as wrapped:
         assert "Einstellungen" in export_error_text(wrapped, policy="error")
+
+
+def test_locked_in_an_app_without_the_field_never_points_to_a_setting() -> None:
+    configure_app("Nur-PNG", ["png"])
+    assert export_error_text(LOCKED) == f"{LOCKED}\nSchließe sie und exportiere erneut."
+    assert "Einstellungen" in export_error_text(LOCKED, setting_offered=True)
+    reset_app_context()
+    with pytest.raises(RuntimeError, match="configure_app"):
+        export_error_text(LOCKED)
+    assert "Einstellungen" not in export_error_text(LOCKED, setting_offered=False)
+
+
+def test_one_rule_for_the_field_obligation() -> None:
+    assert export_settings_required(["pdf", "csv"]) and not export_settings_required({"png", "csv"})
+    assert check_export_settings_offered([], ["png"]) == []
 
 
 def test_other_errors() -> None:

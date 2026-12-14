@@ -122,6 +122,10 @@ and cloud folders may show intermediate states.
   The golden bytes are the same as before: UTF-8 without BOM, line endings as given,
   JSON with `indent=2`, `ensure_ascii=False` and no final newline. A non-`str` text
   raises `TypeError`.
+- `bytes_writer(data)` is the export writer for content already complete in memory (a
+  ZIP built in `io.BytesIO`, a PNG, an encoded CSV): it creates the temp it is given
+  exclusively and writes the captured bytes. The app renders without touching the
+  file system; an `OSError` is left to the export service (category `io`).
 - `open_append_stream(target)` is for log-like files. It creates the folder and the
   file, writes line endings as given, and is not atomic.
 
@@ -209,7 +213,10 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
   error). Reading and writing need no context; only exports and their follow-up
   actions do.
 - `export_kinds` are lower-case content kinds (`"pdf"`, `"csv"`, `"png"` ...). An app with
-  `"pdf"` must offer the export settings fields:
+  `"pdf"` must offer the export settings fields. That one rule is
+  `files.export_settings.export_settings_required(export_kinds)`; the offered-check,
+  the post-action (only a PDF is opened) and `export_error_text` all use it. An app
+  without PDF export keeps the defaults, so a locked target always blocks there.
   `bw_gui.testing.export_settings_check.check_export_settings_offered(spec, export_kinds)`
   returns the missing keys (`[]` = fine).
 - **Settings fields** (`bw_gui.dialogs.export_settings`, same pattern as the text field
@@ -331,10 +338,13 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
   the action is `PostExportOutcome.error`, never an export failure.
 - `files` holds no UI texts for export feedback; those live in `dialogs.export_feedback`
   (pure functions, no Tk):
-  - `export_error_text(error, *, lock_label=…, policy=None)`: the service's own message;
-    a locked target under „Fehler melden“ also names the way out (close the file, or
-    choose „Als ‚Name (neu)‘ speichern“ in the settings, under the app's `lock_label`).
-    The cause of `raise_on_failure` is recognised.
+  - `export_error_text(error, *, lock_label=…, policy=None, setting_offered=None)`: the
+    service's own message; a locked target under „Fehler melden“ also names the way
+    out (close the file, or choose „Als ‚Name (neu)‘ speichern“ in the settings, under
+    the app's `lock_label`). The settings part appears only if the app offers the
+    field (`setting_offered=None` derives it from the configured export kinds), so an
+    app without PDF export never points to a setting that is not there. The cause of
+    `raise_on_failure` is recognised.
   - `published_elsewhere_text(requested, published)`: the notice that the file went to
     „Name (neu)“; apps show it whenever `ExportArtifact.path` differs from the requested
     target, so another file than asked for is never written silently.

@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
@@ -44,6 +44,7 @@ __all__ = [
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "bytes_writer",
     "open_append_stream",
     "temp_name_for",
 ]
@@ -139,10 +140,39 @@ def atomic_write_bytes(target: Path, data: bytes, *, on_existing: OnExisting = O
     """Write *data* to *target* atomically (see module docstring)."""
     with atomic_output_path(target, on_existing=on_existing) as temp:
         try:
-            with open(temp, "xb") as handle:
-                handle.write(data)
+            _write_new_file(temp, data)
         except OSError as error:
             raise to_file_service_error(error, target) from error
+
+
+def bytes_writer(data: bytes) -> Callable[[Path], None]:
+    """A writer for ``ExportService`` that puts the finished *data* into the temp it gets.
+
+    For content that is already complete in memory (a ZIP built in ``io.BytesIO``, a
+    PNG, an encoded CSV): the app renders without touching the file system, and only
+    this writer -- inside the file layer -- writes. The temp path is fresh, so the file
+    is created exclusively (``"xb"``).
+
+    An ``OSError`` is left as it is: the export service classifies it (category
+    ``io``) and names the target, which the writer does not know.
+
+    Example:
+        >>> ExportService().export_file("png", target, bytes_writer(zip_bytes),  # doctest: +SKIP
+        ...                             on_existing=OnExisting.REPLACE, container=Container.ZIP)
+    """
+    payload = bytes(data)
+
+    def write(temp: Path) -> None:
+        """Create *temp* with the captured bytes."""
+        _write_new_file(temp, payload)
+
+    return write
+
+
+def _write_new_file(path: Path, data: bytes) -> None:
+    """Create *path* exclusively and write *data* (the shared core of both writers above)."""
+    with open(path, "xb") as handle:
+        handle.write(data)
 
 
 def atomic_write_text(

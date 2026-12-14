@@ -15,7 +15,7 @@ kept, so a stored choice stays valid without migration.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 __all__ = [
@@ -26,10 +26,16 @@ __all__ = [
     "LOCK_POLICY_ALTERNATE",
     "LOCK_POLICY_ERROR",
     "OPEN_AFTER_EXPORT_KEY",
+    "PDF_KIND",
     "ExportSettings",
     "export_settings_from",
+    "export_settings_required",
     "normalize_export_settings",
 ]
+
+PDF_KIND = "pdf"
+"""The export kind the settings are about: only a PDF is opened afterwards, and only an app
+declaring it offers the fields (and with them the choice of the locked-target behaviour)."""
 
 OPEN_AFTER_EXPORT_KEY = "export_open_after"
 LOCKED_TARGET_POLICY_KEY = "export_locked_target_policy"
@@ -40,6 +46,22 @@ LOCKED_TARGET_POLICIES = (LOCK_POLICY_ERROR, LOCK_POLICY_ALTERNATE)
 
 DEFAULT_OPEN_AFTER_EXPORT = True
 DEFAULT_LOCKED_TARGET_POLICY = LOCK_POLICY_ERROR
+
+
+def export_settings_required(export_kinds: Iterable[str]) -> bool:
+    """Whether an app with *export_kinds* must offer the export settings fields.
+
+    The one rule behind three places: ``testing.check_export_settings_offered`` (the app
+    offers both fields), ``ExportService`` (only a PDF is opened afterwards) and
+    ``dialogs.export_feedback.export_error_text`` (a locked target points to the setting
+    only where the user can find it). An app without PDF export keeps the defaults, so
+    a locked target always blocks there.
+
+    Example:
+        >>> export_settings_required({"png"}), export_settings_required(["csv", "pdf"])
+        (False, True)
+    """
+    return PDF_KIND in set(export_kinds)
 
 
 @dataclass(frozen=True)
