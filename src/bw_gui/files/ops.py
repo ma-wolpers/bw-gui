@@ -24,7 +24,7 @@ from . import _cleanup, _platform_ops
 from .errors import to_file_service_error
 from .write import OnExisting, ensure_parent, publish_temp, temp_name_for
 
-__all__ = ["copy_file", "delete_file", "delete_tree", "ensure_dir", "move"]
+__all__ = ["copy_file", "delete_file", "delete_tree", "ensure_dir", "move", "set_hidden", "set_readonly"]
 
 
 def ensure_dir(path: Path) -> Path:
@@ -140,3 +140,38 @@ def copy_file(src: Path, dst: Path, *, on_existing: OnExisting, preserve_metadat
     except BaseException as failure:
         _cleanup.remove_file(temp, failure=failure, clear_readonly=True)
         raise
+
+
+def set_hidden(path: Path, hidden: bool = True) -> bool:
+    """Set or clear the Windows HIDDEN attribute of *path*; all other attributes stay.
+
+    An atomic replace does **not** keep the attribute (the new file is visible), so an
+    app that keeps a hidden file sets it again after each save (Namenfit's progress
+    logs). On POSIX there is no such attribute; the call is a successful no-op.
+
+    Returns:
+        ``True`` on success, ``False`` if Windows refused the change.
+
+    Raises:
+        FileServiceError: *path* could not be checked (missing, no access ...).
+    """
+    try:
+        return _platform_ops.set_hidden(Path(path), hidden)
+    except OSError as error:
+        raise to_file_service_error(error, path) from error
+
+
+def set_readonly(path: Path, readonly: bool) -> None:
+    """Set or lift the write protection of *path* -- only as an explicit app decision.
+
+    ``files`` itself never lifts a protection (``FileReadOnlyError`` instead). An app
+    may decide to do so for a file it owns, e.g. Namenfit for its hidden progress log;
+    the call then shows that decision in the app's code.
+
+    Raises:
+        FileServiceError: The attribute could not be changed (missing, no access ...).
+    """
+    try:
+        _platform_ops.set_readonly(Path(path), readonly)
+    except OSError as error:
+        raise to_file_service_error(error, path) from error

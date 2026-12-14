@@ -177,6 +177,13 @@ behaves as `bw_libs/app_paths.py` did:
   - A write-protected temp is published normally. If publishing fails, the cleanup
     lifts the protection of **this temp only** before deleting it; a user's file is
     never unprotected.
+- `set_hidden(path, hidden=True) -> bool` sets or clears the Windows HIDDEN attribute
+  and keeps all others (POSIX: no-op, `True`). An atomic replace makes the new file
+  visible, so an app with a hidden file sets the attribute again after each save.
+  `False` means Windows refused; a missing file is `FileMissingError`.
+- `set_readonly(path, readonly)` sets or lifts write protection. `files` never lifts
+  it by itself; an app calls this only as an explicit decision for a file it owns
+  (Namenfit: its hidden progress log, user decision 2026-12-14).
 - **GRENZE:** `move` renames, so both paths must be on the same drive. On POSIX,
   moving a folder with `REFUSE` checks the target first; the gap is not closed there.
 - Domain transactions (Korrektor `pdf_replacement`) stay in the apps and use these

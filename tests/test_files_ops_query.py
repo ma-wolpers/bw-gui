@@ -213,3 +213,47 @@ def test_file_entry_and_find_files(tmp_path):
     assert find_files(tmp_path, "*.pdf") == [tmp_path / "a.pdf"]
     assert find_files(tmp_path, "*.pdf", recursive=True) == [tmp_path / "a.pdf", tmp_path / "sub" / "b.pdf"]
     assert find_files(tmp_path / "fehlt") == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows attributes")
+def test_set_hidden_sets_and_clears_the_attribute(tmp_path):
+    from bw_gui.files.ops import set_hidden
+
+    path = tmp_path / "log.json"  # no leading dot: that alone counts as hidden
+    path.write_bytes(b"{}")
+    assert set_hidden(path) is True
+    assert file_entry(path).hidden is True
+    assert set_hidden(path, False) is True
+    assert file_entry(path).hidden is False
+
+
+def test_set_hidden_on_a_missing_file_is_a_file_service_error(tmp_path):
+    from bw_gui.files.ops import set_hidden
+
+    if sys.platform != "win32":
+        pytest.skip("POSIX: no-op without checking the file")
+    with pytest.raises(FileMissingError):
+        set_hidden(tmp_path / "missing.json")
+
+
+def test_set_readonly_is_explicit_and_reversible(tmp_path):
+    from bw_gui.files.errors import FileReadOnlyError
+    from bw_gui.files.ops import set_readonly
+    from bw_gui.files.write import atomic_write_text
+
+    path = tmp_path / "log.json"
+    path.write_bytes(b"alt")
+    set_readonly(path, True)
+    with pytest.raises(FileReadOnlyError):
+        atomic_write_text(path, "neu")  # files never lifts the protection itself
+    assert path.read_bytes() == b"alt"
+    set_readonly(path, False)
+    atomic_write_text(path, "neu")
+    assert path.read_bytes() == b"neu"
+
+
+def test_set_readonly_on_a_missing_file_is_a_file_service_error(tmp_path):
+    from bw_gui.files.ops import set_readonly
+
+    with pytest.raises(FileMissingError):
+        set_readonly(tmp_path / "missing.json", False)
