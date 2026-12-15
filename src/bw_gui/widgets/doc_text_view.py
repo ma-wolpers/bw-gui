@@ -112,14 +112,14 @@ def render_events_into_text(
     """
     for event in events:
         if isinstance(event, HeadingEvent):
-            _insert_runs(text, event.runs, block_tag=f"h{event.level}")
+            insert_runs(text, event.runs, block_tag=f"h{event.level}")
             text.insert("end", "\n\n")
         elif isinstance(event, ParagraphEvent):
-            _insert_runs(text, event.runs, block_tag="body")
+            insert_runs(text, event.runs, block_tag="body")
             text.insert("end", "\n\n")
         elif isinstance(event, ListItemEvent):
             text.insert("end", "• ", ("list_item",))
-            _insert_runs(text, event.runs, block_tag="list_item")
+            insert_runs(text, event.runs, block_tag="list_item")
             text.insert("end", "\n")
         elif isinstance(event, CodeBlockEvent):
             _insert_code_block(text, event.text, on_copy)
@@ -137,7 +137,18 @@ def _emphasis_tag(run: TextRun) -> str | None:
     return None
 
 
-def _insert_runs(text: tk.Text, runs: tuple[TextRun, ...], *, block_tag: str) -> None:
+def insert_runs(text: tk.Text, runs: tuple[TextRun, ...] | list[TextRun], *, block_tag: str = "body") -> None:
+    """Inserts ``runs`` at the end of ``text`` with the doc tags, without any line break of its own.
+
+    For views that build their own lines (a heading row, a list item with an
+    embedded widget before it, a number in bold) instead of whole
+    ``DocEvent`` blocks, which always end with a break (paragraphs and
+    headings even with an empty line). ``block_tag`` is one of the block tags
+    of `configure_doc_text_tags` (``"body"``, ``"list_item"`` with a hanging
+    indent, ``"h1"``-``"h3"``); bold, italic and inline code come from the
+    runs, exactly as in `render_events_into_text`. The caller inserts the
+    line breaks and must have configured the tags (`configure_doc_text_theme`).
+    """
     for run in runs:
         tags = [block_tag]
         emphasis = _emphasis_tag(run)

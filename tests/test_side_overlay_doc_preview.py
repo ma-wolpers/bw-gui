@@ -146,3 +146,17 @@ def test_configure_doc_text_theme_sets_fonts_and_colours(parent):
     configure_doc_text_theme(text, "mono_day", base_size=12)
     assert str(text.cget("background")) == get_theme("mono_day")["bg_surface"]
     assert text.tag_cget("h1", "font").endswith("20 bold")
+
+
+def test_insert_runs_writes_one_line_without_a_break_and_with_emphasis_tags(parent):
+    """`insert_runs` is the run insertion of `render_events_into_text`, public for views that build their own lines."""
+    from bw_gui.widgets import TextRun, configure_doc_text_theme, insert_runs
+
+    text = ui.Text(parent)
+    configure_doc_text_theme(text)
+    insert_runs(text, (TextRun("1 ", bold=True), TextRun("Urteil "), TextRun("klar", italic=True)), block_tag="list_item")
+    assert text.get("1.0", "end-1c") == "1 Urteil klar"
+    assert set(text.tag_names("1.0")) == {"list_item", "bold"}
+    assert set(text.tag_names("1.9")) == {"list_item", "italic"}
+    insert_runs(text, [TextRun("!")])
+    assert text.tag_names("1.13") == ("body",)
