@@ -41,6 +41,23 @@ _PROMPT_WIDTH = 520
 
 
 @dataclass(frozen=True)
+class FileBrowse:
+    """A "Durchsuchen…" button next to a field that fills in the path of one chosen file.
+
+    Attributes:
+        filetypes: ``(description, pattern)`` pairs for the file dialog, e.g.
+            ``(("Blattwerk-Klausur", "*.kbw"),)``.
+        title: Title of the file dialog.
+    """
+
+    filetypes: Sequence[tuple[str, str]] = ()
+    title: str = "Datei wählen"
+
+
+BROWSE_BUTTON_TEXT = "Durchsuchen…"
+
+
+@dataclass(frozen=True)
 class FormField:
     """One text field of a form.
 
@@ -51,6 +68,10 @@ class FormField:
         initial: Text inserted at start (the first field's text is also selected).
         validate: Optional check of this field's text (see :data:`TextValidator`).
         show: Optional mask character (e.g. ``"*"``).
+        browse: Optional :class:`FileBrowse`: a button right of the entry opens the
+            file dialog (starting in the folder of the current text) and replaces the
+            text with the chosen path; cancelling leaves the text as it was. The field
+            stays an ordinary text field (paths can still be typed or pasted).
     """
 
     key: str
@@ -58,6 +79,7 @@ class FormField:
     initial: str = ""
     validate: TextValidator | None = None
     show: str | None = None
+    browse: FileBrowse | None = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +142,7 @@ class _FormDialog(_tk_simpledialog.Dialog):
         """
         self._form_sections, self._form_intro, self._form_validate = tuple(sections), intro, validate
         self.entries: dict[str, ttk.Entry] = {}
+        self.browse_buttons: dict[str, ttk.Button] = {}
         self._form_vars: dict[str, tk.StringVar] = {}
         self._form_errors: dict[str, Any] = {}
         super().__init__(_resolve_parent(parent), title)
@@ -164,10 +187,16 @@ class _FormDialog(_tk_simpledialog.Dialog):
             else:
                 cell.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(0, 4))
             var = tk.StringVar(cell, value=field.initial)
-            entry = ttk.Entry(cell, textvariable=var, font=self._entry_font, width=self._entry_chars)
+            line = ttk.Frame(cell)  # entry (+ browse button) in one row; created first so it stacks below them
+            line.pack(fill="x")
+            entry = ttk.Entry(line, textvariable=var, font=self._entry_font, width=self._entry_chars)
             if field.show is not None:
                 entry.configure(show=field.show)
-            entry.pack(fill="x", ipady=4)
+            entry.pack(side="left", fill="x", expand=True, ipady=4)
+            if field.browse is not None:
+                button = ttk.Button(line, text=BROWSE_BUTTON_TEXT, style="SecondaryAction.TButton", command=lambda key=field.key: self.browse(key))
+                button.pack(side="left", padx=(8, 0))
+                self.browse_buttons[field.key] = button
             error = FieldErrorLabel(cell, wraplength=_PROMPT_WIDTH - 36, pady=(6, 0))
             var.trace_add("write", lambda *_args, error=error: error.show(None))
             self.entries[field.key], self._form_vars[field.key], self._form_errors[field.key] = entry, var, error
@@ -183,6 +212,27 @@ class _FormDialog(_tk_simpledialog.Dialog):
         self.resizable(True, False)
         self.update_idletasks()
         self.minsize(max(_PROMPT_WIDTH, self.winfo_reqwidth()), self.winfo_reqheight())
+
+    def browse(self, key: str) -> None:
+        """Open the file dialog of field ``key`` (its :class:`FileBrowse`); a chosen path replaces the text."""
+        from pathlib import Path
+
+        from bw_gui.files import query
+
+        from .service import FileDialogService  # service imports this module
+
+        spec = next(field.browse for section in self._form_sections for field in section.fields if field.key == key)
+        current = self._form_vars[key].get().strip()
+        options: dict[str, Any] = {"parent": self, "title": spec.title}
+        if spec.filetypes:
+            options["filetypes"] = list(spec.filetypes)
+        if current and query.is_dir(Path(current).parent):
+            options["initialdir"] = str(Path(current).parent)
+        chosen = FileDialogService().askopenfilename(**options)
+        if chosen:
+            self._form_vars[key].set(chosen)
+            self.entries[key].icursor("end")
+            self.entries[key].xview_moveto(1.0)
 
     def error_message_for(self, key: str) -> str:
         """Validation message currently shown below field ``key`` (``""`` when none)."""

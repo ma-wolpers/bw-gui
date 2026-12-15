@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from bw_gui.dialogs import FormDialogService, FormField, FormSection
+from bw_gui.dialogs import FileBrowse, FormDialogService, FormField, FormSection
 from bw_gui.dialogs import form_dialog
 from bw_gui.dialogs.form_dialog import _FormDialog
 
@@ -121,3 +121,36 @@ def test_askform_runs_through_the_modal_runner(monkeypatch):
     assert result == {"name": "x"}
     assert parent.titles == ["Neue Klausur"]
     assert seen["intro"] == "Hallo"
+
+
+def _browse_sections():
+    browse = FileBrowse((("Blattwerk-Klausur", "*.kbw"),), "Klausur wählen")
+    return [FormSection(None, [FormField("name", "Name", "K"), FormField("source", "Quelle", "", browse=browse)])]
+
+
+def test_only_a_browse_field_gets_the_button(_shared_tk_root, monkeypatch):
+    dialog = _headless_form(monkeypatch, _shared_tk_root, _browse_sections())
+    try:
+        assert list(dialog.browse_buttons) == ["source"]
+        assert dialog.browse_buttons["source"].cget("text") == form_dialog.BROWSE_BUTTON_TEXT
+    finally:
+        dialog.destroy()
+
+
+def test_browse_fills_in_the_chosen_file_and_cancel_keeps_the_text(_shared_tk_root, monkeypatch, tmp_path):
+    from bw_gui.dialogs import service
+
+    calls = []
+    answers = iter([str(tmp_path / "a.kbw"), ""])
+    monkeypatch.setattr(service.FileDialogService, "askopenfilename", lambda self, **kw: calls.append(kw) or next(answers))
+    dialog = _headless_form(monkeypatch, _shared_tk_root, _browse_sections())
+    try:
+        dialog.browse_buttons["source"].invoke()
+        assert dialog.values()["source"] == str(tmp_path / "a.kbw")
+        assert calls[0]["filetypes"] == [("Blattwerk-Klausur", "*.kbw")] and calls[0]["title"] == "Klausur wählen"
+        assert "initialdir" not in calls[0]
+        dialog.browse("source")  # cancelled
+        assert dialog.values()["source"] == str(tmp_path / "a.kbw")
+        assert calls[1]["initialdir"] == str(tmp_path)
+    finally:
+        dialog.destroy()
