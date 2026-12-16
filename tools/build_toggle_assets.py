@@ -1,4 +1,4 @@
-"""Build the role-mask PNGs for bw-gui's Checkbox and Switch indicators (dev tool).
+"""Build the role-mask PNGs for bw-gui's Checkbox, Switch and CountBox indicators (dev tool).
 
 Run from the repo root whenever the indicator geometry changes::
 
@@ -10,7 +10,7 @@ this script and never rasterises shapes itself (see ``docs/TOGGLE_CONTRACT.md``)
 Each PNG is a *role mask*, not a picture: the four channels hold anti-aliased
 coverage (0..255) for one role each and are coloured by the theme at runtime::
 
-    R = fill      (checkbox box interior / switch track interior)
+    R = fill      (checkbox/countbox box interior / switch track interior)
     G = outline   (inner border band of the box / track; the checkbox "all" shape also
                    puts the edge of the box stacked behind it here)
     B = mark      (check mark or dash / switch knob)
@@ -20,6 +20,10 @@ Anti-aliasing uses signed distance fields sampled at pixel centres
 (coverage = clamp(0.5 - distance, 0, 1)), which needs only the standard library;
 the shapes come from ``tools/_sdf.py``, shared with ``build_icon_assets.py``.
 One file per control, shape and density: ``{control}_{shape}_{density%}.png``.
+Shapes per control, densities and the label gap come from the runtime module
+``bw_gui/theming/_toggle_assets.py`` (one source). The countbox masks are the
+checkbox box without a mark and without the label gap: Tk centres the number on
+them, and the gap is style padding there.
 """
 
 from __future__ import annotations
@@ -32,13 +36,11 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from bw_gui.theming._png_codec import encode_rgba  # noqa: E402
+from bw_gui.theming._toggle_assets import CONTROL_SHAPES, DENSITIES, LABEL_GAP  # noqa: E402
 
 from _sdf import Sdf, circle, coverage, polyline, rounded_box, shifted  # noqa: E402
 
 OUT_DIR = ROOT / "src" / "bw_gui" / "assets" / "toggles"
-DENSITIES = (1.0, 1.25, 1.5, 1.75, 2.0)
-# Shapes per control; must match ``CONTROL_SHAPES`` in ``bw_gui/theming/_toggle_assets.py``.
-CONTROL_SHAPES = {"checkbox": ("off", "on", "mixed", "all"), "switch": ("off", "on", "mixed")}
 
 # Geometry in 96-DPI pixels, relative to the canvas centre.
 CHECKBOX = {"canvas": (22, 22), "half": (8.0, 8.0), "radius": 4.0, "outline": 1.5}
@@ -53,10 +55,9 @@ SWITCH = {"canvas": (40, 24), "half": (17.0, 9.0), "radius": 9.0, "outline": 1.2
 KNOB_RADIUS = 6.5
 KNOB_OFFSET = {"off": -8.0, "on": 8.0, "mixed": 0.0}
 RING_GAP, RING_WIDTH = 1.0, 1.5
-# Transparent space right of the indicator, i.e. the gap to the label. It lives in the
-# asset (not in ttk element padding, which is a minimum size, not spacing), so it
-# scales with the density.
-LABEL_GAP = 6.0
+# LABEL_GAP (imported): transparent space right of the checkbox/switch indicator, i.e.
+# the gap to the label. It lives in the asset (not in ttk element padding, which is a
+# minimum size, not spacing), so it scales with the density.
 
 def stacked_checkbox() -> tuple[Sdf, Sdf, Sdf]:
     """Front box, the check mark on it and the back box of the "all" shape (Supercheck).
@@ -73,7 +74,7 @@ def stacked_checkbox() -> tuple[Sdf, Sdf, Sdf]:
 
 
 def render(canvas: tuple[int, int], density: float, body: Sdf, outline_width: float,
-           mark: Sdf | None, behind: Sdf | None = None) -> tuple[int, int, bytearray]:
+           mark: Sdf | None, behind: Sdf | None = None, gap: float = LABEL_GAP) -> tuple[int, int, bytearray]:
     """Rasterise the four role channels for one shape at one density.
 
     Args:
@@ -85,11 +86,13 @@ def render(canvas: tuple[int, int], density: float, body: Sdf, outline_width: fl
         behind:        SDF of a shape stacked behind *body* (checkbox "all"), or ``None``.
                        Its part outside *body* plus ``STACK_GAP`` goes into the outline
                        channel; the focus ring then surrounds both shapes.
+        gap:           Transparent space right of the canvas (the label gap; 0 for the
+                       countbox, whose number is centred on the image).
 
     Returns:
         ``(width, height, rgba_pixels)`` of the role mask.
     """
-    width, height = round((canvas[0] + LABEL_GAP) * density), round(canvas[1] * density)
+    width, height = round((canvas[0] + gap) * density), round(canvas[1] * density)
     shape_width = canvas[0] * density  # the shape is centred in the canvas without the gap
     pixels = bytearray(width * height * 4)
     for py in range(height):
@@ -131,6 +134,8 @@ def build(out_dir: Path = OUT_DIR) -> list[Path]:
                 if control == "checkbox":
                     body, mark, behind = checkbox_jobs[shape]
                     width, height, pixels = render(CHECKBOX["canvas"], density, body, CHECKBOX["outline"], mark, behind)
+                elif control == "countbox":  # off = empty box, on = filled box; never a mark
+                    width, height, pixels = render(CHECKBOX["canvas"], density, box, CHECKBOX["outline"], None, gap=0.0)
                 else:
                     knob = circle(KNOB_OFFSET[shape], 0.0, KNOB_RADIUS)
                     width, height, pixels = render(SWITCH["canvas"], density, track, SWITCH["outline"], knob)

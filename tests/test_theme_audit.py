@@ -22,6 +22,7 @@ from bw_gui.widgets import (
     CheckList,
     Checkbox,
     CollapsibleSection,
+    CountBox,
     ModulePanel,
     RadioGroup,
     ScrollableFrame,
@@ -50,6 +51,7 @@ def _build_showcase(parent) -> None:
         widgets.Radiobutton(frame, text="ttk", value="a").pack(side="left")
         Switch(frame, text="Schalter", variable=ui.BooleanVar(master=parent), on_change=lambda _v: None).pack(side="left")
         Checkbox(frame, text="Kästchen", variable=ui.BooleanVar(master=parent)).pack(side="left")
+        CountBox(frame, text="Zähler", variable=ui.IntVar(master=parent, value=2), maximum=3).pack(side="left")
         inner = widgets.Frame(frame)
         inner.pack(side="left")
         widgets.Label(inner, text="durchsichtig").pack()

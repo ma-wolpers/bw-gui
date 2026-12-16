@@ -25,6 +25,7 @@ Modules (see "Surfaces" below for status):
 | Module | Responsibility |
 |---|---|
 | `bw_gui.widgets.toggles` | `Checkbox`, `Switch` (form widgets) |
+| `bw_gui.widgets.count_box` | `CountBox`: a tick that may be set several times (section "Counting") |
 | `bw_gui.theming._toggle_assets` | private: role masks → themed PNG image data |
 | `bw_gui.theming._toggle_styles` | private: ttk elements, state specs, image lifecycle |
 | `bw_gui.menu` | `MenuItem(type="switch" / "checkbox")`, native-menu helpers |
@@ -285,6 +286,9 @@ combinations are tested for both controls.
 State is never conveyed by colour alone: check mark, dash, stacked box and knob
 position differ in shape.
 
+The CountBox uses the same table with the shapes off and on only (`alternate` and
+`user1` change nothing): 10 images, all 128 combinations tested.
+
 ## Scaling
 
 Density `f = tk_scaling / (96 / 72)` (relative to 96 DPI). Supported densities are
@@ -354,6 +358,40 @@ In a form with a submit action it follows R2/R3: the consumer reads `selected_va
 click for local presentation only. Without a submit action (a list of ticks, R8)
 `on_select` may apply the new selection at once. `set_selected(values)` fires no callback. The list is a plain frame; long lists go
 inside a `ScrollableFrame` of the consumer.
+
+## Counting: `CountBox`
+
+A tick that can happen **several times** (a deduction per mistake, a point per
+correct item) is not a Checkbox and not a set of Checkboxes:
+`bw_gui.widgets.CountBox(parent, text=..., variable=IntVar, maximum=int,
+on_change=Callable[[int], None] | None)`.
+
+- **Looks like a Checkbox:** the same box and colours, the count as a bold number on
+  the filled box, the empty box for 0. Hover and disabled follow the same state
+  table. The number has the colour of the check mark, and the same contrast guard.
+- **Click** (or `invoke()`) counts +1 and wraps from `maximum` to 0. **Shift+click**
+  counts −1 (from 0 to `maximum`); `invoke(step)` takes any step. Ctrl and Alt do
+  not change a click: there is no group action (R9 is Checkbox only). The caption
+  is part of the click target; the count changes on release over the box.
+- **Callback contract like the toggles:** `on_change` receives the requested count,
+  only on user interaction (click, `invoke()`), never on `variable.set`. Sequence:
+  `variable.set(requested)` (optimistic), then `on_change(requested)`.
+  - Exception: `variable` goes back to the previous count, and the exception reaches
+    `report_callback_exception` (also from `invoke()`).
+  - Re-entrancy: a click or `invoke()` while the own callback runs does nothing.
+- **Classification:** it follows the Checkbox semantics (R2/R3 in a form with a submit
+  action, R8 without one: `on_change` applies the count at once). Without a callback
+  it only counts `variable`.
+- **Disabled:** `state(["disabled"])` greys box, number and caption and ignores
+  clicks and `invoke()`; `instate(["disabled"])` asks for it.
+- **Mechanism:** a transparent `Frame` with two surface-aware labels (`runtime.widgets`).
+  The number label shows the box through a ttk `-image` spec generated from the
+  state table (`image_spec`) and the number as centred text (`compound="center"`).
+  The number is sized in pixels with the asset density (it grows with the box, not
+  with an app's font zoom). The gap to the caption is style padding: inside the
+  image it would push the number off the box.
+- `GRENZE:` not focusable and no own key; an app offers keys itself (Korrektor: the
+  digit keys call `invoke()`). No menu surface.
 
 ## Surfaces
 

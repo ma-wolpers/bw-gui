@@ -11,12 +11,22 @@ from bw_gui.theming._theme_manager import (
     DEFAULT_THEME_INTENSITY,
     THEME_INTENSITY_LEVELS,
     THEME_ORDER,
+    _mix,
     get_theme,
     relative_luminance,
     set_theme_intensity,
 )
 from bw_gui.theming._surfaces import surface_colours
-from bw_gui.theming._toggle_assets import DENSITIES, density_for_scaling, image_data, image_keys, role_colors
+from bw_gui.theming._toggle_assets import (
+    CONTROLS,
+    DENSITIES,
+    MUTED_OPACITY,
+    count_text_color,
+    density_for_scaling,
+    image_data,
+    image_keys,
+    role_colors,
+)
 from bw_gui.theming._toggle_styles import (
     ELEMENT_NAMES,
     all_state_combinations,
@@ -31,9 +41,6 @@ BASE_SCALING = 96 / 72
 
 
 # --- state matrix -----------------------------------------------------------------
-
-CONTROLS = ("checkbox", "switch")
-
 
 @pytest.mark.parametrize("control", CONTROLS)
 def test_matrix_covers_all_128_state_combinations(control: str) -> None:
@@ -70,7 +77,24 @@ def test_supercheck_priorities() -> None:
     assert resolve({"selected", "user1"}, "switch") == "on-rest"
 
 
-@pytest.mark.parametrize("control, count", [("checkbox", 20), ("switch", 15)])
+def test_countbox_has_only_off_and_on() -> None:
+    """The CountBox skips the shapes it lacks: ``alternate``/``user1`` change nothing."""
+    assert resolve({"alternate", "selected"}, "countbox") == "on-rest"
+    assert resolve({"alternate"}, "countbox") == "off-rest"
+    assert resolve({"selected", "user1", "active"}, "countbox") == "on-hover"
+    assert resolve({"disabled", "alternate", "selected"}, "countbox") == "on-muted"
+
+
+def test_count_number_uses_the_mark_colour_and_dims_when_disabled() -> None:
+    theme = get_theme(DEFAULT_THEME)
+    assert count_text_color(theme, "rest") == role_colors(theme, "countbox", "on-rest").mark
+    assert count_text_color(theme, "hover") == role_colors(theme, "countbox", "on-hover").mark
+    # no opacity for text: the muted image's opacity becomes a mix towards bg_main
+    muted_mark = role_colors(theme, "countbox", "on-muted").mark
+    assert count_text_color(theme, "muted") == _mix(muted_mark, theme["bg_main"], 1 - MUTED_OPACITY)
+
+
+@pytest.mark.parametrize("control, count", [("checkbox", 20), ("switch", 15), ("countbox", 10)])
 def test_every_resolved_key_has_an_image(control: str, count: int) -> None:
     keys = set(image_keys(control))
     assert {resolve(states, control) for states in all_state_combinations()} == keys
@@ -107,7 +131,7 @@ def test_state_bearing_parts_reach_3_to_1_in_every_theme_and_intensity(each_inte
         set_theme_intensity(level)
         for key in THEME_ORDER:
             theme = get_theme(key)
-            for control in ("checkbox", "switch"):
+            for control in CONTROLS:
                 for image_key in image_keys(control):
                     if image_key.endswith("-muted"):
                         continue
@@ -131,7 +155,7 @@ def test_all_themes_and_intensities_build_all_images(each_intensity) -> None:
         set_theme_intensity(level)
         for key in THEME_ORDER:
             theme = get_theme(key)
-            for control in ("checkbox", "switch"):
+            for control in CONTROLS:
                 for image_key in image_keys(control):
                     assert image_data(theme, control, image_key, 1.0)
 

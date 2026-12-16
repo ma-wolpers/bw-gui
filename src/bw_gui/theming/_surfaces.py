@@ -79,6 +79,7 @@ TRANSPARENT_STYLES: dict[str, tuple[str, ...]] = {
     "Title.TLabel": (), "Status.TLabel": (),
     "TCheckbutton": (), "Checkbox.TCheckbutton": (), "Switch.TCheckbutton": (), "TRadiobutton": (),
     "TLabelframe": (".Label",),
+    "CountBox.TLabel": (), "CountBoxCaption.TLabel": (),
 }
 """Content styles that show the surface below them -> sub-styles derived with them."""
 

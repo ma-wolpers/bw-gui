@@ -1,4 +1,4 @@
-"""Themed image data for the Checkbox and Switch indicators (private).
+"""Themed image data for the Checkbox, Switch and CountBox indicators (private).
 
 Turns the committed role masks (``bw_gui/assets/toggles``, built by
 ``tools/build_toggle_assets.py``) into ready-to-use PNG data for one theme:
@@ -6,9 +6,10 @@ each mask channel is a coverage map for one role (R fill, G outline, B mark/knob
 A focus ring); this module assigns a theme colour to every role and composites the
 roles into straight-alpha RGBA.
 
-Boundary: this renderer serves exactly the two toggle primitives and their menu
-glyphs. It recolours fixed pixels and never rasterises shapes; it is not a general
-graphics helper for bw-gui (see ``docs/TOGGLE_CONTRACT.md``).
+Boundary: this renderer serves exactly the toggle primitives (Checkbox, Switch, and
+the empty/filled box of the ``CountBox``, whose number Tk draws as text on top) and
+their menu glyphs. It recolours fixed pixels and never rasterises shapes; it is not a
+general graphics helper for bw-gui (see ``docs/TOGGLE_CONTRACT.md``).
 
 Data contract (verified on Tk 8.6.15): RGBA -> PNG bytes -> base64 ASCII ->
 ``PhotoImage(format="png", data=...)``.
@@ -28,11 +29,21 @@ from ._theme_manager import _mix, contrast_text_color, relative_luminance
 
 # Bundled masks, located only through AssetRoot (Prinzip F, exception class 4).
 TOGGLE_ASSETS = AssetRoot(__file__, "../assets/toggles")
-CONTROLS = ("checkbox", "switch")
+CONTROLS = ("checkbox", "switch", "countbox")
 # "all" = Supercheck (checkbox only): ticked, and every changeable box of its group too.
-CONTROL_SHAPES = {"checkbox": ("off", "on", "mixed", "all"), "switch": ("off", "on", "mixed")}
+# "countbox": the box of a CountBox - off = count 0 (empty box), on = count > 0 (filled
+# box without a mark; the number is text on top). Read by tools/build_toggle_assets.py too.
+CONTROL_SHAPES = {
+    "checkbox": ("off", "on", "mixed", "all"),
+    "switch": ("off", "on", "mixed"),
+    "countbox": ("off", "on"),
+}
 OVERLAYS = ("rest", "hover", "focus", "hover_focus")
 DENSITIES = (1.0, 1.25, 1.5, 1.75, 2.0)
+# Gap between indicator and label in 96-DPI pixels. Checkbox/Switch carry it as
+# transparent space inside the asset; the CountBox (whose number is centred on the
+# box) gets it as style padding instead. Read by tools/build_toggle_assets.py too.
+LABEL_GAP = 6.0
 _BASE_TK_SCALING = 96 / 72
 MIN_CONTRAST = 3.0  # WCAG 1.4.11 non-text contrast for state-bearing indicator parts
 MUTED_OPACITY = 0.45  # disabled indicators: the surface below shows through
@@ -95,7 +106,8 @@ def _guarded(color: str, backgrounds: tuple[str, ...], toward: str) -> str:
 def image_keys(control: str) -> tuple[str, ...]:
     """All image keys of *control*: each shape x 4 overlays plus each shape muted (disabled).
 
-    15 keys for the Switch (3 shapes), 20 for the Checkbox (4 shapes, with ``all``).
+    15 keys for the Switch (3 shapes), 20 for the Checkbox (4 shapes, with ``all``),
+    10 for the CountBox (off/on).
     """
     shapes = CONTROL_SHAPES[control]
     keys = [f"{shape}-{overlay}" for shape in shapes for overlay in OVERLAYS]
@@ -112,6 +124,8 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     * on: ``accent`` fill (``accent_hover`` on hover), ``fg_on_accent`` mark/knob.
     * all (checkbox Supercheck): like on; the box stacked behind lives in the outline
       role and is therefore ``accent`` too - the shape, not the colour, tells it apart.
+    * countbox: off/on like the checkbox; its mask has no mark, the mark colour is the
+      colour of the number drawn on the filled box (``count_text_color``).
     * mixed: checkbox like on with a dash; switch ``accent_soft`` track with an
       ``accent`` knob in the centre.
     * muted (disabled): the rest colours at ``MUTED_OPACITY``, no ring - they dim towards
@@ -154,6 +168,25 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     if overlay != "muted":
         return colors
     return RoleColors(fill=colors.fill, outline=colors.outline, mark=colors.mark, ring=None, opacity=MUTED_OPACITY)
+
+
+def count_text_color(theme: dict[str, str], overlay: str) -> str:
+    """Colour of a CountBox's number on its filled box: the mark role of ``countbox`` "on".
+
+    One source for both: the number sits exactly where a checkbox draws its check
+    mark, on the same fill, so it gets the same contrast-guarded colour. Text has no
+    opacity, so the disabled number is mixed towards ``bg_main`` by the same amount
+    the muted image lets the surface show through.
+    GRENZE(theme-flaeche): on another surface the disabled number dims towards
+    ``bg_main``, not towards that surface (a hair's difference, still readable).
+
+    Args:
+        theme:   Resolved theme dict.
+        overlay: ``"rest"``, ``"hover"`` or ``"muted"`` (the number has no focus ring).
+    """
+    colors = role_colors(theme, "countbox", f"on-{overlay}")
+    assert colors.mark is not None  # the "on" shape always has a mark colour
+    return _mix(colors.mark, theme["bg_main"], 1 - colors.opacity) if colors.opacity < 1 else colors.mark
 
 
 @lru_cache(maxsize=None)

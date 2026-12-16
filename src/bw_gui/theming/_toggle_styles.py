@@ -1,4 +1,4 @@
-"""ttk styles, state matrix and image lifecycle for Checkbox and Switch (private).
+"""ttk styles, state matrix and image lifecycle for Checkbox, Switch and CountBox (private).
 
 Called once per theme switch from ``configure_ttk_theme``; consumers never call
 anything here. The rules implemented below are specified in
@@ -22,15 +22,30 @@ from __future__ import annotations
 
 import tkinter as tk
 from itertools import product
+from tkinter import font as tkfont
 from tkinter import ttk
 
-from ._toggle_assets import CONTROL_SHAPES, CONTROLS, OVERLAYS, density_for_scaling, image_data, image_keys
+from ._toggle_assets import (
+    CONTROL_SHAPES,
+    CONTROLS,
+    LABEL_GAP,
+    OVERLAYS,
+    count_text_color,
+    density_for_scaling,
+    image_data,
+    image_keys,
+)
 
 # ``user1`` is ttk's free state bit; bw-gui uses it for the Checkbox Supercheck
 # ("all", ``Checkbox.set_all_selected``). The Switch ignores it.
 STATES = ("disabled", "alternate", "selected", "user1", "active", "pressed", "focus")
 STYLE_NAMES = {"checkbox": "Checkbox.TCheckbutton", "switch": "Switch.TCheckbutton"}
 ELEMENT_NAMES = {"checkbox": "Checkbox.indicator", "switch": "Switch.indicator"}
+# CountBox: a label showing the box image with the number centred on it, and a label
+# for the caption. Both are transparent content styles (``_surfaces``).
+COUNT_STYLE = "CountBox.TLabel"
+COUNT_CAPTION_STYLE = "CountBoxCaption.TLabel"
+COUNT_FONT_PX = 11  # height of the number in 96-DPI pixels; the box is 16 px, scaled alike
 
 # (control, image_key) -> PhotoImage, per Tk interpreter. Strong references keep the
 # images alive for as long as their interpreter; dropped when its root is destroyed.
@@ -46,17 +61,23 @@ def resolve(states: frozenset[str] | set[str], control: str = "checkbox") -> str
     every overlay and yields the muted shape; otherwise hover when ``active`` or
     ``pressed`` (``pressed`` is intentionally identical to ``active``), focus ring
     when ``focus``. ``user1`` without ``selected`` changes nothing: the Supercheck
-    is only ever shown on a ticked box.
+    is only ever shown on a ticked box. A shape the control does not have is skipped
+    (the CountBox has neither mixed nor all: ``alternate``/``user1`` change nothing).
 
     Args:
         states:  Any subset of ``STATES``.
-        control: ``"checkbox"`` or ``"switch"``.
+        control: ``"checkbox"``, ``"switch"`` or ``"countbox"``.
 
     Returns:
         An image key such as ``"on-hover_focus"``, ``"all-rest"`` or ``"mixed-muted"``.
     """
-    all_selected = "all" in CONTROL_SHAPES[control] and {"selected", "user1"} <= set(states)
-    shape = "mixed" if "alternate" in states else "all" if all_selected else "on" if "selected" in states else "off"
+    shapes = CONTROL_SHAPES[control]
+    if "alternate" in states and "mixed" in shapes:
+        shape = "mixed"
+    elif {"selected", "user1"} <= set(states) and "all" in shapes:
+        shape = "all"
+    else:
+        shape = "on" if "selected" in states else "off"
     if "disabled" in states:
         return f"{shape}-muted"
     hover = "active" in states or "pressed" in states
@@ -71,15 +92,15 @@ def state_specs(control: str = "checkbox") -> list[tuple[tuple[str, ...], str]]:
     Specs only use positive states; ordering from most to least specific makes the
     first matching spec equal ``resolve(states, control)`` for every one of the 128
     state combinations (verified by the test suite). The last entry (``()``,
-    off-rest) is the element's default image. The "all" specs exist only for a
-    control that has that shape (the Checkbox).
+    off-rest) is the element's default image. Specs of a shape the control does not
+    have are left out ("all": Checkbox only; "mixed": not the CountBox).
     """
-    with_all = "all" in CONTROL_SHAPES[control]
-    shape_specs = [(("disabled", "alternate"), "mixed")]
-    shape_specs += [(("disabled", "selected", "user1"), "all")] if with_all else []
-    shape_specs += [(("disabled", "selected"), "on"), (("disabled",), "off"), (("alternate",), "mixed")]
-    shape_specs += [(("selected", "user1"), "all")] if with_all else []
-    shape_specs += [(("selected",), "on"), ((), "off")]
+    shape_specs = [
+        (("disabled", "alternate"), "mixed"), (("disabled", "selected", "user1"), "all"),
+        (("disabled", "selected"), "on"), (("disabled",), "off"), (("alternate",), "mixed"),
+        (("selected", "user1"), "all"), (("selected",), "on"), ((), "off"),
+    ]
+    shape_specs = [(states, shape) for states, shape in shape_specs if shape in CONTROL_SHAPES[control]]
     overlay_specs = [(("active", "focus"), "hover_focus"), (("pressed", "focus"), "hover_focus"),
                      (("active",), "hover"), (("pressed",), "hover"), (("focus",), "focus"), ((), "rest")]
     specs: list[tuple[tuple[str, ...], str]] = []
@@ -116,6 +137,26 @@ def toggle_image(widget: tk.Misc, control: str, image_key: str) -> tk.PhotoImage
         from ._theme_manager import get_theme  # late import: theme manager imports this module lazily too
         _update_images(root, get_theme(), density_for_scaling(float(root.tk.call("tk", "scaling"))))
     return _IMAGES[root.tk][(control, image_key)]
+
+
+def image_spec(widget: tk.Misc, control: str) -> tuple[str, ...]:
+    """Return a ttk ``-image`` spec for *control*: default image, then state/image pairs.
+
+    Generated from ``state_specs`` like the indicator elements, so a widget that
+    shows the indicator through its ``image`` option (the CountBox label) follows
+    the same table: ttk picks the first pair whose states match, else the default.
+    The images are the shared, in-place themed ``PhotoImage`` objects, so the spec
+    stays valid across theme and density changes.
+
+    Args:
+        widget:  Any widget of the target interpreter.
+        control: A key of ``CONTROL_SHAPES``.
+    """
+    specs = state_specs(control)
+    spec = [str(toggle_image(widget, control, specs[-1][1]))]
+    for spec_states, key in specs[:-1]:
+        spec += [" ".join(spec_states), str(toggle_image(widget, control, key))]
+    return tuple(spec)
 
 
 def _images_for(root: tk.Tk) -> dict[tuple[str, str], tk.PhotoImage]:
@@ -195,7 +236,32 @@ def configure_toggle_styles(widget: tk.Misc, style: ttk.Style, theme: dict[str, 
         style.map(style_name,
                   background=[("active", theme["bg_main"]), ("disabled", theme["bg_main"])],
                   foreground=[("disabled", theme["fg_muted"])])
+    _configure_count_styles(root, style, theme, density)
 
 
-__all__ = ["OVERLAYS", "STATES", "STYLE_NAMES", "all_state_combinations", "configure_toggle_styles",
-           "first_match", "resolve", "state_specs", "toggle_image"]
+def _configure_count_styles(root: tk.Misc, style: ttk.Style, theme: dict[str, str], density: float) -> None:
+    """Styles of the CountBox: number on the box, caption next to it.
+
+    * Number: bold, ``COUNT_FONT_PX`` scaled with the asset density (pixel size, so
+      it grows with the box and not with an app's font zoom), in the colour of the
+      checkbox mark (``count_text_color``; hover and disabled follow the box image).
+    * The gap to the caption is right padding of the number label (``LABEL_GAP``,
+      scaled) - inside the image it would push the centred number off the box.
+    * Caption: like a checkbox label (``fg_primary``, ``fg_muted`` when disabled).
+    The backgrounds are ``bg_main``; on other surfaces ``_surfaces`` derives them.
+    """
+    family = tkfont.nametofont("TkDefaultFont", root=root).actual("family")
+    style.configure(COUNT_STYLE, background=theme["bg_main"], foreground=count_text_color(theme, "rest"),
+                    font=(family, -round(COUNT_FONT_PX * density), "bold"), anchor="center",
+                    padding=(0, 0, round(LABEL_GAP * density), 0))
+    hover = count_text_color(theme, "hover")
+    style.map(COUNT_STYLE,
+              background=[("active", theme["bg_main"]), ("disabled", theme["bg_main"])],
+              foreground=[("disabled", count_text_color(theme, "muted")), ("active", hover), ("pressed", hover)])
+    style.configure(COUNT_CAPTION_STYLE, background=theme["bg_main"], foreground=theme["fg_primary"])
+    style.map(COUNT_CAPTION_STYLE, background=[("disabled", theme["bg_main"])],
+              foreground=[("disabled", theme["fg_muted"])])
+
+
+__all__ = ["COUNT_CAPTION_STYLE", "COUNT_STYLE", "OVERLAYS", "STATES", "STYLE_NAMES", "all_state_combinations",
+           "configure_toggle_styles", "first_match", "image_spec", "resolve", "state_specs", "toggle_image"]
