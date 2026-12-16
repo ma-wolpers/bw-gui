@@ -1,0 +1,37 @@
+# Icon Contract (drawn icons on buttons)
+
+**Symbols on buttons are drawn, never font glyphs.** Glyphs such as ☰ ◫ ⊟ ↺ ↻ ↔ ↕ ▾ ▸ are missing from Segoe UI; Tk then falls back to a substitute font and shows them tiny and blurred. bw-gui draws these symbols as images that look the same everywhere, scale with the display density and follow the theme like the button's text.
+
+## Using an icon
+
+```python
+from bw_gui.theming import set_button_icon
+
+rotate = widgets.Button(row, text="Links drehen", command=rotate_left)
+set_button_icon(rotate, "rotate_left")
+HoverTooltip(rotate, "Links drehen")
+```
+
+- `set_button_icon(button, name)` shows the icon *instead of* the text (`compound="image"`). The text stays the button's name in code and tests; a **tooltip names the button for the user** (convention).
+- `SegmentedButtons` options take an icon directly: `SegmentOption(key, label, tooltip, icon)`.
+- `refresh_button_icon(button)` colours the icon again: call it after **changing the button's style** (`SegmentedButtons` does that when the selection moves). Theme switches need nothing.
+- `button_icon(button)` returns the icon shown (`None` = none).
+- `ICON_NAMES`: `layout_stack`, `layout_columns`, `layout_tabs`, `rotate_left`, `rotate_right`, `flip_horizontal`, `flip_vertical`, `chevron_down`, `chevron_right`, `view_preview`, `view_editor`.
+
+## Rules (binding)
+
+- **Colour = the text colour of the button's style**, looked up per state: one image for the normal state and one each for `disabled`, `pressed` and `active` (ttk image state spec, first match). An icon therefore always has the contrast of the button's text, in every theme and state; apps never pass colours.
+- **Theme switch:** each icon button holds one theme listener (owner: the button, held weakly, `THEME_CONTRACT.md` "Theme lifecycle"). It ends with the button.
+- **Images:** one `PhotoImage` per (icon, density, colour) and Tk interpreter, shared by all buttons and kept alive by the interpreter's root. The density is chosen like the toggle indicators' (`density_for_scaling`: 1.0-2.0 in quarter steps).
+- **Errors:** an unknown icon name raises `KeyError` at the call; there is no fallback glyph.
+
+## Masks and the build tool
+
+- `tools/build_icon_assets.py` draws every icon as a signed distance field on a 16 x 16 canvas (96 DPI) and writes one **coverage mask** per icon and density to `src/bw_gui/assets/icons/{name}_{density%}.png`: white pixels whose alpha is the anti-aliased coverage. The runtime (`theming/_icons.py`) only recolours them.
+- The shapes come from `tools/_sdf.py`, shared with `tools/build_toggle_assets.py`.
+- New icon: add its shape to `icon_shapes()` and its name to `ICON_NAMES`, then run the tool. `tests/test_icons.py` fails if the tool and the runtime list disagree or if a committed mask differs from what the tool draws (no hand-edited masks).
+- Lines are 1.6 px wide at 96 DPI; shapes stay inside the canvas with about 1 px margin.
+
+## Guard
+
+`tests/test_icons.py`: every icon at every density, masks reproducible from the tool, `KeyError` for unknown names, colour per style and state, recolouring after a theme switch and after a `SegmentedButtons` selection change.

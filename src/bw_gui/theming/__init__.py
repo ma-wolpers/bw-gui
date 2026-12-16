@@ -52,6 +52,7 @@ from ._theme_manager import (
     tinted_color,
     tinted_foreground,
 )
+from ._icons import ICON_NAMES, button_icon, refresh_button_icon, set_button_icon
 from ._theme_listeners import ThemeChange, register_theme_listener
 from ._text_font import (
     DEFAULT_TEXT_FONT_FAMILY,
@@ -129,6 +130,11 @@ __all__ = [
     "canvas_domain_outline",
     # Composite widgets
     "icon_button",
+    # Drawn icons on ttk buttons (docs/ICON_CONTRACT.md)
+    "ICON_NAMES",
+    "set_button_icon",
+    "refresh_button_icon",
+    "button_icon",
     "recolor_photo",
     "recolor_photo_domain",
     "recolor_photo_token",

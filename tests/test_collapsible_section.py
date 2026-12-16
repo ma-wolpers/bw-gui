@@ -10,6 +10,7 @@ import pytest
 
 from bw_gui.runtime import widgets
 from bw_gui.widgets import CollapsibleSection
+from bw_gui.theming import button_icon
 from bw_gui.widgets.collapsible_section import ARROW_COLLAPSED, ARROW_EXPANDED
 
 
@@ -33,7 +34,7 @@ def _section(root, **kwargs):
 def test_expanded_by_default_and_header_is_labelwidget(root):
     section = _section(root)
     assert section.collapsed is False
-    assert section._arrow.cget("text") == ARROW_EXPANDED
+    assert button_icon(section._arrow) == ARROW_EXPANDED
     assert section.content.winfo_manager() == "pack"
     assert str(section.cget("labelwidget")) == str(section._header)
     assert section.title == "Diagnostik"
@@ -42,7 +43,7 @@ def test_expanded_by_default_and_header_is_labelwidget(root):
 def test_initially_collapsed_keeps_header_visible(root):
     section = _section(root, collapsed=True)
     assert section.content.winfo_manager() == ""
-    assert section._arrow.cget("text") == ARROW_COLLAPSED
+    assert button_icon(section._arrow) == ARROW_COLLAPSED
     assert section._header.winfo_ismapped()
 
 
@@ -102,7 +103,7 @@ def test_callback_exception_rolls_back_widget_state_and_reraises(root):
     with pytest.raises(RuntimeError):
         section.toggle()
     assert section.collapsed is False
-    assert section._arrow.cget("text") == ARROW_EXPANDED
+    assert button_icon(section._arrow) == ARROW_EXPANDED
     assert section.content.winfo_manager() == "pack"
 
 

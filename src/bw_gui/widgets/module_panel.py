@@ -44,9 +44,10 @@ LAYOUT_TABS = "tabs"
 LAYOUTS = (LAYOUT_STACK, LAYOUT_COLUMNS, LAYOUT_TABS)
 
 DEFAULT_LAYOUT_OPTIONS: tuple[SegmentOption, ...] = (
-    (LAYOUT_STACK, "☰", "Module untereinander"),
-    (LAYOUT_COLUMNS, "◫", "Module nebeneinander: Hauptbereich links, Werkzeuge rechts"),
-    (LAYOUT_TABS, "⊟", "Werkzeuge als Tabs unter dem Hauptbereich"),
+    SegmentOption(LAYOUT_STACK, "Untereinander", "Module untereinander", "layout_stack"),
+    SegmentOption(LAYOUT_COLUMNS, "Nebeneinander", "Module nebeneinander: Hauptbereich links, Werkzeuge rechts",
+                  "layout_columns"),
+    SegmentOption(LAYOUT_TABS, "Tabs", "Werkzeuge als Tabs unter dem Hauptbereich", "layout_tabs"),
 )
 
 

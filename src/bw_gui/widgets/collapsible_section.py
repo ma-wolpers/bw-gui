@@ -1,4 +1,4 @@
-"""Collapsible frame with a title row (▾/▸) - the bw-gui building block for panels that need to save space.
+"""Collapsible frame with a title row (drawn chevron) - the bw-gui building block for panels that need to save space.
 
 `CollapsibleSection` is a genuine `ttk.LabelFrame` subclass (just as
 `ScrollableFrame` is a genuine `ttk.Frame` subclass): it can be packed or
@@ -22,7 +22,8 @@ Contract (modelled on `docs/TOGGLE_CONTRACT.md`, Switch = immediate effect):
   constructor, ``configure``/``config`` or ``widget[key] = ...`` raises
   ``TypeError``.
 * Appearance comes exclusively from bw-gui styles (``SecondaryAction.TButton``
-  for the arrow); consumers do no colour work.
+  for the arrow, a drawn chevron icon - ``docs/ICON_CONTRACT.md``); consumers do
+  no colour work.
 """
 
 from __future__ import annotations
@@ -30,11 +31,13 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from bw_gui.runtime import widgets
+from bw_gui.theming._icons import set_button_icon
 
 ToggleCallback = Callable[[bool], None]
 
-ARROW_EXPANDED = "▾"
-ARROW_COLLAPSED = "▸"
+ARROW_EXPANDED = "chevron_down"
+ARROW_COLLAPSED = "chevron_right"
+"""Drawn icons of the arrow (``bw_gui.theming.button_icon(section_arrow)``)."""
 _RESERVED_OPTIONS = frozenset({"labelwidget", "text"})
 
 
@@ -89,8 +92,7 @@ class CollapsibleSection(widgets.LabelFrame):
         header = widgets.Frame(self)
         self._arrow = widgets.Button(
             header,
-            text=ARROW_EXPANDED,
-            width=2,
+            text="Einklappen",
             style="SecondaryAction.TButton",
             command=self.toggle,
         )
@@ -161,7 +163,8 @@ class CollapsibleSection(widgets.LabelFrame):
         Collapsed means the section only takes the height of its title row (the
         placeholder swap forces Tk to recompute the requested size).
         """
-        self._arrow.configure(text=ARROW_COLLAPSED if self._collapsed else ARROW_EXPANDED)
+        self._arrow.configure(text="Ausklappen" if self._collapsed else "Einklappen")
+        set_button_icon(self._arrow, ARROW_COLLAPSED if self._collapsed else ARROW_EXPANDED)
         if self._collapsed:
             self.content.pack_forget()
             if not self._collapsed_placeholder.winfo_manager():

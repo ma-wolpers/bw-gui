@@ -3,8 +3,10 @@
 The bw-gui building block for "pick one of a few views" in a toolbar: a view
 mode, a panel layout, a row of tabs. Each option is a small button in the
 ``Segmented.TButton`` style; the selected one uses ``SegmentedActive.TButton``
-(full accent, bold - ``bw_gui.theming``). Labels may be short glyphs ("◫") with
-a tooltip that names the option.
+(full accent, bold - ``bw_gui.theming``). An option may show a drawn icon instead
+of its label (``SegmentOption.icon``, ``docs/ICON_CONTRACT.md``); its tooltip then
+names it. Never use font glyphs as labels: many are missing from Segoe UI and
+show up tiny.
 
 Contract (``docs/TOGGLE_CONTRACT.md``, immediate effect like a ``Switch``):
 
@@ -20,15 +22,29 @@ Contract (``docs/TOGGLE_CONTRACT.md``, immediate effect like a ``Switch``):
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 from bw_gui.runtime import widgets
+from bw_gui.theming._icons import refresh_button_icon, set_button_icon
 
 from .hover_tooltip import HoverTooltip
 
 __all__ = ["SegmentedButtons", "SegmentOption"]
 
-SegmentOption = tuple[str, str, str | None]
-"""``(key, label, tooltip)``; ``tooltip`` ``None`` = none."""
+class SegmentOption(NamedTuple):
+    """One option; a plain ``(key, label, tooltip)`` tuple is accepted as well.
+
+    Attributes:
+        key:     Unique key reported to ``on_select``.
+        label:   Button text (the button's name when an icon is shown).
+        tooltip: Hover text (``None`` = none); name the option when it shows an icon.
+        icon:    Drawn icon (``bw_gui.theming.ICON_NAMES``) shown instead of the label.
+    """
+
+    key: str
+    label: str
+    tooltip: str | None = None
+    icon: str | None = None
 
 STYLE = "Segmented.TButton"
 ACTIVE_STYLE = "SegmentedActive.TButton"
@@ -39,8 +55,9 @@ class SegmentedButtons(widgets.Frame):
 
     Example::
 
-        layout = SegmentedButtons(toolbar, options=[("stack", "☰", "Untereinander"), ("columns", "◫", "Nebeneinander")],
-                                  selected="stack", on_select=apply_layout, button_width=3)
+        layout = SegmentedButtons(toolbar, options=[SegmentOption("stack", "Untereinander", "Module untereinander", "layout_stack"),
+                                                    SegmentOption("columns", "Nebeneinander", "Module nebeneinander", "layout_columns")],
+                                  selected="stack", on_select=apply_layout)
         layout.pack(side="right")
     """
 
@@ -59,7 +76,7 @@ class SegmentedButtons(widgets.Frame):
 
         Args:
             parent:         Parent widget.
-            options:        ``(key, label, tooltip)`` in display order; keys must be unique.
+            options:        ``SegmentOption`` (or ``(key, label, tooltip)``) in display order; keys must be unique.
             selected:       Initially active key (``None`` = none active).
             on_select:      Receives the clicked key; raise to reject (selection rolled back).
             button_width:   Fixed width in characters (``None`` = fit the label).
@@ -91,17 +108,20 @@ class SegmentedButtons(widgets.Frame):
 
     def set_options(self, options: Sequence[SegmentOption], *, selected: str | None = None) -> None:
         """Replace all buttons; ``selected`` (or the current one, if still offered) stays active."""
-        keys = [key for key, _label, _tip in options]
+        options = [SegmentOption(*option) for option in options]
+        keys = [option.key for option in options]
         if len(set(keys)) != len(keys):
             raise ValueError(f"duplicate segment keys: {keys}")
         for button in self._buttons.values():
             button.destroy()
         self._buttons.clear()
         self._tooltips.clear()
-        for position, (key, label, tooltip) in enumerate(options):
+        for position, (key, label, tooltip, icon) in enumerate(options):
             button = widgets.Button(self, text=label, style=STYLE, command=lambda key=key: self.select(key), takefocus=False)
             if self._button_width is not None:
                 button.configure(width=self._button_width)
+            if icon is not None:
+                set_button_icon(button, icon)
             button.pack(side="left", padx=(0 if position == 0 else self._gap, 0))
             if tooltip:
                 self._tooltips.append(HoverTooltip(button, tooltip))
@@ -120,6 +140,7 @@ class SegmentedButtons(widgets.Frame):
         self._selected = key
         for option, button in self._buttons.items():
             button.configure(style=ACTIVE_STYLE if option == key else STYLE)
+            refresh_button_icon(button)  # the icon takes the colour of the new style's text
 
     def select(self, key: str) -> None:
         """Activate ``key`` like a click: calls ``on_select`` (no-op if already active); rolls back if it raises."""

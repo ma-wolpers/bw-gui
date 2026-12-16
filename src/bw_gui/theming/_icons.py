@@ -1,0 +1,142 @@
+"""Drawn icons on ttk buttons, coloured like the button's text (``docs/ICON_CONTRACT.md``).
+
+Why: glyphs such as ☰ ◫ ⊟ ↺ ↻ ↔ ↕ ▾ ▸ are missing from Segoe UI and Tk shows them
+in a tiny substitute font. bw-gui draws these symbols instead: coverage masks built by
+``tools/build_icon_assets.py`` (committed under ``bw_gui/assets/icons``), coloured here
+at run time.
+
+API:
+
+* :func:`set_button_icon` (``button``, ``name``) - show the icon *name* on a ttk
+  button. The icon replaces the text (``compound="image"``); the text stays the
+  button's name for tests and code, a tooltip should name it for the user.
+* :func:`refresh_button_icon` (``button``) - colour it again; call it after changing
+  the button's style (e.g. ``SegmentedButtons`` switching to the active style).
+* :func:`button_icon` (``button``) - the icon name shown, or ``None``.
+
+Invariants:
+
+* **Colour** = ``foreground`` of the button's style, looked up per state: one image
+  for the normal state and one each for ``disabled``, ``pressed`` and ``active``
+  (ttk image state spec, first match). The icon therefore always has the contrast
+  of the button's text.
+* **Theme switch:** every icon button has one theme listener (owner: the button,
+  held weakly, ``register_theme_listener``); it ends with the button.
+* **Images:** one ``PhotoImage`` per (icon, density, colour) and Tk interpreter,
+  shared by every button and kept alive by the interpreter's root; the density is
+  chosen like the toggle indicators' (``density_for_scaling``).
+* **Errors:** an unknown icon name raises ``KeyError`` at the call, no fallback.
+"""
+
+from __future__ import annotations
+
+import base64
+import tkinter as tk
+import weakref
+from functools import lru_cache
+from tkinter import ttk
+
+from bw_gui.files.assets import AssetRoot
+
+from ._png_codec import decode_rgba, encode_rgba
+from ._theme_listeners import register_theme_listener
+from ._toggle_assets import density_for_scaling
+
+__all__ = ["ICON_NAMES", "button_icon", "refresh_button_icon", "set_button_icon"]
+
+ICON_ASSETS = AssetRoot(__file__, "../assets/icons")
+ICON_NAMES: tuple[str, ...] = (
+    "layout_stack", "layout_columns", "layout_tabs", "rotate_left", "rotate_right", "flip_horizontal",
+    "flip_vertical", "chevron_down", "chevron_right", "view_preview", "view_editor",
+)
+"""Every drawn icon (the names ``tools/build_icon_assets.py`` renders)."""
+
+_STATES: tuple[str, ...] = ("disabled", "pressed", "active")
+_ICON_ATTR = "_bw_icon"
+_IMAGES_ATTR = "_bw_icon_images"
+
+
+@lru_cache(maxsize=None)
+def _mask(name: str, density: float) -> tuple[int, int, bytes]:
+    """The decoded coverage mask of one icon at one density (cached for the process)."""
+    width, height, pixels = decode_rgba(ICON_ASSETS.read_bytes(f"{name}_{round(density * 100)}.png"))
+    return width, height, bytes(pixels)
+
+
+@lru_cache(maxsize=None)
+def _encoded(name: str, density: float, colour: tuple[int, int, int]) -> str:
+    """Base64 PNG data of the icon in *colour* (alpha = mask coverage)."""
+    width, height, mask = _mask(name, density)
+    pixels = bytearray(len(mask))
+    for i in range(0, len(mask), 4):
+        pixels[i:i + 4] = bytes((*colour, mask[i + 3]))
+    return base64.b64encode(encode_rgba(width, height, pixels)).decode("ascii")
+
+
+def _photo(button: tk.Misc, name: str, colour: tuple[int, int, int]) -> tk.PhotoImage:
+    """Return the shared ``PhotoImage`` of *name* in *colour* for *button*'s interpreter."""
+    root = button._root()
+    density = density_for_scaling(float(root.tk.call("tk", "scaling")))
+    images: dict = root.__dict__.setdefault(_IMAGES_ATTR, {})
+    key = (name, density, colour)
+    if key not in images:
+        images[key] = tk.PhotoImage(master=root, format="png", data=_encoded(name, density, colour))
+    return images[key]
+
+
+def _rgb(widget: tk.Misc, colour: str) -> tuple[int, int, int]:
+    """Any Tk colour (hex, name, system colour) as an 8-bit RGB triple."""
+    red, green, blue = widget.winfo_rgb(colour)
+    return red >> 8, green >> 8, blue >> 8
+
+
+def button_icon(button: ttk.Button) -> str | None:
+    """Return the icon name *button* shows (``None`` = no icon)."""
+    return getattr(button, _ICON_ATTR, None)
+
+
+def refresh_button_icon(button: ttk.Button) -> None:
+    """Colour *button*'s icon from its style's foreground again (no-op without icon).
+
+    Call after the button's style changed; theme switches are handled already.
+    """
+    name = button_icon(button)
+    if name is None or not button.winfo_exists():
+        return
+    style_name = str(button.cget("style")) or button.winfo_class()
+    style = ttk.Style(button)
+
+    def image(state: tuple[str, ...]) -> tk.PhotoImage:
+        colour = str(style.lookup(style_name, "foreground", state) or style.lookup(".", "foreground"))
+        return _photo(button, name, _rgb(button, colour))
+
+    spec: list = [image(())]
+    for state in _STATES:
+        spec += [state, image((state,))]
+    button.configure(image=tuple(spec), compound="image")
+
+
+def set_button_icon(button: ttk.Button, name: str) -> None:
+    """Show the drawn icon *name* on *button*, coloured like its text in every state and theme.
+
+    Args:
+        button: A ttk button (any style).
+        name:   One of :data:`ICON_NAMES`.
+
+    Raises:
+        KeyError: *name* is not a drawn icon.
+    """
+    if name not in ICON_NAMES:
+        raise KeyError(name)
+    first = button_icon(button) is None
+    setattr(button, _ICON_ATTR, name)
+    refresh_button_icon(button)
+    if first:
+        ref = weakref.ref(button)
+
+        def _on_theme(_change: object) -> None:
+            current = ref()
+            if current is not None:
+                refresh_button_icon(current)
+
+        register_theme_listener(_on_theme, owner=button)

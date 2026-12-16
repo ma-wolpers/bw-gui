@@ -385,7 +385,8 @@ and deliberately undetected forms is documented in the guard's module docstring.
   the theme (with the contrast guard) and composites to straight-alpha RGBA.
   Data contract: PNG bytes → base64 → `PhotoImage(format="png", data=...)`
   (verified on Tk 8.6.15). Cache key: control, image key, density, resolved colours.
-  This renderer serves the toggle primitives and their menu glyphs only.
+  This renderer serves the toggle primitives and their menu glyphs only (button icons:
+  `theming/_icons.py`, `ICON_CONTRACT.md`; both build tools share `tools/_sdf.py`).
 - **Lifecycle** (`theming/_toggle_styles.py`, called from `configure_ttk_theme`):
   one unsized `PhotoImage` per control × image key and interpreter, kept alive in
   a registry and reconfigured **in place** on every theme/density change (ttk

@@ -142,6 +142,7 @@ re-exports the moved names, so import paths stay stable:
 | `theming/_ttk_theme.py` | `configure_ttk_theme` / `configure_tinted_button_style` (ttk style catalog) |
 | `theming/_surfaces.py` | surfaces: surface colours, transparent content styles, `surface_of`, derived styles per interpreter (`THEME_CONTRACT.md`, "Surfaces") |
 | `runtime/_surface_widgets.py` | the surface-aware primitives `Label`, `Checkbutton`, `Radiobutton`, `Frame`, `Labelframe` of `bw_gui.runtime.widgets` |
+| `theming/_icons.py` | drawn icons on ttk buttons: masks from `assets/icons`, coloured per style state, recoloured on theme switch (`ICON_CONTRACT.md`) |
 | `theming/_ttk_baseline.py` | ttk baseline: root style, replaced clam state maps, base styles bw-gui did not cover (`THEME_CONTRACT.md`, "ttk baseline") |
 | `widgets/radio_group.py`, `widgets/_exact_space.py` | `RadioGroup` (one exclusive choice); exact-modifier Space rule shared with `Checkbox`/`Switch` |
 | `theming/_toggle_assets.py`, `_toggle_styles.py`, `_png_codec.py` | Checkbox/Switch indicator images and ttk elements (see `TOGGLE_CONTRACT.md`) |
