@@ -7,9 +7,11 @@ at run time.
 
 API:
 
-* :func:`set_button_icon` (``button``, ``name``) - show the icon *name* on a ttk
-  button. The icon replaces the text (``compound="image"``); the text stays the
-  button's name for tests and code, a tooltip should name it for the user.
+* :func:`set_button_icon` (``button``, ``name``, ``text_beside=False``) - show the
+  icon *name* on a ttk button. By default the icon replaces the text
+  (``compound="image"``; the text stays the button's name for tests and code, a
+  tooltip should name it for the user); ``text_beside=True`` shows the text right
+  of the icon (``compound="left"``, e.g. "90°" next to a rotate icon).
 * :func:`refresh_button_icon` (``button``) - colour it again; call it after changing
   the button's style (e.g. ``SegmentedButtons`` switching to the active style).
 * :func:`button_icon` (``button``) - the icon name shown, or ``None``.
@@ -53,6 +55,7 @@ ICON_NAMES: tuple[str, ...] = (
 
 _STATES: tuple[str, ...] = ("disabled", "pressed", "active")
 _ICON_ATTR = "_bw_icon"
+_COMPOUND_ATTR = "_bw_icon_compound"
 _IMAGES_ATTR = "_bw_icon_images"
 
 
@@ -113,15 +116,17 @@ def refresh_button_icon(button: ttk.Button) -> None:
     spec: list = [image(())]
     for state in _STATES:
         spec += [state, image((state,))]
-    button.configure(image=tuple(spec), compound="image")
+    button.configure(image=tuple(spec), compound=getattr(button, _COMPOUND_ATTR, "image"))
 
 
-def set_button_icon(button: ttk.Button, name: str) -> None:
+def set_button_icon(button: ttk.Button, name: str, *, text_beside: bool = False) -> None:
     """Show the drawn icon *name* on *button*, coloured like its text in every state and theme.
 
     Args:
-        button: A ttk button (any style).
-        name:   One of :data:`ICON_NAMES`.
+        button:      A ttk button (any style).
+        name:        One of :data:`ICON_NAMES`.
+        text_beside: ``True`` shows the button's text right of the icon; ``False``
+                     (default) shows the icon alone.
 
     Raises:
         KeyError: *name* is not a drawn icon.
@@ -130,6 +135,7 @@ def set_button_icon(button: ttk.Button, name: str) -> None:
         raise KeyError(name)
     first = button_icon(button) is None
     setattr(button, _ICON_ATTR, name)
+    setattr(button, _COMPOUND_ATTR, "left" if text_beside else "image")
     refresh_button_icon(button)
     if first:
         ref = weakref.ref(button)

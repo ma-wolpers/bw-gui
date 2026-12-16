@@ -151,7 +151,7 @@ class _MenuPopupsMixin:
             glyph = glyph_image(body, item.type, item.checked, item.mixed) if is_binary(item) else None
             prefix = text_prefix(item.type, item.checked, item.mixed) if is_binary(item) and glyph is None else prefix
             if item.type == "submenu":
-                suffix = "   ▸"
+                suffix = "   ›"  # "▸" is missing from Segoe UI (tiny fallback font); "›" is not
 
             row = tk.Label(
                 body,

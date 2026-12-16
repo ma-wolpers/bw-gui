@@ -1,6 +1,6 @@
 # Icon Contract (drawn icons on buttons)
 
-**Symbols on buttons are drawn, never font glyphs.** Glyphs such as ☰ ◫ ⊟ ↺ ↻ ↔ ↕ ▾ ▸ are missing from Segoe UI; Tk then falls back to a substitute font and shows them tiny and blurred. bw-gui draws these symbols as images that look the same everywhere, scale with the display density and follow the theme like the button's text.
+**Symbols on buttons are drawn, never font glyphs Segoe UI lacks.** Checked against the font's character map (2026-12-17): ☰ ◫ ⊟ ↺ ↻ ↕ ▾ ▸ ◀ ▶ ◧ ✎ ☑ ☐ ◉ ◐ are missing, Tk then falls back to a substitute font and shows them tiny and blurred. Present and fine in text: ← → ↑ ↓ ↔ ▲ ▼ ◄ ► ‹ › ● ○. bw-gui draws these symbols as images that look the same everywhere, scale with the display density and follow the theme like the button's text.
 
 ## Using an icon
 
@@ -12,7 +12,7 @@ set_button_icon(rotate, "rotate_left")
 HoverTooltip(rotate, "Links drehen")
 ```
 
-- `set_button_icon(button, name)` shows the icon *instead of* the text (`compound="image"`). The text stays the button's name in code and tests; a **tooltip names the button for the user** (convention).
+- `set_button_icon(button, name)` shows the icon *instead of* the text (`compound="image"`). The text stays the button's name in code and tests; a **tooltip names the button for the user** (convention). `text_beside=True` shows the text right of the icon (`compound="left"`), e.g. "90°" next to a rotate icon.
 - `SegmentedButtons` options take an icon directly: `SegmentOption(key, label, tooltip, icon)`.
 - `refresh_button_icon(button)` colours the icon again: call it after **changing the button's style** (`SegmentedButtons` does that when the selection moves). Theme switches need nothing.
 - `button_icon(button)` returns the icon shown (`None` = none).

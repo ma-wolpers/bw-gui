@@ -77,6 +77,13 @@ def test_icon_takes_the_text_colour_of_the_style_per_state(top):
     assert _shown_colour(button, 1) == _hex_rgb(theme["fg_muted"])  # disabled
 
 
+def test_text_beside_keeps_the_text_visible(top):
+    button = widgets.Button(top, text="90°")
+    set_button_icon(button, "rotate_left", text_beside=True)
+    assert str(button.cget("compound")) == "left"
+    assert button.cget("text") == "90°"
+
+
 def test_theme_switch_recolours(top):
     button = widgets.Button(top, text="x")
     set_button_icon(button, "chevron_down")
