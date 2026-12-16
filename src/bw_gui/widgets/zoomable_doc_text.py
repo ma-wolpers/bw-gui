@@ -6,6 +6,18 @@ with a vertical scrollbar. The plain mouse wheel scrolls natively (the
 ``[min_size, max_size]``. Zooming only re-configures the doc tags through
 ``configure_doc_text_theme`` -- the content is not rendered again -- and a
 theme listener re-colours the view after every theme switch.
+
+``fit_content=True`` is the variant for a view *inside* a scrolling panel
+(``ScrollableFrame``): no scrollbar and no own wheel handling - the view is
+always exactly as tall as its content (``fit_height``), so it never scrolls
+itself and the wheel passes to the enclosing frame (``SCROLLABILITY_CONTRACT.md``:
+a ``Text`` that cannot scroll is not responsible). The height is measured in
+pixels (``Text.count(..., "update", "ypixels")``), so widgets embedded with
+``window_create`` and wrapped lines count with their real height. It is
+re-measured after every width change and after ``render``; a consumer that
+writes into ``.text`` itself (``insert_runs``) calls ``fit_height()`` afterwards.
+GRENZE: no Ctrl+wheel zoom in this variant (a wheel subscription would keep the
+wheel from the panel); ``set_base_size`` still works and re-measures.
 """
 
 from __future__ import annotations
@@ -17,6 +29,7 @@ from bw_gui.contracts.key_modifiers import KeyModifiers
 from bw_gui.contracts.pointer import WheelEvent
 from bw_gui.runtime import TkTextClipboard, ui, widgets
 from bw_gui.runtime.pointer import bind_wheel
+from bw_gui.runtime.widget_events import on_resize
 from bw_gui.theming._theme_listeners import ThemeChange, register_theme_listener
 from bw_gui.theming._widget_utils import theme_text
 
@@ -38,6 +51,8 @@ class ZoomableDocText(widgets.Frame):
             (e.g. to persist it); not called for ``set_base_size`` no-ops.
         on_copy: Receives a code block's raw text when its "Kopieren"
             button is pressed (default: the system clipboard via ``TkTextClipboard``).
+        fit_content: No scrollbar, no wheel handling, height = content height
+            (see the module docstring); for views inside a scrolling panel.
     """
 
     def __init__(
@@ -49,6 +64,7 @@ class ZoomableDocText(widgets.Frame):
         max_size: int = 24,
         on_zoom_changed: Callable[[int], object] | None = None,
         on_copy: Callable[[str], object] | None = None,
+        fit_content: bool = False,
     ) -> None:
         super().__init__(parent)
         self._min_size = min_size
@@ -56,16 +72,43 @@ class ZoomableDocText(widgets.Frame):
         self._base_size = self._clamp(base_size)
         self._on_zoom_changed = on_zoom_changed
         self._on_copy = on_copy or TkTextClipboard(self).set_text
+        self._fit_content = fit_content
         self.text = ui.Text(self, wrap="word", relief="flat", borderwidth=0, padx=10, pady=8, takefocus=0)
-        self._scrollbar = widgets.Scrollbar(self, orient="vertical", command=self.text.yview)
-        self.text.configure(yscrollcommand=self._scrollbar.set, state="disabled")
+        self.text.configure(state="disabled")
         self.text.grid(row=0, column=0, sticky="nsew")
-        self._scrollbar.grid(row=0, column=1, sticky="ns")
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
-        bind_wheel(self.text, self._on_wheel)
+        if fit_content:
+            self.text.configure(height=1)
+            self.grid_propagate(False)  # the frame's pixel height (fit_height) decides, not the Text's line count
+            on_resize(self.text, lambda _event: self.fit_height())
+        else:
+            self._scrollbar = widgets.Scrollbar(self, orient="vertical", command=self.text.yview)
+            self.text.configure(yscrollcommand=self._scrollbar.set)
+            self._scrollbar.grid(row=0, column=1, sticky="ns")
+            bind_wheel(self.text, self._on_wheel)
         register_theme_listener(self._on_theme_changed, owner=self)
         self._apply_style()
+
+    def fit_height(self) -> None:
+        """``fit_content`` only: make the view exactly as tall as its content (pixels, embedded widgets included).
+
+        Called after every width change and ``render``; call it after writing
+        into ``.text`` directly. Changes the frame height only when it differs,
+        so the ``<Configure>`` it causes does not loop (the width stays).
+        No-op for a scrolling view.
+        """
+        if not self._fit_content:
+            return
+        # "1.0" -> "end": to the top of the line *after* the last one, i.e. the last
+        # line included ("end-1c" would stop at the top of the last line).
+        counted = self.text.count("1.0", "end", "update", "ypixels")
+        content = counted[0] if isinstance(counted, tuple) else int(counted or 0)
+        frame = int(self.text.cget("pady")) + int(self.text.cget("borderwidth")) + int(self.text.cget("highlightthickness"))
+        padding = 2 * frame
+        wanted = max(1, content) + padding
+        if int(self.cget("height") or 0) != wanted:
+            self.configure(height=wanted)
 
     @property
     def base_size(self) -> int:
@@ -79,6 +122,7 @@ class ZoomableDocText(widgets.Frame):
         render_events_into_text(self.text, events, on_copy=self._on_copy)
         self.text.configure(state="disabled")
         self.text.yview_moveto(0.0)
+        self.fit_height()
 
     def set_base_size(self, size: int) -> None:
         """Sets the body point size (clamped); re-styles and reports a real change."""
@@ -104,6 +148,7 @@ class ZoomableDocText(widgets.Frame):
     def _apply_style(self) -> None:
         theme_text(self.text)
         configure_doc_text_theme(self.text, base_size=self._base_size)
+        self.fit_height()  # a new font size changes the content height
 
     def _on_theme_changed(self, _change: ThemeChange) -> None:
         self._apply_style()

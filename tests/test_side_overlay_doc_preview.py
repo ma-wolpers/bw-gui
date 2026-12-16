@@ -160,3 +160,67 @@ def test_insert_runs_writes_one_line_without_a_break_and_with_emphasis_tags(pare
     assert set(text.tag_names("1.9")) == {"list_item", "italic"}
     insert_runs(text, [TextRun("!")])
     assert text.tag_names("1.13") == ("body",)
+
+
+def _fitted(parent, width: int = 300):
+    """A ``fit_content`` view in a fixed-width column (``pack`` gives it the column's width)."""
+    column = ui.Frame(parent, width=width, height=10)
+    column.pack(side="left", fill="y")
+    column.pack_propagate(False)
+    view = ZoomableDocText(column, fit_content=True)
+    view.pack(fill="x")
+    parent.update()
+    return column, view
+
+
+def test_fit_content_shows_everything_without_scrollbar(parent):
+    column, view = _fitted(parent)
+    column.configure(height=2000)
+    view.render([ParagraphEvent(runs=(TextRun("Eine Zeile, die umbricht. " * 15),))])
+    parent.update()
+    assert view.text.yview() == (0.0, 1.0)
+    assert not hasattr(view, "_scrollbar")
+    assert view.winfo_height() > 80  # wrapped over many lines, not a one-line strip
+
+
+def test_fit_content_counts_embedded_widgets_and_refits_after_a_width_change(parent):
+    column, view = _fitted(parent)
+    column.configure(height=2000)
+    view.render([ParagraphEvent(runs=(TextRun("kurz"),))])
+    parent.update()
+    plain = view.winfo_height()
+    view.text.configure(state="normal")
+    for _ in range(3):
+        view.text.window_create("end", window=ui.Button(view.text, text="X", font=("Segoe UI", 20)))
+        view.text.insert("end", "\n")
+    view.text.configure(state="disabled")
+    view.fit_height()
+    parent.update()
+    assert view.winfo_height() > plain + 3 * 30
+    assert view.text.yview() == (0.0, 1.0)
+
+    view.render([ParagraphEvent(runs=(TextRun("Wort " * 40),))])
+    parent.update()
+    wide = view.winfo_height()
+    column.configure(width=150)
+    parent.update()
+    parent.update()
+    assert view.winfo_height() > wide
+    assert view.text.yview() == (0.0, 1.0)
+
+
+def test_fit_content_passes_the_wheel_to_the_enclosing_scrollable_frame(parent):
+    from bw_gui.widgets import ScrollableFrame
+
+    panel = ScrollableFrame(parent)
+    panel.pack(fill="both", expand=True)
+    view = ZoomableDocText(panel.content, fit_content=True)
+    view.pack(fill="x")
+    view.render([ParagraphEvent(runs=(TextRun("Zeile\n" * 80),))])
+    parent.update()
+    before = panel.canvas.yview()[0]
+    view.text.event_generate("<MouseWheel>", delta=-120, state=CTRL)  # no zoom in this variant either
+    view.text.event_generate("<MouseWheel>", delta=-120)
+    parent.update()
+    assert panel.canvas.yview()[0] > before
+    assert view.base_size == ZoomableDocText(parent).base_size
