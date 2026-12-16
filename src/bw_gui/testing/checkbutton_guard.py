@@ -1,6 +1,6 @@
 """AST guard for consumer apps: no raw Tk/ttk checkbuttons (``docs/TOGGLE_CONTRACT.md``, R6).
 
-Binary controls are ``bw_gui.widgets.Checkbox`` (staged) or ``Switch`` (immediate);
+Binary controls are ``bw_gui.widgets.Checkbox`` (staged, or a tick) or ``Switch`` (immediate, or a mode);
 binary menu entries go through ``MenuItem(type="switch"/"checkbox")`` or
 ``add_menu_switch``/``add_menu_checkbox``. One implementation for every consumer::
 
@@ -36,8 +36,8 @@ from pathlib import Path
 from ._source_index import parse_source, python_files, report_key
 
 RULE = (
-    "Apps must not use raw Tk/ttk checkbuttons. Use bw_gui.widgets.Checkbox (staged, effective "
-    "on submit) or Switch (immediate effect); in menus MenuItem(type='switch'/'checkbox') or "
+    "Apps must not use raw Tk/ttk checkbuttons. Use bw_gui.widgets.Checkbox (staged for a submit, "
+    "or a tick on the content) or Switch (immediate effect, or a mode); in menus MenuItem(type='switch'/'checkbox') or "
     "bw_gui.menu.add_menu_switch/add_menu_checkbox (see docs/TOGGLE_CONTRACT.md)."
 )
 

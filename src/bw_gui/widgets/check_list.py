@@ -5,11 +5,12 @@ Where a ``RadioGroup`` answers "which one of these?", a ``CheckList`` answers
 stacks one ``Checkbox`` per option under optional group headings, with fixed
 spacing, so every multi-select looks and behaves the same in all bw-gui apps.
 
-Semantics follow the staged-selection rule of ``docs/TOGGLE_CONTRACT.md``: the
-list only tracks which options are ticked. The business effect happens when the
-consumer reads :meth:`CheckList.selected_values` on its submit action.
-``on_select`` may update local presentation state only (e.g. enable an "OK"
-button once at least one option is ticked).
+Semantics follow ``docs/TOGGLE_CONTRACT.md``. In a form with a submit action
+(R2/R3) the list only tracks which options are ticked: the business effect happens
+when the consumer reads :meth:`CheckList.selected_values` on its submit action,
+and ``on_select`` may update local presentation state only (e.g. enable an "OK"
+button once at least one option is ticked). Without a submit action (a list of
+ticks on the content, R8) ``on_select`` may apply the new selection at once.
 
 The list is a plain frame, not a scroll viewport: long lists are placed inside a
 ``ScrollableFrame`` by the consumer, so a form that already scrolls never ends up
@@ -67,7 +68,8 @@ class CheckList(widgets.Frame):
                              non-empty. Empty groups are skipped.
             selected:        Values ticked initially; unknown values are ignored.
             on_select:       Optional; receives the new selection (display order) after
-                             every user click. Local presentation state only.
+                             every user click. Local presentation state only in a
+                             form with a submit action; else it may apply (R8).
             **frame_options: Further ``ttk.Frame`` options.
 
         Raises:

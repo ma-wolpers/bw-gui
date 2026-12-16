@@ -133,13 +133,14 @@ def add_menu_checkbox(
     mixed: bool = False,
     mixed_click_target: bool = True,
 ) -> NativeMenuToggle:
-    """Append a Checkbox entry (staged: effective only on a later submit) to a native menu.
+    """Append a Checkbox entry (staged for a later submit, or a tick on the content - R8) to a native menu.
 
     Args:
         menu:               Target ``tk.Menu``.
         label:              Entry label.
         variable:           ``BooleanVar`` holding the selection.
-        on_select:          Optional; local presentation state only (convention).
+        on_select:          Optional; local presentation state only when a later submit
+                            reads the value (R3), else it applies the tick (R8).
         mixed:              Initial mixed flag.
         mixed_click_target: What a click from mixed selects (default ``True``).
     """

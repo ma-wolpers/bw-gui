@@ -1,10 +1,15 @@
 """``Checkbox`` and ``Switch``: bw-gui's only binary controls.
 
-The two controls differ in *meaning*, not just in looks (``docs/TOGGLE_CONTRACT.md``):
+The two controls differ in *meaning*, not just in looks (``docs/TOGGLE_CONTRACT.md``).
+In a form with a submit action, effect timing decides:
 
-* **Checkbox** - staged selection. Its business effect happens only on a submit
+* **Checkbox** - staged selection. Its business effect happens only on the submit
   action. ``on_select`` may change local presentation state only (convention).
 * **Switch** - immediate effect. ``on_change`` is required and applies the effect.
+
+Without a submit action the meaning decides (R8): a **Switch** turns a mode of the
+program on or off, a **Checkbox** ticks something in the content and its
+``on_select`` applies that tick at once.
 
 Both report the *requested* bool to their callback, fire it only on user interaction
 (click, Space - plain Space only, Ctrl/Alt+Space stay free for shortcuts -, ``invoke()``),
@@ -163,7 +168,11 @@ def _reject_reserved(options: dict) -> None:
 
 
 class Checkbox(_Toggle):
-    """Staged selection: the business effect happens only on a submit action.
+    """A tick: staged in a form with a submit action, else a mark on the content (R8).
+
+    In a form with a submit action the business effect happens only on that action.
+    Without one (a list of expectations to tick, items to mark done) ``on_select``
+    applies the tick at once - a Switch would wrongly read as a mode.
 
     Example::
 
@@ -193,9 +202,11 @@ class Checkbox(_Toggle):
             text:               Non-empty label.
             variable:           ``BooleanVar`` holding the selection (UI state).
             on_select:          Optional; receives the requested bool on user
-                                interaction. May change *local presentation state
-                                only* (tick other boxes, enable controls, local
-                                preview) - never commit, persist or apply (convention).
+                                interaction. In a form with a submit action it may
+                                change *local presentation state only* (tick other
+                                boxes, enable controls, local preview) - never
+                                commit, persist or apply (R2/R3). Without a submit
+                                action it applies the tick (R8).
             mixed:              Initial mixed state (e.g. a partly selected group).
             mixed_click_target: What a click from mixed selects (default ``True``).
             show_text:          ``False`` for matrix cells only (text becomes a tooltip).
@@ -207,6 +218,9 @@ class Checkbox(_Toggle):
 
 class Switch(_Toggle):
     """Immediate effect: toggling applies at once and never needs a submit action.
+
+    Without a submit action, only for a *mode* of the program (R8); a tick on the
+    content is a ``Checkbox`` even though it acts at once.
 
     Example::
 

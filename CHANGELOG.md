@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Checkbox or Switch: outside a form, the meaning decides** (`docs/TOGGLE_CONTRACT.md`, new rule R8). The rule "Checkbox = effective on submit, Switch = immediate" now applies only to forms with a submit action (settings, export, ...). Without one everything acts at once, so a **Switch** turns a mode of the program on or off (a scoring mode, a view, a filter of the main view) and a **Checkbox** ticks something in the content (an expectation is met, an item is done) and may apply the tick at once in `on_select`. R2/R3 are limited to forms with a submit action; the classification table, `CheckList`, the menu entries and the checkbutton guard's message say the same.
+
 ### Added
 - **How long the user has been idle** (`bw_gui.runtime.user_idle_ms(widget)`): milliseconds since the last keyboard or mouse input, system-wide (Tk's `tk inactive`), or `None` where the platform cannot tell. For work that should wait for a quiet moment (e.g. writing files in the background) without binding every key and button in the app. A plain query: nothing is bound, it never raises.
 - **Side panel the user arranges** (`bw_gui.widgets.ModulePanel`): a scrolling panel made of collapsible modules (`add_module(key, title, primary=...)`, content in `module.content`). Three small buttons in its top row switch the arrangement: below each other, side by side (main area left, tools right) or as tabs (main area on top, the tools share a tab row and the chosen one is always open). `on_change(ModulePanelState)` reports layout, collapsed modules and the chosen tab after each user action, so the app can remember them; `set_module_hidden` takes a module out of every layout. Contract: `docs/MODULE_PANEL_CONTRACT.md`.

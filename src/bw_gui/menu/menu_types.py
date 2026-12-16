@@ -18,9 +18,9 @@ class MenuItem:
     outside click, focus loss, deactivation, or an ancestor popup closing). Optional
     and `None` by default — an item without a description is a normal, valid state.
 
-    Binary items follow ``docs/TOGGLE_CONTRACT.md``: ``type="switch"`` for an immediate
-    effect (the normal case in a menu, since a click acts at once), ``type="checkbox"``
-    only when the value feeds a later submit action. ``checked``/``mixed`` come from the
+    Binary items follow ``docs/TOGGLE_CONTRACT.md``: a click in a menu acts at once, so
+    ``type="switch"`` for a mode (the normal case), ``type="checkbox"`` when the value
+    feeds a later submit action or ticks something in the content (R8). ``checked``/``mixed`` come from the
     items provider (domain state); a click calls ``on_toggle(requested)`` with the
     requested bool: ``mixed_click_target`` while mixed (default ``False`` for switch,
     ``True`` for checkbox), else ``not checked``. A ``checkbox`` item without

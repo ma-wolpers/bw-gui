@@ -1,12 +1,20 @@
 # Toggle Contract (Checkbox & Switch)
 
 bw-gui offers exactly two binary controls: **Checkbox** and **Switch**. They look
-different because they *mean* different things:
+different because they *mean* different things. Which meaning applies depends on one
+question first: **does the control sit in a form with a submit action?**
 
-- **Checkbox = staged selection.** Its business effect happens only when the user
-  performs a submit action.
-- **Switch = immediate effect.** Its business effect happens on the user
-  interaction itself.
+- **In a form with a submit action** (settings, export, ...), effect timing decides:
+  - **Checkbox = staged selection.** Its business effect happens only when the user
+    performs the submit action.
+  - **Switch = immediate effect.** Its business effect happens on the user
+    interaction itself.
+- **Without a submit action** everything acts at once, so timing cannot tell the two
+  apart; the meaning decides (R8):
+  - **Switch = a mode.** It turns a mode or way of working of the program on or off
+    (a scoring mode, a view mode, a filter of the main view).
+  - **Checkbox = a tick.** It ticks or marks something in the content (an
+    expectation is met, an item is done), even though that takes effect at once.
 
 This contract applies to **every binary interactive control**, including menu entries.
 Their rendering may differ per surface (form widget, custom menu, native menu); their
@@ -32,6 +40,14 @@ Modules (see "Surfaces" below for status):
   effect" does **not** mean "saved immediately".
 - **Submit action**: an explicit user action that commits or executes the currently
   selected values. Defined by this role, not by a list of button captions.
+- **Form with a submit action**: a group of controls whose values are committed
+  together by such an action (settings dialog, export dialog, a "Run" form). A
+  working view where every interaction acts at once (a correction panel, a toolbar)
+  is not one, even if it also has a "Save" button for some other field.
+- **Mode**: a way of working or showing of the program itself (how it scores, which
+  view it shows, which items the main view lists). **Tick**: a mark on an item of the
+  content (an expectation, a task, a page) - the program works the same afterwards,
+  only the content changed.
 - **Local presentation state**: state *within the same staged form*: selecting or
   deselecting other controls, enabling/disabling controls, a dialog-internal preview,
   filtering the choices shown in the form. Not a business effect.
@@ -43,12 +59,13 @@ Modules (see "Surfaces" below for status):
 | # | Rule | Enforced by |
 |---|---|---|
 | R1 | A Switch's business effect happens on user interaction and **never depends on a later submit**. A form may mix Switches (immediate) and Checkboxes (effective on submit); only the Switch's own effect must not wait for the submit. | API (`on_change` is required) + review |
-| R2 | A Checkbox has **no business effect before submit**. Local presentation state may change immediately. | Convention |
-| R3 | `Checkbox.on_select` changes local presentation state only. It never commits, persists or otherwise applies the represented action. | Convention |
+| R2 | In a form with a submit action, a Checkbox has **no business effect before submit**. Local presentation state may change immediately. | Convention |
+| R3 | In a form with a submit action, `Checkbox.on_select` changes local presentation state only. It never commits, persists or otherwise applies the represented action. | Convention |
 | R4 | The widget does not invoke its own `on_change`/`on_select` callback as a consequence of a programmatic `variable.set` or `set_mixed`. External observers and traces are outside the widget's callback contract. | API (tested) |
 | R5 | Business effects are never attached to `variable` traces. Traces observe UI state. | Convention |
 | R6 | Consumer code uses no raw Tk/ttk checkbuttons and no native menu checkbuttons. Binary menu entries go through bw-gui's menu abstraction. | Guard |
 | R7 | Mixed is always derived by the consumer from domain state. | Convention + API (the widget never computes mixed) |
+| R8 | Outside a form with a submit action the meaning decides: a **Switch** turns a mode of the program on or off; a **Checkbox** ticks something in the content, and its `on_select` applies the tick at once (there is no submit to wait for). Never a Switch for a tick only because it acts immediately. | Convention |
 
 "Convention" rules are architecture rules: code review enforces them, the API cannot.
 
@@ -63,6 +80,9 @@ Modules (see "Surfaces" below for status):
   prevents accidental activation.
 - Checkboxes suit batches: the system can apply many changes at once instead of one
   by one.
+- Without a submit action the shapes still say something: a switch reads as "the
+  program now works differently", a check mark as "this item is done". A list of
+  items to tick drawn as switches reads as a list of modes.
 
 **UX heuristic, not a rule:** if users often change a *batch* of settings, checkboxes
 plus submit tend to save time; if they often change only a *few single* settings,
@@ -71,16 +91,23 @@ always wins.
 
 ### Classifying a control
 
-Ask: **when does the control's relevant business effect happen?** Not: when is some
-local variable written or read.
+Ask first: **is there a submit action for this control?**
+
+- **Yes:** ask **when does the control's relevant business effect happen?** Not: when
+  is some local variable written or read. On submit -> Checkbox, at once -> Switch.
+- **No:** ask **does it switch a mode of the program, or tick something in the
+  content?** Mode -> Switch, tick -> Checkbox (R8).
 
 | Example | Why | Control |
 |---|---|---|
-| "Select all" in an export dialog ticks all entries immediately | ticking is local presentation; exporting only happens on "Export" | Checkbox |
-| "Include solutions" immediately updates a page-count preview in the same dialog | the preview is local; nothing is exported or saved | Checkbox |
-| A filter-panel entry immediately re-filters the app's main view | the filtering *is* the effect | Switch |
-| A menu entry that toggles a view mode when clicked | menu entries act on click | Switch |
+| "Select all" in an export dialog ticks all entries immediately | submit: ticking is local presentation; exporting only happens on "Export" | Checkbox |
+| "Include solutions" immediately updates a page-count preview in the same dialog | submit: the preview is local; nothing is exported or saved | Checkbox |
+| A settings field with `live_apply=True` | submit, but the value acts at once | Switch |
+| A filter-panel entry immediately re-filters the app's main view | no submit; which items the main view lists is a mode of the view | Switch |
+| A menu entry that toggles a view mode when clicked | no submit; a mode | Switch |
 | A menu entry whose value is only read by a later "Run" action | staged | Checkbox |
+| The scoring mode "Abhakeliste" of an exam (points from ticked expectations) | no submit; how the program scores | Switch |
+| One expectation in that list, ticked -> the points are recomputed at once | no submit; a tick on the content | Checkbox |
 
 Filter lists whose result is the app's main view and that apply immediately are
 Switches, without exception.
@@ -275,10 +302,11 @@ Ctrl/Alt (same exact-modifier rule as the toggles, `widgets/_exact_space.py`).
 
 Choosing **several of many** options, optionally under group headings, uses
 `bw_gui.widgets.CheckList(parent, groups=[(title, [(value, label), ...]), ...],
-selected=..., on_select=...)`. It stacks one `Checkbox` per option with fixed spacing
-and follows R2/R3: the consumer reads `selected_values()` (display order) on its submit
-action; `on_select` receives the new selection after each click for local presentation
-only; `set_selected(values)` fires no callback. The list is a plain frame; long lists go
+selected=..., on_select=...)`. It stacks one `Checkbox` per option with fixed spacing.
+In a form with a submit action it follows R2/R3: the consumer reads `selected_values()`
+(display order) on its submit action; `on_select` receives the new selection after each
+click for local presentation only. Without a submit action (a list of ticks, R8)
+`on_select` may apply the new selection at once. `set_selected(values)` fires no callback. The list is a plain frame; long lists go
 inside a `ScrollableFrame` of the consumer.
 
 ## Surfaces
