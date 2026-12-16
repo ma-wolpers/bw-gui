@@ -23,6 +23,7 @@ from functools import lru_cache
 from bw_gui.files.assets import AssetRoot
 
 from ._png_codec import decode_rgba, encode_rgba
+from ._surfaces import surface_colours
 from ._theme_manager import _mix, contrast_text_color, relative_luminance
 
 # Bundled masks, located only through AssetRoot (Prinzip F, exception class 4).
@@ -34,6 +35,7 @@ OVERLAYS = ("rest", "hover", "focus", "hover_focus")
 DENSITIES = (1.0, 1.25, 1.5, 1.75, 2.0)
 _BASE_TK_SCALING = 96 / 72
 MIN_CONTRAST = 3.0  # WCAG 1.4.11 non-text contrast for state-bearing indicator parts
+MUTED_OPACITY = 0.45  # disabled indicators: the surface below shows through
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,7 @@ class RoleColors:
     outline: str
     mark: str | None
     ring: str | None
+    opacity: float = 1.0
 
 
 def density_for_scaling(tk_scaling: float) -> float:
@@ -111,10 +114,11 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
       role and is therefore ``accent`` too - the shape, not the colour, tells it apart.
     * mixed: checkbox like on with a dash; switch ``accent_soft`` track with an
       ``accent`` knob in the centre.
-    * muted (disabled): the rest colours mixed 55 % towards ``bg_main``, no ring.
+    * muted (disabled): the rest colours at ``MUTED_OPACITY``, no ring - they dim towards
+      whatever surface the widget sits on (``_surfaces``), not towards one fixed colour.
     * focus: ``focus_ring`` ring around the indicator.
     * contrast guard (all non-muted states): fill/border/knob reach 3:1 against
-      ``bg_main`` and ``bg_surface`` (shifted towards ``fg_primary``), the mark/knob
+      every bw-gui surface (``surface_colours``; shifted towards ``fg_primary``), the mark/knob
       reaches 3:1 against its fill (shifted towards black or white). Disabled states
       are exempt, as in WCAG.
 
@@ -129,7 +133,7 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     shape, overlay = image_key.split("-", 1)
     hover = overlay in ("hover", "hover_focus")
     ring = theme["focus_ring"] if overlay in ("focus", "hover_focus") else None
-    backgrounds = (theme["bg_main"], theme["bg_surface"])
+    backgrounds = tuple(surface_colours(theme).values())
     guard = (lambda color: _guarded(color, backgrounds, theme["fg_primary"])) if overlay != "muted" else (lambda c: c)
     accent = guard(theme["accent_hover"] if hover else theme["accent"])
     if shape == "off":
@@ -149,8 +153,7 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
         colors = RoleColors(fill=accent, outline=accent, mark=mark, ring=ring)
     if overlay != "muted":
         return colors
-    fade = lambda color: None if color is None else _mix(color, theme["bg_main"], 0.55)  # noqa: E731
-    return RoleColors(fill=fade(colors.fill), outline=fade(colors.outline), mark=fade(colors.mark), ring=None)
+    return RoleColors(fill=colors.fill, outline=colors.outline, mark=colors.mark, ring=None, opacity=MUTED_OPACITY)
 
 
 @lru_cache(maxsize=None)
@@ -171,7 +174,7 @@ def compose(width: int, height: int, mask: bytes, colors: RoleColors) -> bytearr
 
     Every role is painted "over" the result so far with its mask coverage as alpha;
     the output keeps straight (non-premultiplied) alpha so Tk can blend it onto any
-    widget background.
+    widget background. ``colors.opacity`` scales the whole result (disabled states).
 
     Args:
         width:  Mask width.
@@ -195,7 +198,8 @@ def compose(width: int, height: int, mask: bytes, colors: RoleColors) -> bytearr
                 blue = b * coverage + blue * (1 - coverage)
                 alpha = coverage + alpha * (1 - coverage)
         if alpha:
-            out[i:i + 4] = bytes((round(red / alpha), round(green / alpha), round(blue / alpha), round(alpha * 255)))
+            out[i:i + 4] = bytes((round(red / alpha), round(green / alpha), round(blue / alpha),
+                                  round(alpha * colors.opacity * 255)))
     return out
 
 

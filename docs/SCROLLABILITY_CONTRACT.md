@@ -121,7 +121,9 @@ whole viewport: `.content` uses the same style, and the canvas (visible below
 content shorter than the viewport) takes that style's `background`, re-applied
 after every theme switch (theme listener). A `Panel.TFrame` panel therefore
 reads as one panel surface instead of showing a `bg_surface` strip below its
-content. Without `style=` nothing changes (canvas in the classic-widget colours).
+content. Without `style=` the frame is transparent (`THEME_CONTRACT.md`, "Surfaces"):
+the canvas takes the background of the surface the frame sits on, and the
+content's labels and toggles show it too.
 
 **Height cap (vertical).** `set_height_cap(px)` makes the frame request its
 content's height, but at most `px`; beyond that it scrolls (re-evaluated on every

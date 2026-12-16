@@ -132,21 +132,29 @@ class ScrollableFrame(widgets.Frame):
         self.bind("<Destroy>", self._on_destroy, add="+")
 
         self._register_for_mousewheel_dispatch()
-        if self._surface_style:
-            from bw_gui.theming._theme_listeners import register_theme_listener  # late: theming imports widgets
+        from bw_gui.theming._theme_listeners import register_theme_listener  # late: theming imports widgets
 
-            self._apply_surface_background()
-            self._theme_subscription = register_theme_listener(self._apply_surface_background, owner=self)
+        self._apply_surface_background()
+        self._theme_subscription = register_theme_listener(self._apply_surface_background, owner=self)
 
     def _apply_surface_background(self, _change: object = None) -> None:
-        """Give the canvas the background of the frame's style (no-op if the style has none).
+        """Give the canvas the background of the frame's effective style (its surface).
+
+        Without a style of its own the frame shows the surface it sits on
+        (``docs/THEME_CONTRACT.md``, "Surfaces"), so the canvas follows that one.
 
         Args:
             _change: ``ThemeChange`` when called as theme listener (unused).
         """
-        background = widgets.Style(self).lookup(self._surface_style, "background")
+        effective = str(self.tk.call(self._w, "cget", "-style")) or "TFrame"
+        background = widgets.Style(self).lookup(effective, "background")
         if background:
             self.canvas.configure(background=background)
+
+    def _on_surface_changed(self) -> None:
+        """Recolour the canvas when the frame's effective style changes (surface primitive hook)."""
+        if hasattr(self, "canvas"):
+            self._apply_surface_background()
 
     def refresh_chrome(self) -> None:
         """Reapply canvas chrome (borderless regardless of the active ttk theme).

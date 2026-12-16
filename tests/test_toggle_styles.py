@@ -15,6 +15,7 @@ from bw_gui.theming._theme_manager import (
     relative_luminance,
     set_theme_intensity,
 )
+from bw_gui.theming._surfaces import surface_colours
 from bw_gui.theming._toggle_assets import DENSITIES, density_for_scaling, image_data, image_keys, role_colors
 from bw_gui.theming._toggle_styles import (
     ELEMENT_NAMES,
@@ -100,7 +101,7 @@ def each_intensity():
 
 
 def test_state_bearing_parts_reach_3_to_1_in_every_theme_and_intensity(each_intensity) -> None:
-    """Contrast guard: boundary vs. both backgrounds, mark/knob vs. its fill (not for disabled)."""
+    """Contrast guard: boundary vs. every bw-gui surface, mark/knob vs. its fill (not for disabled)."""
     failures = []
     for level in each_intensity:
         set_theme_intensity(level)
@@ -111,7 +112,7 @@ def test_state_bearing_parts_reach_3_to_1_in_every_theme_and_intensity(each_inte
                     if image_key.endswith("-muted"):
                         continue
                     colors = role_colors(theme, control, image_key)
-                    for background in (theme["bg_main"], theme["bg_surface"]):
+                    for background in surface_colours(theme).values():
                         if _contrast(colors.outline, background) < 3:
                             failures.append((level, key, control, image_key, "boundary", background))
                     if colors.mark is not None and _contrast(colors.mark, colors.fill) < 3:

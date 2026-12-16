@@ -13,6 +13,10 @@ option (border, light/dark bevel, trough, arrow, indicator ...).
   not set in any style of its chain, so the element's compiled-in default shows.
 * ``classic-colour`` - a classic Tk widget (``Canvas``, ``Text``, ``Listbox`` ...)
   still holds a system or clam colour in one of its colour options.
+* ``box`` - a content widget (label, check/radio button, label frame, frame without
+  a style of its own) whose background differs from the surface it sits on
+  (``bw_gui.theming._surfaces.surface_of``, the same walk the widgets use). A
+  program's own label style with a background of its own is reported too.
 
 Detection limits (deliberate):
 
@@ -33,6 +37,8 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Iterable, Iterator
 
+from bw_gui.theming._surfaces import requested_style, surface_of
+
 __all__ = ["STATES", "ThemeFinding", "audit_theme", "clam_colours", "format_findings"]
 
 STATES: tuple[tuple[str, ...], ...] = (
@@ -45,6 +51,7 @@ STATES: tuple[tuple[str, ...], ...] = (
 _SUB_STYLES = {"TLabelframe": (".Label",), "TNotebook": (".Tab",), "Treeview": (".Heading", ".Item", ".Cell", ".Row")}
 _PANED_SASHES = ("Horizontal.Sash", "Vertical.Sash")
 _HEX = re.compile(r"#[0-9a-fA-F]{6}\b")
+_CONTENT_CLASSES = ("TLabel", "TCheckbutton", "TRadiobutton", "TLabelframe", "TFrame")
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +59,7 @@ class ThemeFinding:
     """One colour that does not come from the theme.
 
     Attributes:
-        kind:   ``system-colour``, ``unset-colour`` or ``classic-colour``.
+        kind:   ``system-colour``, ``unset-colour``, ``classic-colour`` or ``box``.
         style:  The ttk style (as Tk resolves it) or ``"(tk) <Class>"``.
         option: The colour option, e.g. ``fieldbackground``.
         state:  The ttk state it was looked up in (``"-"`` = no state).
@@ -161,6 +168,18 @@ class _Audit:
             if value and self._is_foreign(value):
                 self._add("classic-colour", f"(tk) {widget.winfo_class()}", name, "-", value, str(widget))
 
+    def check_box(self, widget: tk.Misc, style: str) -> None:
+        """Report a content *widget* whose background differs from its surface's."""
+        base = widget.winfo_class()
+        if base not in _CONTENT_CLASSES or (base == "TFrame" and requested_style(widget)):
+            return
+        surface = surface_of(widget)
+        state = tuple(s for s in widget.state() if not s.startswith("!"))
+        own = str(self._style.lookup(style, "background", state)).lower()
+        expected = str(self._style.lookup(surface, "background")).lower()
+        if own != expected:
+            self._add("box", style, "background", f"on {surface} ({expected})", own, str(widget))
+
     def walk(self, widget: tk.Misc) -> None:
         """Audit *widget* and all its descendants (iteratively)."""
         pending = [widget]
@@ -171,6 +190,7 @@ class _Audit:
                 self.check_classic(current)
             else:
                 self.check_style(style, str(current))
+                self.check_box(current, style)
                 base = current.winfo_class()
                 for suffix in _SUB_STYLES.get(base, ()):
                     self.check_style(style + suffix, str(current))

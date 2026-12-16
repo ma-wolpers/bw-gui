@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **No more dark boxes on panels:** labels, checkboxes, switches, radio buttons and module frames on a lighter or darker frame (`Surface.TFrame`, `Panel.TFrame`, a toolbar ...) now show that frame's colour, in every state and after every theme switch, instead of sitting on the window background as a box. Programs change nothing: the widgets of `bw_gui.runtime.widgets` find the frame they sit on (`docs/THEME_CONTRACT.md`, "Surfaces"). `cget("style")` still reports the style the program asked for. Disabled checkboxes and switches now fade into the frame below them.
 - **Tk grey in dark themes, in every state:** read-only comboboxes (grey field), module frames (`LabelFrame` border), splitters, radio buttons, separators, notebook tabs, sliders, progress bars and spinboxes no longer show the grey of Tk's `clam` theme, and neither does any widget when hovered, pressed, focused or disabled. bw-gui now themes the root style, replaces every state colour clam defines and styles the base widgets it had left out (`docs/THEME_CONTRACT.md`, "ttk baseline").
 - **Mixed state of Checkbox and Switch stayed invisible after `configure(state=...)`:** Tk's compatibility option `state` rewrites the widget's state bits and cleared the mixed indicator with them, so a Switch showed "off" although `is_mixed()` was true (e.g. Korrektor's "Alle fertig" at 1/28). `configure(state=...)` and `widget["state"] = ...` now redraw from the mixed flag.
 

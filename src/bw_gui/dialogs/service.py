@@ -8,6 +8,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import simpledialog as _tk_simpledialog
 
+from bw_gui.runtime import widgets
+
 # Modal mechanics and the form dialog live in their own modules; the names stay
 # importable from here (existing consumers/tests import them from ``service``).
 from ._modal import ModalCallback, _bind_dialog_keys, _resolve_parent, _run_modal  # noqa: F401
@@ -227,14 +229,14 @@ class _ChoiceDialog(_tk_simpledialog.Dialog):
 
     def body(self, master):
         """Show the question; returning ``None`` lets ``buttonbox`` decide the initial focus."""
-        ttk.Label(master, text=self._choice_message, justify="left", wraplength=420).pack(
+        widgets.Label(master, text=self._choice_message, justify="left", wraplength=420).pack(
             anchor="w", padx=4, pady=(4, 0)
         )
         return None
 
     def buttonbox(self) -> None:
         """Replace the default OK/Cancel box with one button per option and a cancel button."""
-        box = ttk.Frame(self, padding=(10, 4, 10, 10))
+        box = widgets.Frame(self, padding=(10, 4, 10, 10))
         initial: ttk.Button | None = None
         for option in self._choice_options:
             button = ttk.Button(box, text=option.label, command=lambda key=option.key: self._choose(key))
@@ -248,7 +250,7 @@ class _ChoiceDialog(_tk_simpledialog.Dialog):
             self._bind_return_to_invoke(button)
             self._choice_buttons.append(button)
             if option.description:
-                ttk.Label(box, text=option.description, justify="left", wraplength=400).pack(
+                widgets.Label(box, text=option.description, justify="left", wraplength=400).pack(
                     anchor="w", padx=(4, 0), pady=(2, 4)
                 )
         cancel_button = ttk.Button(box, text=self._choice_cancel_label, command=self.cancel)

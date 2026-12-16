@@ -310,7 +310,7 @@ listener: after changing `tk scaling`, call `configure_ttk_theme` (normally via
   ttk widgets, before and after this change. Not tested, out of scope; the image-based
   indicator neither improves nor worsens it.
 - **Visual**: indicator contrast ≥ 3:1 for every registered theme **and every theme
-  intensity** (boundary against `bg_main`/`bg_surface`, mark/knob against its fill),
+  intensity** (boundary against every bw-gui surface, `SURFACE_COLOURS`; mark/knob against its fill),
   state not by colour alone, visible focus ring, mandatory label that is part of the
   click target. Tested. At low intensities ("dezent", "mittel") the accent alone falls
   below 3:1; a **contrast guard** then shifts the indicator colours in 5 % steps just far

@@ -73,9 +73,11 @@ def test_find_offenders_reports_relative_paths(tmp_path: Path) -> None:
 def test_bw_gui_itself_uses_no_raw_checkbutton_outside_the_toggle_widgets() -> None:
     src = Path(__file__).resolve().parents[1] / "src" / "bw_gui"
     offenders = find_offenders(src)
-    # The widgets themselves are the one place that wraps ttk.Checkbutton.
+    # The toggle widgets wrap ttk.Checkbutton, on top of the facade primitive that puts it
+    # on its surface (docs/THEME_CONTRACT.md, "Surfaces") - nothing else in bw-gui does.
     toggles = str(Path("bw_gui") / "widgets" / "toggles.py")
-    assert set(offenders) == {toggles}, offenders
+    primitive = str(Path("bw_gui") / "runtime" / "_surface_widgets.py")
+    assert set(offenders) == {toggles, primitive}, offenders
 
 
 def test_bw_gui_widgets_is_the_widget_package_not_the_ttk_alias() -> None:

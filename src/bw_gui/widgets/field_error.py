@@ -10,6 +10,8 @@ while there is nothing to say.
 from __future__ import annotations
 
 from tkinter import ttk
+
+from bw_gui.runtime import widgets
 from typing import Any
 
 
@@ -25,7 +27,7 @@ class FieldErrorLabel:
 
     def __init__(self, master: Any, *, wraplength: int = 400, **pack_options: Any) -> None:
         """Create the (hidden) label."""
-        self._label = ttk.Label(master, text="", style="Error.TLabel", justify="left", wraplength=wraplength)
+        self._label = widgets.Label(master, text="", style="Error.TLabel", justify="left", wraplength=wraplength)
         self._pack_options = {"fill": "x", "anchor": "w", **pack_options}
 
     @property

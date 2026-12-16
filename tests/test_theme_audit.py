@@ -30,7 +30,7 @@ from bw_gui.widgets import (
 )
 
 LABEL_STYLES = ("TLabel", "Muted.TLabel", "Error.TLabel", "SectionTitle.TLabel", "SettingsHint.TLabel",
-                "Title.TLabel", "Status.TLabel", "ControlStripLabel.TLabel")
+                "Title.TLabel", "Status.TLabel")
 BUTTON_STYLES = ("TButton", "PrimaryAction.TButton", "SecondaryAction.TButton", "NavAction.TButton",
                  "UtilityAction.TButton", "Action.Primary.TButton", "Action.Secondary.TButton",
                  "Action.Warn.TButton", "Action.Danger.TButton", "Action.Success.TButton",
@@ -46,6 +46,15 @@ def _build_showcase(parent) -> None:
         frame.pack(fill="x")
         for label_style in LABEL_STYLES:
             widgets.Label(frame, text=label_style, style=label_style).pack(side="left")
+        widgets.Checkbutton(frame, text="ttk").pack(side="left")
+        widgets.Radiobutton(frame, text="ttk", value="a").pack(side="left")
+        Switch(frame, text="Schalter", variable=ui.BooleanVar(master=parent), on_change=lambda _v: None).pack(side="left")
+        Checkbox(frame, text="Kästchen", variable=ui.BooleanVar(master=parent)).pack(side="left")
+        inner = widgets.Frame(frame)
+        inner.pack(side="left")
+        widgets.Label(inner, text="durchsichtig").pack()
+        if frame_style == "ControlStrip.TFrame":
+            widgets.Label(frame, text="Leiste", style="ControlStripLabel.TLabel").pack(side="left")
     for button_style in BUTTON_STYLES:
         widgets.Button(parent, text=button_style, style=button_style).pack(side="left")
     row = widgets.Frame(parent)

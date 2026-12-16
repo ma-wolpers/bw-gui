@@ -31,9 +31,9 @@ observers of ``variable`` never see a Tk-flipped intermediate value.
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
 
 from bw_gui._toggle_flow import ToggleCallback, ToggleFlow
+from bw_gui.runtime import widgets
 from bw_gui.theming._toggle_styles import STYLE_NAMES
 
 from ._exact_space import install_exact_space_activation
@@ -43,7 +43,7 @@ from .hover_tooltip import HoverTooltip
 _RESERVED_OPTIONS = frozenset({"command", "variable", "style", "onvalue", "offvalue"})
 
 
-class _Toggle(ttk.Checkbutton):
+class _Toggle(widgets.Checkbutton):
     """Shared contract implementation for ``Checkbox`` and ``Switch`` (private).
 
     Subclasses only fix the control kind (style) and the callback name.

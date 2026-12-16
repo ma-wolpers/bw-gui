@@ -1,19 +1,29 @@
 """``bw_gui.runtime.widgets``: the ttk namespace with bw-gui primitives in place of ttk ones.
 
 Every public name of ``tkinter.ttk`` stays available under the same name (a coverage
-test enforces it); only ``Scrollbar`` is the bw-gui scrollbar primitive
-(``bw_gui.runtime.scrollbar.Scrollbar``, a native themed scrollbar) instead of
-``ttk.Scrollbar``. The primitive is resolved lazily on first access because it imports
-the theming package, which itself imports this namespace.
+test enforces it). bw-gui primitives replace these ttk classes:
+
+* ``Scrollbar`` -- the native themed scrollbar ``bw_gui.runtime.scrollbar.Scrollbar``
+  (resolved lazily on first access because it imports the theming package, which
+  itself imports this namespace);
+* ``Label``, ``Checkbutton``, ``Radiobutton``, ``Frame``, ``Labelframe``/``LabelFrame``
+  -- the surface-aware classes of ``_surface_widgets``: they take the background of
+  the frame they sit on (``docs/THEME_CONTRACT.md``, "Surfaces").
 """
 
 from __future__ import annotations
 
 from tkinter import ttk as _ttk
 
+from . import _surface_widgets
+
+_PRIMITIVES = {name: getattr(_surface_widgets, name)
+               for name in ("Label", "Checkbutton", "Radiobutton", "Frame", "Labelframe", "LabelFrame")}
+
 # Re-export the public ttk namespace explicitly (no star import: the facade only provides
 # names, it creates no widgets). ``Scrollbar`` is left out and resolved to the primitive.
 globals().update({name: getattr(_ttk, name) for name in _ttk.__all__ if name != "Scrollbar"})
+globals().update(_PRIMITIVES)
 __all__ = list(_ttk.__all__)
 
 

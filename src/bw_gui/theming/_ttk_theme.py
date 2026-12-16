@@ -13,6 +13,7 @@ from tkinter import ttk
 from ._classic_widgets import apply_classic_widget_theme
 from ._color_math import _mix, contrast_text_color
 from ._theme_manager import _set_current_theme, get_theme
+from ._surfaces import configure_surfaces, refresh_derived, strip_colour
 from ._ttk_baseline import configure_baseline
 
 
@@ -168,21 +169,14 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
         pass
 
     border = theme["border"]
-    panel_bg = theme.get("panel_strong", theme["bg_panel"])
 
     apply_classic_widget_theme(root, theme_key)
     configure_baseline(style, theme)
 
-    style.configure("TFrame", background=theme["bg_main"])
-    style.configure("Surface.TFrame", background=theme["bg_surface"])
-    style.configure("Panel.TFrame", background=panel_bg)
-    style.configure("Toolbar.TFrame", background=panel_bg)
-    style.configure("Settings.Panel.TFrame", background=theme["bg_surface"])
-    style.configure("Settings.Sidebar.TFrame", background=panel_bg)
+    configure_surfaces(style, theme)
 
-    strip_bg = _mix(theme["bg_surface"], theme["accent_soft"], 0.22)
+    strip_bg = strip_colour(theme)
     strip_border = _mix(border, theme["accent"], 0.18)
-    style.configure("ControlStrip.TFrame", background=strip_bg)
     style.configure(
         "ControlStripLabel.TLabel",
         background=strip_bg,
@@ -362,4 +356,9 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
 
     from ._toggle_styles import configure_toggle_styles  # late import avoids circular dependency
     configure_toggle_styles(root, style, theme)
+    # Derived surface styles last (they copy the content styles' maps); once more when
+    # idle, after a program's own theme hook has set its own frame styles.
+    tk_root = root._root()
+    refresh_derived(tk_root)
+    tk_root.after_idle(refresh_derived, tk_root)
 

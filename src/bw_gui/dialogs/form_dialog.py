@@ -27,6 +27,8 @@ import tkinter as tk
 from tkinter import ttk
 from tkinter import simpledialog as _tk_simpledialog
 
+from bw_gui.runtime import widgets
+
 from ._modal import _bind_dialog_keys, _resolve_parent, _run_modal
 
 
@@ -152,11 +154,11 @@ class _FormDialog(_tk_simpledialog.Dialog):
         from tkinter import font as tkfont
 
         self._body_frame = master
-        content = ttk.Frame(master, padding=(18, 16, 18, 4))
+        content = widgets.Frame(master, padding=(18, 16, 18, 4))
         content.pack(fill="both", expand=True)
         wrap = _PROMPT_WIDTH - 36
         if self._form_intro:
-            ttk.Label(content, text=self._form_intro, justify="left", wraplength=wrap).pack(anchor="w", fill="x", pady=(0, 8))
+            widgets.Label(content, text=self._form_intro, justify="left", wraplength=wrap).pack(anchor="w", fill="x", pady=(0, 8))
         base = tkfont.nametofont("TkDefaultFont")
         self._entry_font = tkfont.Font(font=base)
         self._entry_font.configure(size=int(base.cget("size")) + (1 if int(base.cget("size")) >= 0 else -1))
@@ -175,19 +177,19 @@ class _FormDialog(_tk_simpledialog.Dialog):
         from bw_gui.widgets.field_error import FieldErrorLabel
 
         if section.title:
-            ttk.Label(content, text=section.title, style="SectionTitle.TLabel").pack(anchor="w", pady=(0 if first else 12, 4))
-        grid = ttk.Frame(content)
+            widgets.Label(content, text=section.title, style="SectionTitle.TLabel").pack(anchor="w", pady=(0 if first else 12, 4))
+        grid = widgets.Frame(content)
         grid.pack(fill="x")
         grid.columnconfigure(1, weight=1)
         for row, field in enumerate(section.fields):
-            cell = ttk.Frame(grid)
+            cell = widgets.Frame(grid)
             if field.label:
-                ttk.Label(grid, text=field.label).grid(row=row, column=0, sticky="nw", padx=(0, 10), pady=(6, 0))
+                widgets.Label(grid, text=field.label).grid(row=row, column=0, sticky="nw", padx=(0, 10), pady=(6, 0))
                 cell.grid(row=row, column=1, sticky="ew", pady=(0, 4))
             else:
                 cell.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(0, 4))
             var = tk.StringVar(cell, value=field.initial)
-            line = ttk.Frame(cell)  # entry (+ browse button) in one row; created first so it stacks below them
+            line = widgets.Frame(cell)  # entry (+ browse button) in one row; created first so it stacks below them
             line.pack(fill="x")
             entry = ttk.Entry(line, textvariable=var, font=self._entry_font, width=self._entry_chars)
             if field.show is not None:
@@ -204,7 +206,7 @@ class _FormDialog(_tk_simpledialog.Dialog):
     def buttonbox(self) -> None:
         """OK (primary) and Abbrechen right-aligned; Enter/Escape on the window binder."""
         self._body_frame.pack_configure(fill="both", expand=True, padx=0, pady=0)
-        box = ttk.Frame(self, padding=(18, 10, 18, 16))
+        box = widgets.Frame(self, padding=(18, 10, 18, 16))
         ttk.Button(box, text="Abbrechen", command=self.cancel, style="SecondaryAction.TButton").pack(side="right")
         ttk.Button(box, text="OK", command=self.ok, style="PrimaryAction.TButton").pack(side="right", padx=(0, 8))
         box.pack(fill="x")

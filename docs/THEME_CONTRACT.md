@@ -93,6 +93,24 @@ registered themes, including dark themes, with no branching in consumer code.
 - **Guard:** `bw_gui.testing.theme_audit.audit_theme(root, theme_values)` walks a widget tree and looks every colour option of every element up in every state of `STATES`. It reports a clam colour (read from clam's own script, `$ttk::library/clamTheme.tcl`) or a `System…` colour, an option no style sets (the element's compiled-in default would show) and classic widgets with such colours. `tests/test_theme_audit.py` runs it over a showcase of every bw-gui widget and style in every theme, and checks `CLAM_STYLE_NAMES` against clam's script.
 - Detection limits: a clam value that is also a token value of the active theme counts as themed; only widgets in the tree are checked (a combobox popdown never opened is not; its listbox follows the classic table below); the native Windows menu bar is drawn by the OS (GRENZE).
 
+## Surfaces
+
+**No content widget sits as a box on a lighter or darker frame.** ttk widgets cannot be transparent; a label styled for the window background (`bg_main`) would show as a dark box on `Surface.TFrame`. bw-gui handles it once, apps do nothing (`theming/_surfaces.py`, `runtime/_surface_widgets.py`):
+
+- A **surface** is a frame style: `TFrame` (the window), `Surface.TFrame`, `Panel.TFrame`, `Toolbar.TFrame`, `ControlStrip.TFrame`, `Settings.Panel.TFrame`, `Settings.Sidebar.TFrame` (`SURFACE_COLOURS`, the one source for their colours, the toggle contrast guard and the audit) or a program's own `*.TFrame`.
+- **Transparent content styles are declared** (`TRANSPARENT_STYLES`), where bw-gui defines them: `TLabel`, `Muted.`/`Error.`/`SectionTitle.`/`SettingsHint.`/`Title.`/`Status.TLabel`, `TCheckbutton`, `Checkbox.`/`Switch.TCheckbutton`, `TRadiobutton`, `TLabelframe` (with `.Label`). A style not in the list (a badge, `ControlStripLabel.TLabel`, a program's own tinted label) keeps its own background; the audit reports it if it differs from its surface.
+- The primitives `bw_gui.runtime.widgets.Label`, `Checkbutton`, `Radiobutton`, `Frame`, `Labelframe`/`LabelFrame` (genuine ttk subclasses; `Checkbox`/`Switch` and every bw-gui widget build on them) let Tk use the **derived style** `<surface prefix>.<content style>` on a surface other than `TFrame`, e.g. `Surface.Muted.TLabel`. Font, foreground, layout and images fall back to the content style; only `background` and its state map are set to the surface colour. A `Frame` without a style is a transparent container and uses its surface's style.
+- **Finding the surface** (`surface_of`): up the `master` chain, passing through frames without a style and label frames, skipping a `Canvas` (the viewport of a `ScrollableFrame`); a frame with a style is the surface; any other widget (notebook, paned window, classic frame, toplevel) means `TFrame`.
+- **When:** on creation and on every `configure(style=…)`/`widget["style"] = …`. Restyling a frame resolves its descendants again (iteratively, through Tk, never re-entrantly), up to the next frame with a style of its own. A subclass that must follow (`ScrollableFrame`'s canvas) overrides `_on_surface_changed`.
+- **One meaning per field:** `cget("style")`, `widget["style"]`, `configure("style")` and `configure()` report the style the program asked for.
+- **Theme switch:** derived styles are registered per interpreter and derived again at the end of the style phase and once more when Tk is idle, so a program's own frame style set after `configure_ttk_theme` is followed too.
+- **Toggle images:** disabled indicators are drawn at `MUTED_OPACITY` (45 %) instead of mixed towards `bg_main`, so they dim towards whatever surface they sit on; the contrast guard checks every surface colour.
+- **Guard:** the audit's `box` check (`tests/test_theme_audit.py`, every widget on every surface in every theme) and `tests/test_surfaces.py`.
+- GRENZE(theme-flaeche):
+  - the surface follows the `master` chain, not the geometry master (`grid(in_=…)`);
+  - Tk itself (`tk.call(w, "cget", "-style")`) holds the derived name;
+  - widgets created with `tkinter.ttk` directly instead of `bw_gui.runtime.widgets` get no surface (the policy forbids it; the audit finds them).
+
 ## Classic Tk widgets
 
 **No widget keeps Tk's system colours.** Classic Tk widgets (`ui.Frame`, `ui.PanedWindow`, `ui.Menu`, `ui.Label` …) have no ttk style; on their own they show the compiled-in system colours (on Windows `SystemButtonFace`, `SystemWindow` …). `theming/_classic_widgets.py` is the single source for their colours:
