@@ -82,6 +82,17 @@ The seed colour (`"#7C3AED"`) is domain knowledge owned by the consumer; the
 colour math stays in bw-gui.  This pattern works automatically across all 15
 registered themes, including dark themes, with no branching in consumer code.
 
+## ttk baseline
+
+**No ttk style keeps a colour of Tk's `clam` theme - in no state and no element option.** bw-gui runs on `clam`, which greys things on three levels; `theming/_ttk_baseline.py` replaces all three on every theme switch, *before* the specific bw-gui styles:
+
+- **Root style `.`:** every colour option an element of clam reads (`ROOT_COLOURS`: background, field, border, light/dark bevel, trough, selection, insert cursor, arrow, focus, indicator and its upper/lower border, grip) gets a theme colour. A style that sets nothing itself is therefore themed, including future ones.
+- **State maps:** ttk checks the maps of the *whole* style chain before any configured default, so clam's `. background {active #eeebe7}` would beat a `TLabel` background. For each style clam knows (`CLAM_STYLE_NAMES`), every colour map clam defines is replaced by bw-gui's map or emptied. Which maps exist is read at run time (`style.map(name)`). Consumer maps on these base style names (`TButton`, `TCombobox` …) are replaced at the next switch: style them in the theme hook after `configure_ttk_theme`.
+- **Base styles bw-gui did not define before:** `TLabelframe` (+ `.Label`, flat 1-px border), `TPanedwindow`, `Sash`, `TCheckbutton`/`TRadiobutton` (indicator), `TSeparator`, `TNotebook`/`.Tab`, `TScale`, `TProgressbar`, `TSpinbox`, `TMenubutton`, `Toolbutton`, `TSizegrip`, `Heading`.
+- `trough_color(theme)` is the one trough colour (root style, scrollbars).
+- **Guard:** `bw_gui.testing.theme_audit.audit_theme(root, theme_values)` walks a widget tree and looks every colour option of every element up in every state of `STATES`. It reports a clam colour (read from clam's own script, `$ttk::library/clamTheme.tcl`) or a `System…` colour, an option no style sets (the element's compiled-in default would show) and classic widgets with such colours. `tests/test_theme_audit.py` runs it over a showcase of every bw-gui widget and style in every theme, and checks `CLAM_STYLE_NAMES` against clam's script.
+- Detection limits: a clam value that is also a token value of the active theme counts as themed; only widgets in the tree are checked (a combobox popdown never opened is not; its listbox follows the classic table below); the native Windows menu bar is drawn by the OS (GRENZE).
+
 ## Classic Tk widgets
 
 **No widget keeps Tk's system colours.** Classic Tk widgets (`ui.Frame`, `ui.PanedWindow`, `ui.Menu`, `ui.Label` …) have no ttk style; on their own they show the compiled-in system colours (on Windows `SystemButtonFace`, `SystemWindow` …). `theming/_classic_widgets.py` is the single source for their colours:

@@ -140,6 +140,7 @@ re-exports the moved names, so import paths stay stable:
 | `theming/_theme_manager.py` | theme registry, intensity, current (ambient) theme, tinting; re-exports the two below |
 | `theming/_color_math.py` | pure color math (`_mix`, luminance, contrast) |
 | `theming/_ttk_theme.py` | `configure_ttk_theme` / `configure_tinted_button_style` (ttk style catalog) |
+| `theming/_ttk_baseline.py` | ttk baseline: root style, replaced clam state maps, base styles bw-gui did not cover (`THEME_CONTRACT.md`, "ttk baseline") |
 | `widgets/radio_group.py`, `widgets/_exact_space.py` | `RadioGroup` (one exclusive choice); exact-modifier Space rule shared with `Checkbox`/`Switch` |
 | `theming/_toggle_assets.py`, `_toggle_styles.py`, `_png_codec.py` | Checkbox/Switch indicator images and ttk elements (see `TOGGLE_CONTRACT.md`) |
 | `menu/custom_menu_bar.py` | `CustomMenuBar`: lifecycle, strip, theme refresh |
@@ -161,6 +162,7 @@ re-exports the moved names, so import paths stay stable:
 | `widgets/card_board/` | `CardBoard` (`_board.py`), Tk-free model/layout/navigation (`_model.py`, `_layout.py`, `_navigation.py`), renderer and inline text editor; see `CARD_BOARD_CONTRACT.md` |
 | `widgets/data_grid/` | `DataGrid` (`_grid.py`), regions (`_region.py`), Tk-free layout/visibility/clipping (`_model.py`); see `DATA_GRID_CONTRACT.md` |
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |
+| `testing/theme_audit.py` | `audit_theme`: every clam/system colour and every unset colour option in a widget tree, per style, option and state |
 | `testing/tk_root.py` | `create_tk_root`: the one rule for real Tk roots in tests (retry the init race, skip only without a display) |
 | `testing/_source_index.py` | the one file walker, read rule (`utf-8-sig`), result key and parse cache (by content) of all AST guards (`tk_usage_guard`, `tk_state_guard`, `checkbutton_guard`, `scrollbar_guard`, `filesystem_guard`); cached trees are read-only |
 | `testing/filesystem_guard.py`, `_filesystem_rules.py` | file-system guard (scanner, API, report CLI; binding stages `STAGE_A`/`STAGE_B`, audit-only `AUDIT`, `exclude_dirs` for exception folders) and its rule tables (qualified calls, `pathlib` methods with arity, writer libraries, Win32 file APIs); baseline in `FILESYSTEM_INVENTORY.md` |

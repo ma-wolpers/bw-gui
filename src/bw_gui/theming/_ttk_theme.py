@@ -13,6 +13,7 @@ from tkinter import ttk
 from ._classic_widgets import apply_classic_widget_theme
 from ._color_math import _mix, contrast_text_color
 from ._theme_manager import _set_current_theme, get_theme
+from ._ttk_baseline import configure_baseline
 
 
 def configure_tinted_button_style(
@@ -119,16 +120,12 @@ def configure_ttk_theme(root: tk.Misc, theme_key: str | None = None) -> None:
         ``UtilityAction.TButton`` (secondary_soft bg, fg_primary — muted utility),
         ``Action.Primary/Secondary/Warn/Danger/Success.TButton``.
 
-    *Entry and Combobox*
-        ``TEntry``, ``TCombobox`` — bg_surface fieldbackground, themed borders.
-
-    *Scrollbars*
-        ``TScrollbar``, ``Horizontal.TScrollbar``, ``Vertical.TScrollbar`` — all
-        configured identically using computed trough/thumb/active colors.
-
-    *Treeview*
-        ``Treeview`` — bg_surface rows, themed selection colors.
-        ``Treeview.Heading`` — panel_strong background, flat relief.
+    *Baseline* (``_ttk_baseline``, applied first)
+        Root style ``.`` with every colour option, clam's state maps replaced, and
+        the base class styles: ``TEntry``, ``TCombobox``, scrollbars, ``Treeview``
+        (+ ``.Heading``), ``TLabelframe``, ``TPanedwindow``/``Sash``,
+        ``TCheckbutton``/``TRadiobutton``, ``TNotebook``, ``TScale``, ``TProgressbar``,
+        ``TSpinbox``, ``TMenubutton`` … (``docs/THEME_CONTRACT.md``, "ttk baseline").
 
     *Toggles*
         ``Checkbox.TCheckbutton`` / ``Switch.TCheckbutton`` — image indicators for
@@ -174,6 +171,7 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
     panel_bg = theme.get("panel_strong", theme["bg_panel"])
 
     apply_classic_widget_theme(root, theme_key)
+    configure_baseline(style, theme)
 
     style.configure("TFrame", background=theme["bg_main"])
     style.configure("Surface.TFrame", background=theme["bg_surface"])
@@ -360,79 +358,6 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
     style.map(
         "Action.Success.TButton",
         background=[("active", theme["success_hover"]), ("pressed", theme["success_hover"])],
-    )
-
-    style.configure(
-        "TEntry",
-        fieldbackground=theme["bg_surface"],
-        foreground=theme["fg_primary"],
-        bordercolor=border,
-        lightcolor=border,
-        darkcolor=border,
-        insertcolor=theme["fg_primary"],
-    )
-    style.configure(
-        "TCombobox",
-        fieldbackground=theme["bg_surface"],
-        foreground=theme["fg_primary"],
-        background=theme["bg_surface"],
-        bordercolor=border,
-        lightcolor=border,
-        darkcolor=border,
-        arrowcolor=theme["fg_primary"],
-    )
-
-    scroll_trough = _mix(theme["bg_surface"], panel_bg, 0.35)
-    scroll_bg = _mix(theme["border"], theme["bg_surface"], 0.46)
-    scroll_active = _mix(theme["accent_soft"], theme["bg_surface"], 0.66)
-    for scroll_style in ("TScrollbar", "Horizontal.TScrollbar", "Vertical.TScrollbar"):
-        style.configure(
-            scroll_style,
-            troughcolor=scroll_trough,
-            background=scroll_bg,
-            arrowcolor=theme["fg_primary"],
-            bordercolor=border,
-            lightcolor=border,
-            darkcolor=border,
-            gripcount=0,
-        )
-        style.map(
-            scroll_style,
-            background=[("active", scroll_active), ("pressed", scroll_active)],
-            arrowcolor=[
-                ("active", theme["fg_primary"]),
-                ("pressed", theme["fg_primary"]),
-                ("disabled", theme["fg_muted"]),
-            ],
-        )
-
-    style.configure(
-        "Treeview",
-        background=theme["bg_surface"],
-        foreground=theme["fg_primary"],
-        fieldbackground=theme["bg_surface"],
-        bordercolor=border,
-        lightcolor=theme["bg_surface"],
-        darkcolor=theme["bg_surface"],
-        rowheight=24,
-    )
-    style.map(
-        "Treeview",
-        background=[("selected", theme["selection_bg"])],
-        foreground=[("selected", theme["selection_fg"])],
-    )
-    style.configure(
-        "Treeview.Heading",
-        background=panel_bg,
-        foreground=theme["fg_primary"],
-        bordercolor=border,
-        lightcolor=panel_bg,
-        darkcolor=panel_bg,
-        relief="flat",
-    )
-    style.map(
-        "Treeview.Heading",
-        background=[("active", _mix(panel_bg, theme["accent"], 0.08))],
     )
 
     from ._toggle_styles import configure_toggle_styles  # late import avoids circular dependency

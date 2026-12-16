@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **Tk grey in dark themes, in every state:** read-only comboboxes (grey field), module frames (`LabelFrame` border), splitters, radio buttons, separators, notebook tabs, sliders, progress bars and spinboxes no longer show the grey of Tk's `clam` theme, and neither does any widget when hovered, pressed, focused or disabled. bw-gui now themes the root style, replaces every state colour clam defines and styles the base widgets it had left out (`docs/THEME_CONTRACT.md`, "ttk baseline").
 - **Mixed state of Checkbox and Switch stayed invisible after `configure(state=...)`:** Tk's compatibility option `state` rewrites the widget's state bits and cleared the mixed indicator with them, so a Switch showed "off" although `is_mixed()` was true (e.g. Korrektor's "Alle fertig" at 1/28). `configure(state=...)` and `widget["state"] = ...` now redraw from the mixed flag.
 
 ### Changed
