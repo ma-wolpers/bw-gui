@@ -24,9 +24,11 @@ import tkinter as tk
 from itertools import product
 from tkinter import ttk
 
-from ._toggle_assets import CONTROLS, OVERLAYS, density_for_scaling, image_data, image_keys
+from ._toggle_assets import CONTROL_SHAPES, CONTROLS, OVERLAYS, density_for_scaling, image_data, image_keys
 
-STATES = ("disabled", "alternate", "selected", "active", "pressed", "focus")
+# ``user1`` is ttk's free state bit; bw-gui uses it for the Checkbox Supercheck
+# ("all", ``Checkbox.set_all_selected``). The Switch ignores it.
+STATES = ("disabled", "alternate", "selected", "user1", "active", "pressed", "focus")
 STYLE_NAMES = {"checkbox": "Checkbox.TCheckbutton", "switch": "Switch.TCheckbutton"}
 ELEMENT_NAMES = {"checkbox": "Checkbox.indicator", "switch": "Switch.indicator"}
 
@@ -36,21 +38,25 @@ _IMAGES: dict[object, dict[tuple[str, str], tk.PhotoImage]] = {}
 _LAST_DATA: dict[object, dict[tuple[str, str], str]] = {}
 
 
-def resolve(states: frozenset[str] | set[str]) -> str:
-    """Return the image key a set of ttk states must display.
+def resolve(states: frozenset[str] | set[str], control: str = "checkbox") -> str:
+    """Return the image key a set of ttk states must display on *control*.
 
-    Priority (documented in the contract): shape from ``alternate`` > ``selected`` >
-    off; ``disabled`` wins over every overlay and yields the muted shape; otherwise
-    hover when ``active`` or ``pressed`` (``pressed`` is intentionally identical to
-    ``active``), focus ring when ``focus``.
+    Priority (documented in the contract): shape from ``alternate`` > ``selected``
+    with ``user1`` (Checkbox only: "all") > ``selected`` > off; ``disabled`` wins over
+    every overlay and yields the muted shape; otherwise hover when ``active`` or
+    ``pressed`` (``pressed`` is intentionally identical to ``active``), focus ring
+    when ``focus``. ``user1`` without ``selected`` changes nothing: the Supercheck
+    is only ever shown on a ticked box.
 
     Args:
-        states: Any subset of ``STATES``.
+        states:  Any subset of ``STATES``.
+        control: ``"checkbox"`` or ``"switch"``.
 
     Returns:
-        An image key such as ``"on-hover_focus"`` or ``"mixed-muted"``.
+        An image key such as ``"on-hover_focus"``, ``"all-rest"`` or ``"mixed-muted"``.
     """
-    shape = "mixed" if "alternate" in states else "on" if "selected" in states else "off"
+    all_selected = "all" in CONTROL_SHAPES[control] and {"selected", "user1"} <= set(states)
+    shape = "mixed" if "alternate" in states else "all" if all_selected else "on" if "selected" in states else "off"
     if "disabled" in states:
         return f"{shape}-muted"
     hover = "active" in states or "pressed" in states
@@ -59,16 +65,21 @@ def resolve(states: frozenset[str] | set[str]) -> str:
     return f"{shape}-{overlay}"
 
 
-def state_specs() -> list[tuple[tuple[str, ...], str]]:
-    """Generate ttk ``(states..., image_key)`` specs in first-match priority order.
+def state_specs(control: str = "checkbox") -> list[tuple[tuple[str, ...], str]]:
+    """Generate ttk ``(states..., image_key)`` specs for *control* in first-match priority order.
 
     Specs only use positive states; ordering from most to least specific makes the
-    first matching spec equal ``resolve()`` for every one of the 64 state
-    combinations (verified by the test suite). The last entry (``()``, off-rest) is
-    the element's default image.
+    first matching spec equal ``resolve(states, control)`` for every one of the 128
+    state combinations (verified by the test suite). The last entry (``()``,
+    off-rest) is the element's default image. The "all" specs exist only for a
+    control that has that shape (the Checkbox).
     """
-    shape_specs = [(("disabled", "alternate"), "mixed"), (("disabled", "selected"), "on"), (("disabled",), "off"),
-                   (("alternate",), "mixed"), (("selected",), "on"), ((), "off")]
+    with_all = "all" in CONTROL_SHAPES[control]
+    shape_specs = [(("disabled", "alternate"), "mixed")]
+    shape_specs += [(("disabled", "selected", "user1"), "all")] if with_all else []
+    shape_specs += [(("disabled", "selected"), "on"), (("disabled",), "off"), (("alternate",), "mixed")]
+    shape_specs += [(("selected", "user1"), "all")] if with_all else []
+    shape_specs += [(("selected",), "on"), ((), "off")]
     overlay_specs = [(("active", "focus"), "hover_focus"), (("pressed", "focus"), "hover_focus"),
                      (("active",), "hover"), (("pressed",), "hover"), (("focus",), "focus"), ((), "rest")]
     specs: list[tuple[tuple[str, ...], str]] = []
@@ -87,7 +98,7 @@ def first_match(specs: list[tuple[tuple[str, ...], str]], states: frozenset[str]
 
 
 def all_state_combinations() -> list[frozenset[str]]:
-    """All 2**6 subsets of ``STATES``."""
+    """All 2**7 subsets of ``STATES``."""
     return [frozenset(s for s, on in zip(STATES, flags) if on) for flags in product((0, 1), repeat=len(STATES))]
 
 
@@ -115,7 +126,7 @@ def _images_for(root: tk.Tk) -> dict[tuple[str, str], tk.PhotoImage]:
             # No width/height: a fixed size would clip later data; unsized photos
             # grow and shrink with every in-place configure(data=...).
             (control, key): tk.PhotoImage(master=root)
-            for control in CONTROLS for key in image_keys()
+            for control in CONTROLS for key in image_keys(control)
         }
         _LAST_DATA[interp] = {}
 
@@ -148,10 +159,10 @@ def _ensure_elements(style: ttk.Style, images: dict[tuple[str, str], tk.PhotoIma
     the density.
     """
     existing = set(style.element_names())
-    specs = state_specs()
     for control, element in ELEMENT_NAMES.items():
         if element in existing:
             continue
+        specs = state_specs(control)
         default = images[(control, specs[-1][1])]
         mapped = [(*spec_states, images[(control, key)]) for spec_states, key in specs[:-1]]
         style.element_create(element, "image", default, *mapped, sticky="")

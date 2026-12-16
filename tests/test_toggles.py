@@ -216,6 +216,99 @@ def test_disabled_ignores_invoke(root, mixed: bool) -> None:
     assert switch.is_mixed() is mixed and _alternate(switch) is mixed
 
 
+# --- Supercheck and group action (R9) --------------------------------------------------
+
+CTRL, SHIFT, ALT_WIN32 = 0x4, 0x1, 0x20000
+
+
+def _click(root, widget, state: int = 0) -> None:
+    """A synthetic mouse click on the mapped widget with the given modifier state."""
+    widget.event_generate("<Enter>", x=2, y=2)
+    widget.event_generate("<ButtonPress-1>", x=2, y=2, state=state)
+    widget.event_generate("<ButtonRelease-1>", x=2, y=2, state=state | 0x100)
+    root.update()
+
+
+@pytest.fixture
+def shown(root):
+    """The shared root mapped (mouse events need a real size), withdrawn again afterwards."""
+    root.deiconify()
+    yield root
+    root.withdraw()
+
+
+def test_supercheck_renders_user1_only_as_a_flag_and_fires_nothing(root) -> None:
+    var = ui.BooleanVar(master=root, value=True)
+    received: list = []
+    box = Checkbox(root, text="x", variable=var, on_select=received.append, on_select_all=lambda: received.append("all"))
+    box.set_all_selected(True)
+    assert box.is_all_selected() and box.instate(["user1", "selected"])
+    var.set(False)
+    assert box.instate(["user1", "!selected"])          # the flag stays; the image needs both
+    box.configure(state="disabled")
+    assert box.instate(["user1"])                       # survives the state option like mixed
+    box.set_all_selected(False)
+    assert not box.instate(["user1"]) and received == [] and var.get() is False
+
+
+@pytest.mark.parametrize("state", [CTRL, CTRL | SHIFT])
+def test_ctrl_click_calls_only_the_group_action(shown, state: int) -> None:
+    var = ui.BooleanVar(master=shown, value=False)
+    received: list = []
+    box = Checkbox(shown, text="x", variable=var, on_select=received.append, on_select_all=lambda: received.append("all"))
+    box.pack()
+    shown.update()
+    _click(shown, box, state)
+    assert received == ["all"] and var.get() is False and not box.instate(["pressed"])
+    _click(shown, box)
+    assert received == ["all", True] and var.get() is True
+
+
+def test_ctrl_alt_and_missing_group_action_stay_plain_clicks(shown) -> None:
+    received: list = []
+    grouped = Checkbox(shown, text="a", variable=ui.BooleanVar(master=shown), on_select=received.append,
+                       on_select_all=lambda: received.append("all"))
+    plain = Checkbox(shown, text="b", variable=ui.BooleanVar(master=shown), on_select=received.append)
+    grouped.pack()
+    plain.pack()
+    shown.update()
+    _click(shown, grouped, CTRL | ALT_WIN32)  # AltGr on a German keyboard
+    _click(shown, plain, CTRL)
+    assert received == [True, True]
+
+
+def test_group_action_on_a_disabled_box_does_nothing(shown) -> None:
+    received: list = []
+    box = Checkbox(shown, text="x", variable=ui.BooleanVar(master=shown), on_select=received.append,
+                   on_select_all=lambda: received.append("all"))
+    box.pack()
+    box.configure(state="disabled")
+    shown.update()
+    _click(shown, box, CTRL)
+    _click(shown, box)
+    assert received == []
+
+
+def test_group_action_blocks_reentrant_clicks_and_reports_exceptions(shown) -> None:
+    var = ui.BooleanVar(master=shown, value=False)
+    received: list = []
+
+    def group() -> None:
+        received.append("all")
+        box.invoke()                 # re-entrant plain click: neutralised
+        _click(shown, box, CTRL)     # re-entrant group click: ignored
+        raise RuntimeError("group failed")
+
+    box = Checkbox(shown, text="x", variable=var, on_select=received.append, on_select_all=group)
+    box.pack()
+    shown.update()
+    _click(shown, box, CTRL)
+    assert received == ["all"] and var.get() is False and not _display(box)
+    assert [type(exc) for exc in shown.reported] == [RuntimeError]
+    box.invoke()                     # the flag is reset after the exception
+    assert received == ["all", True]
+
+
 def test_destroy_removes_mirror_trace(root) -> None:
     var = ui.BooleanVar(master=root, value=False)
     traces_before = len(var.trace_info())

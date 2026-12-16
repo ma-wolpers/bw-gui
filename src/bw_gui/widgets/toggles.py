@@ -16,6 +16,11 @@ Both report the *requested* bool to their callback, fire it only on user interac
 never on programmatic ``variable.set`` / ``set_mixed``,
 support an optional mixed state, and roll back on callback exceptions.
 
+A ``Checkbox`` that is one member of a group may also show the **Supercheck**
+(``set_all_selected``: ticked here and in every changeable box of the group) and
+offer a **group action** (``on_select_all``, Ctrl+click) - rule R9,
+``widgets/_toggle_group.py``.
+
 Mechanism: the underlying ``ttk.Checkbutton`` is bound to a widget-owned *display*
 variable. The consumer ``variable`` is mirrored into it by a write trace that never
 fires a callback. When the user clicks, Tk flips only the display variable; the
@@ -32,6 +37,7 @@ from bw_gui._toggle_flow import ToggleCallback, ToggleFlow
 from bw_gui.theming._toggle_styles import STYLE_NAMES
 
 from ._exact_space import install_exact_space_activation
+from ._toggle_group import GroupCallback, install_group_click
 from .hover_tooltip import HoverTooltip
 
 _RESERVED_OPTIONS = frozenset({"command", "variable", "style", "onvalue", "offvalue"})
@@ -84,6 +90,7 @@ class _Toggle(ttk.Checkbutton):
             raise ValueError(f"{type(self).__name__} needs a non-empty text label")
         self.label = str(text)
         self._variable = variable
+        self._all_selected = False  # Supercheck flag (Checkbox only, R9); rendered as ttk ``user1``
         self._display = tk.BooleanVar(master=parent, value=bool(variable.get()))
         self._flow = ToggleFlow(variable, callback, mixed=mixed, mixed_click_target=mixed_click_target,
                                 render=self._render)
@@ -132,17 +139,19 @@ class _Toggle(ttk.Checkbutton):
     # -- internals -------------------------------------------------------------------
 
     def _render(self) -> None:
-        """Re-assert ttk ``selected``/``alternate`` from the display value and mixed flag.
+        """Re-assert ttk ``selected``/``alternate``/``user1`` from the display value and the flags.
 
         Needed after every display write: ttk clears ``alternate`` itself whenever its
-        variable changes, while the mixed flag lives here in Python. A no-op once the
-        widget is destroyed - e.g. when a trace on ``variable`` rebuilt the surrounding
-        form during the click sequence (settings dialog ``visible_when``).
+        variable changes, while the mixed and Supercheck flags live here in Python.
+        A no-op once the widget is destroyed - e.g. when a trace on ``variable``
+        rebuilt the surrounding form during the click sequence (settings dialog
+        ``visible_when``).
         """
         if not self.winfo_exists():
             return
         selected = "selected" if self._display.get() else "!selected"
-        self.state([selected, "alternate" if self._flow.mixed else "!alternate"])
+        self.state([selected, "alternate" if self._flow.mixed else "!alternate",
+                    "user1" if self._all_selected else "!user1"])
 
     def _on_variable_write(self, *_trace_args) -> None:
         """Mirror a write to the consumer variable into the display (never a callback)."""
@@ -202,6 +211,7 @@ class Checkbox(_Toggle):
         mixed: bool = False,
         mixed_click_target: bool = True,
         show_text: bool = True,
+        on_select_all: GroupCallback | None = None,
         **options,
     ) -> None:
         """Create a checkbox.
@@ -219,10 +229,34 @@ class Checkbox(_Toggle):
             mixed:              Initial mixed state (e.g. a partly selected group).
             mixed_click_target: What a click from mixed selects (default ``True``).
             show_text:          ``False`` for matrix cells only (text becomes a tooltip).
+            on_select_all:      Optional group action (R9): Ctrl+click on the enabled
+                                box calls it *instead of* ``on_select``, without
+                                arguments and without touching ``variable``; the
+                                consumer applies the tick to the whole group, deciding
+                                the direction from its domain state, and then updates
+                                ``variable`` and ``set_all_selected``. Without it,
+                                Ctrl+click is a plain click.
             **options:          Further ``ttk.Checkbutton`` layout options.
         """
         super().__init__(parent, text=text, variable=variable, callback=on_select, mixed=mixed,
                          mixed_click_target=mixed_click_target, show_text=show_text, **options)
+        if on_select_all is not None:
+            install_group_click(self, self._flow, on_select_all)
+
+    def set_all_selected(self, value: bool) -> None:
+        """Show or clear the Supercheck: this box *and* every changeable box of its group are ticked (R9).
+
+        Derived by the consumer from domain state (like mixed, R7) and kept in sync
+        by it after every change; the widget never changes it. Fires no callback and
+        leaves ``variable`` alone. Visible only while the box is ticked (an unticked
+        box never shows the Supercheck); mixed takes precedence.
+        """
+        self._all_selected = bool(value)
+        self._render()
+
+    def is_all_selected(self) -> bool:
+        """Return whether the Supercheck flag is set (it shows only on a ticked box)."""
+        return self._all_selected
 
 
 class Switch(_Toggle):

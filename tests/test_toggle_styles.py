@@ -31,19 +31,24 @@ BASE_SCALING = 96 / 72
 
 # --- state matrix -----------------------------------------------------------------
 
-def test_matrix_covers_all_64_state_combinations() -> None:
+CONTROLS = ("checkbox", "switch")
+
+
+@pytest.mark.parametrize("control", CONTROLS)
+def test_matrix_covers_all_128_state_combinations(control: str) -> None:
     combos = all_state_combinations()
-    assert len(combos) == 64
-    specs = state_specs()
+    assert len(combos) == 128
+    specs = state_specs(control)
     for states in combos:
-        assert first_match(specs, states) == resolve(states), sorted(states)
+        assert first_match(specs, states) == resolve(states, control), sorted(states)
 
 
+@pytest.mark.parametrize("control", CONTROLS)
 @pytest.mark.parametrize("states", all_state_combinations())
-def test_pressed_renders_like_active(states: frozenset[str]) -> None:
+def test_pressed_renders_like_active(states: frozenset[str], control: str) -> None:
     if "pressed" in states:
         swapped = (states - {"pressed"}) | {"active"}
-        assert resolve(states) == resolve(swapped)
+        assert resolve(states, control) == resolve(swapped, control)
 
 
 def test_matrix_priorities() -> None:
@@ -55,10 +60,20 @@ def test_matrix_priorities() -> None:
     assert resolve(set()) == "off-rest"
 
 
-def test_every_resolved_key_has_an_image() -> None:
-    keys = set(image_keys())
-    assert {resolve(states) for states in all_state_combinations()} == keys
-    assert len(keys) == 15
+def test_supercheck_priorities() -> None:
+    """``user1`` shows "all" only on a ticked Checkbox; mixed wins; the Switch ignores it."""
+    assert resolve({"selected", "user1", "active"}) == "all-hover"
+    assert resolve({"disabled", "selected", "user1"}) == "all-muted"
+    assert resolve({"user1"}) == "off-rest"
+    assert resolve({"alternate", "selected", "user1"}) == "mixed-rest"
+    assert resolve({"selected", "user1"}, "switch") == "on-rest"
+
+
+@pytest.mark.parametrize("control, count", [("checkbox", 20), ("switch", 15)])
+def test_every_resolved_key_has_an_image(control: str, count: int) -> None:
+    keys = set(image_keys(control))
+    assert {resolve(states, control) for states in all_state_combinations()} == keys
+    assert len(keys) == count
 
 
 # --- densities ----------------------------------------------------------------------
@@ -92,7 +107,7 @@ def test_state_bearing_parts_reach_3_to_1_in_every_theme_and_intensity(each_inte
         for key in THEME_ORDER:
             theme = get_theme(key)
             for control in ("checkbox", "switch"):
-                for image_key in image_keys():
+                for image_key in image_keys(control):
                     if image_key.endswith("-muted"):
                         continue
                     colors = role_colors(theme, control, image_key)
@@ -116,7 +131,7 @@ def test_all_themes_and_intensities_build_all_images(each_intensity) -> None:
         for key in THEME_ORDER:
             theme = get_theme(key)
             for control in ("checkbox", "switch"):
-                for image_key in image_keys():
+                for image_key in image_keys(control):
                     assert image_data(theme, control, image_key, 1.0)
 
 

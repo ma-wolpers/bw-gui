@@ -11,7 +11,8 @@ Each PNG is a *role mask*, not a picture: the four channels hold anti-aliased
 coverage (0..255) for one role each and are coloured by the theme at runtime::
 
     R = fill      (checkbox box interior / switch track interior)
-    G = outline   (inner border band of the box / track)
+    G = outline   (inner border band of the box / track; the checkbox "all" shape also
+                   puts the edge of the box stacked behind it here)
     B = mark      (check mark or dash / switch knob)
     A = ring      (focus ring outside the box / track)
 
@@ -34,13 +35,18 @@ from bw_gui.theming._png_codec import encode_rgba  # noqa: E402
 
 OUT_DIR = ROOT / "src" / "bw_gui" / "assets" / "toggles"
 DENSITIES = (1.0, 1.25, 1.5, 1.75, 2.0)
-SHAPES = ("off", "on", "mixed")
+# Shapes per control; must match ``CONTROL_SHAPES`` in ``bw_gui/theming/_toggle_assets.py``.
+CONTROL_SHAPES = {"checkbox": ("off", "on", "mixed", "all"), "switch": ("off", "on", "mixed")}
 
 # Geometry in 96-DPI pixels, relative to the canvas centre.
 CHECKBOX = {"canvas": (22, 22), "half": (8.0, 8.0), "radius": 4.0, "outline": 1.5}
 CHECK_MARK = [(-4.2, 0.2), (-1.3, 3.1), (4.3, -3.2)]
 DASH = [(-4.0, 0.0), (4.0, 0.0)]
 MARK_HALF_WIDTH = 1.1
+# "all" (Supercheck): a smaller ticked box moved up-left, a second box stacked behind it
+# down-right. Only an L-shaped edge of the back box shows, separated from the front box
+# by a transparent gap; the union stays inside the 22x22 canvas so no layout jumps.
+STACK_SCALE, STACK_SHIFT, STACK_GAP = 0.75, 2.0, 1.25
 SWITCH = {"canvas": (40, 24), "half": (17.0, 9.0), "radius": 9.0, "outline": 1.25}
 KNOB_RADIUS = 6.5
 KNOB_OFFSET = {"off": -8.0, "on": 8.0, "mixed": 0.0}
@@ -79,13 +85,32 @@ def polyline(points: list[tuple[float, float]], half_width: float) -> Sdf:
     return lambda x, y: min(segment_distance(x, y, a, b) for a, b in segments) - half_width
 
 
+def shifted(sdf: Sdf, dx: float, dy: float) -> Sdf:
+    """The same shape moved by ``(dx, dy)``."""
+    return lambda x, y: sdf(x - dx, y - dy)
+
+
 def coverage(distance: float) -> float:
     """Pixel coverage for a signed distance measured at the pixel centre."""
     return max(0.0, min(1.0, 0.5 - distance))
 
 
+def stacked_checkbox() -> tuple[Sdf, Sdf, Sdf]:
+    """Front box, the check mark on it and the back box of the "all" shape (Supercheck).
+
+    The front box is the normal box scaled by ``STACK_SCALE`` and moved up-left by
+    ``STACK_SHIFT``; the back box has the same size, moved down-right by the same amount.
+    """
+    half_x, half_y = (value * STACK_SCALE for value in CHECKBOX["half"])
+    radius = CHECKBOX["radius"] * STACK_SCALE
+    front = shifted(rounded_box(half_x, half_y, radius), -STACK_SHIFT, -STACK_SHIFT)
+    back = shifted(rounded_box(half_x, half_y, radius), STACK_SHIFT, STACK_SHIFT)
+    points = [(x * STACK_SCALE - STACK_SHIFT, y * STACK_SCALE - STACK_SHIFT) for x, y in CHECK_MARK]
+    return front, polyline(points, MARK_HALF_WIDTH), back
+
+
 def render(canvas: tuple[int, int], density: float, body: Sdf, outline_width: float,
-           mark: Sdf | None) -> tuple[int, int, bytearray]:
+           mark: Sdf | None, behind: Sdf | None = None) -> tuple[int, int, bytearray]:
     """Rasterise the four role channels for one shape at one density.
 
     Args:
@@ -94,6 +119,9 @@ def render(canvas: tuple[int, int], density: float, body: Sdf, outline_width: fl
         body:          SDF of the box/track in 96-DPI units.
         outline_width: Width of the inner border band in 96-DPI units.
         mark:          SDF of the check mark/dash/knob, or ``None`` for no mark.
+        behind:        SDF of a shape stacked behind *body* (checkbox "all"), or ``None``.
+                       Its part outside *body* plus ``STACK_GAP`` goes into the outline
+                       channel; the focus ring then surrounds both shapes.
 
     Returns:
         ``(width, height, rgba_pixels)`` of the role mask.
@@ -109,7 +137,12 @@ def render(canvas: tuple[int, int], density: float, body: Sdf, outline_width: fl
             d = body(x, y) * density
             fill = coverage(d)
             outline = fill - coverage(d + outline_width * density)
-            ring = coverage(d - (RING_GAP + RING_WIDTH) * density) - coverage(d - RING_GAP * density)
+            outer = d
+            if behind is not None:
+                back = behind(x, y) * density
+                outline = max(outline, min(coverage(back), 1.0 - coverage(d - STACK_GAP * density)))
+                outer = min(d, back)
+            ring = coverage(outer - (RING_GAP + RING_WIDTH) * density) - coverage(outer - RING_GAP * density)
             knob = coverage(mark(x, y) * density) if mark is not None else 0.0
             i = (py * width + px) * 4
             pixels[i:i + 4] = bytes(round(v * 255) for v in (fill, outline, knob, ring))
@@ -121,16 +154,23 @@ def build() -> list[Path]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     box = rounded_box(*CHECKBOX["half"], CHECKBOX["radius"])
     track = rounded_box(*SWITCH["half"], SWITCH["radius"])
-    marks = {"off": None, "on": polyline(CHECK_MARK, MARK_HALF_WIDTH), "mixed": polyline(DASH, MARK_HALF_WIDTH)}
+    front, front_mark, back = stacked_checkbox()
+    checkbox_jobs = {
+        "off": (box, None, None),
+        "on": (box, polyline(CHECK_MARK, MARK_HALF_WIDTH), None),
+        "mixed": (box, polyline(DASH, MARK_HALF_WIDTH), None),
+        "all": (front, front_mark, back),
+    }
     written = []
     for density in DENSITIES:
-        for shape in SHAPES:
-            jobs = {
-                "checkbox": (CHECKBOX["canvas"], box, CHECKBOX["outline"], marks[shape]),
-                "switch": (SWITCH["canvas"], track, SWITCH["outline"], circle(KNOB_OFFSET[shape], 0.0, KNOB_RADIUS)),
-            }
-            for control, (canvas, body, outline_width, mark) in jobs.items():
-                width, height, pixels = render(canvas, density, body, outline_width, mark)
+        for control, shapes in CONTROL_SHAPES.items():
+            for shape in shapes:
+                if control == "checkbox":
+                    body, mark, behind = checkbox_jobs[shape]
+                    width, height, pixels = render(CHECKBOX["canvas"], density, body, CHECKBOX["outline"], mark, behind)
+                else:
+                    knob = circle(KNOB_OFFSET[shape], 0.0, KNOB_RADIUS)
+                    width, height, pixels = render(SWITCH["canvas"], density, track, SWITCH["outline"], knob)
                 path = OUT_DIR / f"{control}_{shape}_{round(density * 100)}.png"
                 path.write_bytes(encode_rgba(width, height, pixels))
                 written.append(path)

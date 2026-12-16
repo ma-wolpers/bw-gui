@@ -66,6 +66,7 @@ Modules (see "Surfaces" below for status):
 | R6 | Consumer code uses no raw Tk/ttk checkbuttons and no native menu checkbuttons. Binary menu entries go through bw-gui's menu abstraction. | Guard |
 | R7 | Mixed is always derived by the consumer from domain state. | Convention + API (the widget never computes mixed) |
 | R8 | Outside a form with a submit action the meaning decides: a **Switch** turns a mode of the program on or off; a **Checkbox** ticks something in the content, and its `on_select` applies the tick at once (there is no submit to wait for). Never a Switch for a tick only because it acts immediately. | Convention |
+| R9 | A Checkbox that is one member of a group (the same tick exists for many items, one shown at a time) may show the **Supercheck** (`set_all_selected`) and offer a **group action** (`on_select_all`, Ctrl+click). The consumer derives the Supercheck from domain state and keeps it in sync, like mixed (R7); the group action carries no value - the consumer decides its direction from domain state. Section "Group state and group action". | API (tested) + convention |
 
 "Convention" rules are architecture rules: code review enforces them, the API cannot.
 
@@ -117,7 +118,8 @@ Switches, without exception.
 ```python
 Checkbox(parent, *, text: str, variable: BooleanVar,
          on_select: Callable[[bool], None] | None = None,
-         mixed: bool = False, mixed_click_target: bool = True)
+         mixed: bool = False, mixed_click_target: bool = True,
+         on_select_all: Callable[[], None] | None = None)   # R9
 
 Switch(parent, *, text: str, variable: BooleanVar,
        on_change: Callable[[bool], None],             # required
@@ -125,9 +127,12 @@ Switch(parent, *, text: str, variable: BooleanVar,
 
 widget.set_mixed(value: bool) -> None
 widget.is_mixed() -> bool
+checkbox.set_all_selected(value: bool) -> None      # R9, Checkbox only
+checkbox.is_all_selected() -> bool
 ```
 
-- The callback always receives the **requested bool**.
+- `on_select`/`on_change` always receive the **requested bool**. The group action
+  `on_select_all` receives nothing (R9: the direction is the consumer's decision).
 - `command` is reserved: passing it to the constructor or to `configure()` raises
   `TypeError`. There is no argument-less Tk command.
 - `variable` must be a `BooleanVar`, `text` must be non-empty.
@@ -176,6 +181,40 @@ Reference case: Korrektor's "everyone finished" is a mixed Switch
 (`mixed_click_target=False`): mixed when some but not all people are finished; a click
 from mixed or "all" requests `False` (reset), a click from "none" requests `True`.
 
+### Group state and group action (Checkbox only, R9)
+
+For a Checkbox that is one member of a group: the same expectation is ticked or not
+for every person of an exam, but the panel shows the box of the current person only.
+
+- **Supercheck** (`set_all_selected(True)`): this box is ticked **and** so is every
+  changeable box of its group. Members the consumer has locked (e.g. already marked
+  finished) do not count. Drawn as a ticked box with a second box stacked behind it.
+  - Only visible together with `selected`; an unticked box never shows it, and mixed
+    takes precedence.
+  - Derived by the consumer from domain state and refreshed after every change.
+    The widget never changes it and fires no callback, and it leaves `variable`
+    alone.
+  - It survives `variable.set` and `configure(state=...)` like mixed.
+- **Group action** (`on_select_all`): **Ctrl+click** (Shift tolerated) on an
+  **enabled** box calls `on_select_all()` **instead of** `on_select`.
+  - The callback gets no argument: only the consumer knows the group, so it decides
+    the direction from domain state (e.g. "nobody has the tick -> tick all, else
+    untick all") and then refreshes `variable` and `set_all_selected`.
+  - No optimistic value is set, so an exception leaves nothing to roll back. It
+    reaches Tk's `report_callback_exception`.
+  - Ctrl+Alt (AltGr), Command and an undecodable state stay plain clicks.
+  - Without `on_select_all`, Ctrl+click is a plain click.
+  - A disabled box ignores the group click.
+  - While a callback of the box runs, further plain or group clicks do nothing
+    (same re-entrancy flag).
+  - Mechanism: widget-level press/release bindings that `break` before the class
+    bindings (`widgets/_toggle_group.py`).
+- **Keyboard:** the widget has no own key for the group action (Ctrl+Space belongs to
+  app shortcuts). An app offering one calls the same consumer method from its own
+  shortcut.
+- `GRENZE:` menu entries (custom menu bar, native menus) support neither the
+  Supercheck nor the group action.
+
 ### Click sequence
 
 When the handler runs, Tk has already toggled the **display variable**; the consumer
@@ -217,30 +256,34 @@ effect fails later resets programmatically with `variable.set(old)`.
 
 ## Visual states
 
-States considered: `disabled`, `alternate` (mixed), `selected`, `active`, `pressed`,
-`focus`. **`pressed` is intentionally rendered identically to `active`** and is not a
-separate visual state.
+States considered: `disabled`, `alternate` (mixed), `selected`, `user1` (Supercheck,
+Checkbox only), `active`, `pressed`, `focus`. **`pressed` is intentionally rendered
+identically to `active`** and is not a separate visual state.
 
-- Shape: `alternate` → mixed, else `selected` → on, else off.
+- Shape: `alternate` → mixed, else `selected` + `user1` → all (Checkbox only; the
+  Switch ignores `user1`), else `selected` → on, else off.
 - `disabled` wins over every overlay: the muted shape, `active`/`pressed`/`focus`
   ignored.
 - Overlay (not disabled): hover if `active` or `pressed`, focus ring if `focus`, both
   if both, else rest.
 
-| disabled | alternate | selected | active or pressed | focus | Image |
-|---|---|---|---|---|---|
-| 1 | 1 | any | any | any | mixed, muted |
-| 1 | 0 | 1 | any | any | on, muted |
-| 1 | 0 | 0 | any | any | off, muted |
-| 0 | 1 | any | 0/1 | 0/1 | mixed + overlay |
-| 0 | 0 | 1 | 0/1 | 0/1 | on + overlay |
-| 0 | 0 | 0 | 0/1 | 0/1 | off + overlay |
+| disabled | alternate | selected | user1 (Checkbox) | active or pressed | focus | Image |
+|---|---|---|---|---|---|---|
+| 1 | 1 | any | any | any | any | mixed, muted |
+| 1 | 0 | 1 | 1 | any | any | all, muted |
+| 1 | 0 | 1 | 0 | any | any | on, muted |
+| 1 | 0 | 0 | any | any | any | off, muted |
+| 0 | 1 | any | any | 0/1 | 0/1 | mixed + overlay |
+| 0 | 0 | 1 | 1 | 0/1 | 0/1 | all + overlay |
+| 0 | 0 | 1 | 0 | 0/1 | 0/1 | on + overlay |
+| 0 | 0 | 0 | any | 0/1 | 0/1 | off + overlay |
 
-15 images per control. The ttk state specs are generated from this table, so priority
-never depends on code order; all 64 state combinations are tested.
+20 images for the Checkbox, 15 for the Switch. The ttk state specs are generated from
+this table per control, so priority never depends on code order; all 128 state
+combinations are tested for both controls.
 
-State is never conveyed by colour alone: check mark, dash and knob position differ in
-shape.
+State is never conveyed by colour alone: check mark, dash, stacked box and knob
+position differ in shape.
 
 ## Scaling
 

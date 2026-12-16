@@ -28,7 +28,8 @@ from ._theme_manager import _mix, contrast_text_color, relative_luminance
 # Bundled masks, located only through AssetRoot (Prinzip F, exception class 4).
 TOGGLE_ASSETS = AssetRoot(__file__, "../assets/toggles")
 CONTROLS = ("checkbox", "switch")
-SHAPES = ("off", "on", "mixed")
+# "all" = Supercheck (checkbox only): ticked, and every changeable box of its group too.
+CONTROL_SHAPES = {"checkbox": ("off", "on", "mixed", "all"), "switch": ("off", "on", "mixed")}
 OVERLAYS = ("rest", "hover", "focus", "hover_focus")
 DENSITIES = (1.0, 1.25, 1.5, 1.75, 2.0)
 _BASE_TK_SCALING = 96 / 72
@@ -88,10 +89,14 @@ def _guarded(color: str, backgrounds: tuple[str, ...], toward: str) -> str:
     return toward
 
 
-def image_keys() -> tuple[str, ...]:
-    """All image keys per control: 3 shapes x 4 overlays plus 3 muted (disabled)."""
-    keys = [f"{shape}-{overlay}" for shape in SHAPES for overlay in OVERLAYS]
-    return tuple(keys + [f"{shape}-muted" for shape in SHAPES])
+def image_keys(control: str) -> tuple[str, ...]:
+    """All image keys of *control*: each shape x 4 overlays plus each shape muted (disabled).
+
+    15 keys for the Switch (3 shapes), 20 for the Checkbox (4 shapes, with ``all``).
+    """
+    shapes = CONTROL_SHAPES[control]
+    keys = [f"{shape}-{overlay}" for shape in shapes for overlay in OVERLAYS]
+    return tuple(keys + [f"{shape}-muted" for shape in shapes])
 
 
 def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColors:
@@ -102,6 +107,8 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     * off: surface-coloured fill, ``fg_muted`` border (checkbox) / knob (switch);
       hover turns the border ``accent``.
     * on: ``accent`` fill (``accent_hover`` on hover), ``fg_on_accent`` mark/knob.
+    * all (checkbox Supercheck): like on; the box stacked behind lives in the outline
+      role and is therefore ``accent`` too - the shape, not the colour, tells it apart.
     * mixed: checkbox like on with a dash; switch ``accent_soft`` track with an
       ``accent`` knob in the centre.
     * muted (disabled): the rest colours mixed 55 % towards ``bg_main``, no ring.
@@ -114,7 +121,7 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     Args:
         theme:     Resolved theme dict (``get_theme``).
         control:   ``"checkbox"`` or ``"switch"``.
-        image_key: ``"<shape>-<overlay>"`` from ``image_keys()``.
+        image_key: ``"<shape>-<overlay>"`` from ``image_keys(control)``.
 
     Returns:
         The colours for fill, outline, mark and ring.
@@ -210,7 +217,7 @@ def image_data(theme: dict[str, str], control: str, image_key: str, density: flo
     Args:
         theme:     Resolved theme dict.
         control:   ``"checkbox"`` or ``"switch"``.
-        image_key: Key from ``image_keys()``.
+        image_key: Key from ``image_keys(control)``.
         density:   One of ``DENSITIES``.
     """
     return _encoded(control, image_key, density, role_colors(theme, control, image_key))
