@@ -39,6 +39,7 @@ from .widget_events import (
     reset_text_modified,
 )
 from .widget_keys import WidgetShortcutBinder, on_key
+from .user_idle import user_idle_ms
 
 __all__ = [
     "bind_canvas_item",
@@ -90,4 +91,5 @@ __all__ = [
     "on_global_click",
     "PointerGroup",
     "create_root",
+    "user_idle_ms",
 ]
