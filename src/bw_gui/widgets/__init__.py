@@ -16,7 +16,7 @@ from .resizable_side_overlay import ResizableSideOverlay
 from .ring_chart import RingSegment, draw_ring_chart
 from .scrollable_frame import ScrollableFrame
 from .scrollable_image_preview import ScrollableImagePreview
-from .segmented_buttons import SegmentedButtons
+from .segmented_buttons import SegmentedButtons, SegmentOption
 from .toggles import Checkbox, Switch
 from .wrapped_text_field import WrappedTextField
 from .zoomable_doc_text import ZoomableDocText
@@ -47,6 +47,7 @@ __all__ = [
     "ScrollableFrame",
     "ScrollableImagePreview",
     "SegmentedButtons",
+    "SegmentOption",
     "Switch",
     "TextRun",
     "WrappedTextField",
