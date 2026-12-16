@@ -109,16 +109,25 @@ class _Toggle(ttk.Checkbutton):
         return self._flow.mixed
 
     def configure(self, cnf=None, **options):
-        """``ttk.Checkbutton.configure`` minus the reserved options (see ``__init__``)."""
-        _reject_reserved({**(cnf or {}), **options})
-        return super().configure(cnf, **options)
+        """``ttk.Checkbutton.configure`` minus the reserved options (see ``__init__``).
+
+        Tk's compatibility option ``-state`` (``configure(state="normal")``) rewrites
+        the widget's state bits and clears ``alternate`` with them - the mixed
+        indicator would silently fall back to off/on while ``is_mixed()`` still says
+        mixed. Every write of ``state`` therefore re-renders from the Python flags.
+        """
+        merged = {**(cnf or {}), **options}
+        _reject_reserved(merged)
+        result = super().configure(cnf, **options)
+        if "state" in merged:
+            self._render()
+        return result
 
     config = configure
 
     def __setitem__(self, key: str, value) -> None:
-        """``widget[key] = value`` with the same reserved-option check as ``configure``."""
-        _reject_reserved({key: value})
-        super().__setitem__(key, value)
+        """``widget[key] = value`` with the same reserved-option check (and ``state`` re-render) as ``configure``."""
+        self.configure({key: value})
 
     # -- internals -------------------------------------------------------------------
 

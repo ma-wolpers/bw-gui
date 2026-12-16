@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Mixed state of Checkbox and Switch stayed invisible after `configure(state=...)`:** Tk's compatibility option `state` rewrites the widget's state bits and cleared the mixed indicator with them, so a Switch showed "off" although `is_mixed()` was true (e.g. Korrektor's "Alle fertig" at 1/28). `configure(state=...)` and `widget["state"] = ...` now redraw from the mixed flag.
+
 ### Changed
 - **Checkbox or Switch: outside a form, the meaning decides** (`docs/TOGGLE_CONTRACT.md`, new rule R8). The rule "Checkbox = effective on submit, Switch = immediate" now applies only to forms with a submit action (settings, export, ...). Without one everything acts at once, so a **Switch** turns a mode of the program on or off (a scoring mode, a view, a filter of the main view) and a **Checkbox** ticks something in the content (an expectation is met, an item is done) and may apply the tick at once in `on_select`. R2/R3 are limited to forms with a submit action; the classification table, `CheckList`, the menu entries and the checkbutton guard's message say the same.
 

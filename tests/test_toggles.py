@@ -146,6 +146,22 @@ def test_mixed_and_variable_are_not_synchronised(root) -> None:
     assert not _alternate(switch) and switch.instate(["selected"])
 
 
+@pytest.mark.parametrize("cls", [Switch, Checkbox])
+@pytest.mark.parametrize("state", ["normal", "disabled"])
+def test_mixed_survives_the_state_option(root, cls, state: str) -> None:
+    """Tk's compatibility option ``-state`` rewrites the state bits; mixed must stay visible."""
+    var = ui.BooleanVar(master=root, value=False)
+    kwargs = {"on_change": lambda _: None} if cls is Switch else {}
+    widget = cls(root, text="x", variable=var, mixed=True, **kwargs)
+    widget.configure(state=state)
+    assert _alternate(widget)
+    widget["state"] = "normal"
+    assert _alternate(widget) and widget.instate(["!disabled"])
+    widget.set_mixed(False)
+    widget.configure(state=state)
+    assert not _alternate(widget)
+
+
 # --- re-entrancy ----------------------------------------------------------------------
 
 @pytest.mark.parametrize("start_mixed", [False, True])

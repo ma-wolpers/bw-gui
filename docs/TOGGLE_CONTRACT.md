@@ -168,6 +168,9 @@ fires the callback either.
   derived from domain state.
 - A click while mixed resolves to `mixed_click_target` (Switch default `False`,
   Checkbox default `True`).
+- Enabling or disabling keeps the mixed display: Tk's compatibility option
+  `configure(state=...)` rewrites the state bits and would clear `alternate`, so the
+  widget re-renders after every write of `state` (tested).
 
 Reference case: Korrektor's "everyone finished" is a mixed Switch
 (`mixed_click_target=False`): mixed when some but not all people are finished; a click
