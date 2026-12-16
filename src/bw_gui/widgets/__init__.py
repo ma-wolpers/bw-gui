@@ -8,12 +8,14 @@ from .flow_frame import FlowFrame, compute_flow_layout
 from .drag_drop import DragDropController
 from .grid_span import GridSpanSegment, compute_contiguous_spans
 from .hover_tooltip import HoverTooltip
+from .module_panel import LAYOUT_COLUMNS, LAYOUT_STACK, LAYOUT_TABS, ModulePanel, ModulePanelState
 from .radio_group import RadioGroup
 from .regex_entry_field import RegexEntryField
 from .resizable_side_overlay import ResizableSideOverlay
 from .ring_chart import RingSegment, draw_ring_chart
 from .scrollable_frame import ScrollableFrame
 from .scrollable_image_preview import ScrollableImagePreview
+from .segmented_buttons import SegmentedButtons
 from .toggles import Checkbox, Switch
 from .wrapped_text_field import WrappedTextField
 from .zoomable_doc_text import ZoomableDocText
@@ -29,7 +31,12 @@ __all__ = [
     "GridSpanSegment",
     "HeadingEvent",
     "HoverTooltip",
+    "LAYOUT_COLUMNS",
+    "LAYOUT_STACK",
+    "LAYOUT_TABS",
     "ListItemEvent",
+    "ModulePanel",
+    "ModulePanelState",
     "ParagraphEvent",
     "RadioGroup",
     "RegexEntryField",
@@ -37,6 +44,7 @@ __all__ = [
     "RingSegment",
     "ScrollableFrame",
     "ScrollableImagePreview",
+    "SegmentedButtons",
     "Switch",
     "TextRun",
     "WrappedTextField",

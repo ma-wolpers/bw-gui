@@ -33,6 +33,7 @@ the window" problem this contract exists to prevent.
 |---|---|
 | Popup / Dialog | `bw_gui.dialogs.ScrollablePopupWindow` |
 | Embedded content area / Pane / Panel (not a popup) | `bw_gui.widgets.ScrollableFrame` |
+| Side panel of several tool areas the user arranges (below each other / columns / tabs) | `bw_gui.widgets.ModulePanel` (one `ScrollableFrame` inside, `MODULE_PANEL_CONTRACT.md`) |
 | Image preview (e.g. one PDF page) inside a popup or panel | `bw_gui.widgets.ScrollableImagePreview` |
 | Read-only formatted document (Markdown/HTML as `DocEvent`s), zoomable | `bw_gui.widgets.ZoomableDocText` (native `Text` scrolling, Ctrl+wheel zoom) |
 | The same, but as one block inside a scrolling panel (never scrolls itself) | `ZoomableDocText(parent, fit_content=True)`: no scrollbar, no wheel handling, as tall as its content in pixels (embedded widgets included, `fit_height()` after writing into `.text` directly); the wheel goes to the enclosing `ScrollableFrame` |
