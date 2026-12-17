@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any
 
 import tkinter as tk
@@ -13,6 +12,7 @@ from bw_gui.runtime import widgets
 # Modal mechanics and the form dialog live in their own modules; the names stay
 # importable from here (existing consumers/tests import them from ``service``).
 from ._modal import ModalCallback, _bind_dialog_keys, _resolve_parent, _run_modal  # noqa: F401
+from .choice_option import ChoiceOption
 from .form_dialog import _PROMPT_WIDTH, FormField, FormSection, TextValidator, _FormDialog  # noqa: F401
 
 
@@ -131,28 +131,6 @@ class TextPromptDialogService:
             return dialog.result
 
         return _run_modal(parent, title, _show)
-
-
-@dataclass(frozen=True)
-class ChoiceOption:
-    """One answer offered by :meth:`ChoiceDialogService.askchoice`.
-
-    Attributes:
-        key: Stable, non-empty identifier returned when this option is chosen.
-            Unique within one ``askchoice`` call.
-        label: Button text shown to the user.
-        description: Optional muted explanation shown directly below the button.
-        enabled: ``False`` shows the option greyed out and not clickable; its
-            description stays visible (use it for the reason).
-        emphasized: Shows the option as the recommended one (primary button
-            style) and gives it the initial focus. At most one per call.
-    """
-
-    key: str
-    label: str
-    description: str = ""
-    enabled: bool = True
-    emphasized: bool = False
 
 
 def _validate_choice_options(options: Sequence[ChoiceOption]) -> tuple[ChoiceOption, ...]:

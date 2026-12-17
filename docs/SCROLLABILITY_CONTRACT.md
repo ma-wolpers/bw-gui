@@ -32,6 +32,7 @@ the window" problem this contract exists to prevent.
 | Shape | Default |
 |---|---|
 | Popup / Dialog | `bw_gui.dialogs.ScrollablePopupWindow` |
+| Form dialog (`askform`, `askstring`) | built in: the fields sit in a `ScrollableFrame` capped by `set_height_cap` at 60 % of the monitor's work area (`form_dialog._FIELDS_HEIGHT_SHARE`); intro and buttons stay outside the scroll area |
 | Embedded content area / Pane / Panel (not a popup) | `bw_gui.widgets.ScrollableFrame` |
 | Side panel of several tool areas the user arranges (below each other / columns / tabs) | `bw_gui.widgets.ModulePanel` (one `ScrollableFrame` inside, `MODULE_PANEL_CONTRACT.md`) |
 | Image preview (e.g. one PDF page) inside a popup or panel | `bw_gui.widgets.ScrollableImagePreview` |
