@@ -97,6 +97,18 @@ def relative_luminance(hex_color: str) -> float:
     return 0.2126 * _srgb(r) + 0.7152 * _srgb(g) + 0.0722 * _srgb(b)
 
 
+TEXT_CONTRAST = 4.5  # WCAG 1.4.3 (AA) minimum contrast for normal-size text
+
+
+def contrast_ratio(color_a: str, color_b: str) -> float:
+    """WCAG 2.1 contrast ratio between two ``#rrggbb`` colours (1.0 .. 21.0).
+
+    Order-independent: the lighter colour is always the numerator.
+    """
+    high, low = sorted((relative_luminance(color_a), relative_luminance(color_b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
 def contrast_text_color(bg_hex: str) -> str:
     """Return the highest-contrast text color (dark or white) for a given background.
 
@@ -107,6 +119,29 @@ def contrast_text_color(bg_hex: str) -> str:
     background, e.g. inside ``configure_tinted_button_style()``.
     """
     return "#111111" if relative_luminance(bg_hex) >= 0.38 else "#FFFFFF"
+
+
+def readable_text_color(bg_hex: str, preferred: str, inks: tuple[str, ...]) -> str:
+    """Return *preferred* if it is readable on *bg_hex*, else the best of *inks*.
+
+    "Readable" means ``TEXT_CONTRAST`` (4.5:1).  Below that the text is inverted:
+    it switches to whichever of *inks* (and *preferred* itself) reaches the highest
+    contrast - dark text on a background that turned light, light text on one that
+    turned dark.  Themes therefore keep their own text colour wherever it passes.
+
+    Args:
+        bg_hex:    Background the text is drawn on.
+        preferred: Text colour the theme intends for that background.
+        inks:      Fallback text colours, at least one light and one dark (the
+                   theme's own, see ``_theme_manager.text_inks``, so the result is
+                   always a theme colour).
+
+    Returns:
+        A ``"#RRGGBB"`` text colour.
+    """
+    if contrast_ratio(bg_hex, preferred) >= TEXT_CONTRAST:
+        return preferred
+    return max((preferred, *inks), key=lambda ink: contrast_ratio(bg_hex, ink))
 
 
 def is_dark_color(color: str) -> bool:

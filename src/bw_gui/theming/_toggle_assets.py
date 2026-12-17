@@ -25,7 +25,7 @@ from bw_gui.files.assets import AssetRoot
 
 from ._png_codec import decode_rgba, encode_rgba
 from ._surfaces import surface_colours
-from ._theme_manager import _mix, contrast_text_color, relative_luminance
+from ._theme_manager import _mix, contrast_ratio, readable_text_color, text_inks
 
 # Bundled masks, located only through AssetRoot (Prinzip F, exception class 4).
 TOGGLE_ASSETS = AssetRoot(__file__, "../assets/toggles")
@@ -77,12 +77,6 @@ def density_for_scaling(tk_scaling: float) -> float:
     return min(reversed(DENSITIES), key=lambda density: abs(density - factor))
 
 
-def contrast_ratio(color_a: str, color_b: str) -> float:
-    """WCAG 2.1 contrast ratio between two ``#rrggbb`` colours (1.0 .. 21.0)."""
-    high, low = sorted((relative_luminance(color_a), relative_luminance(color_b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
-
-
 def _guarded(color: str, backgrounds: tuple[str, ...], toward: str) -> str:
     """Shift *color* towards *toward* until it reaches ``MIN_CONTRAST`` on all backgrounds.
 
@@ -132,9 +126,10 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
       whatever surface the widget sits on (``_surfaces``), not towards one fixed colour.
     * focus: ``focus_ring`` ring around the indicator.
     * contrast guard (all non-muted states): fill/border/knob reach 3:1 against
-      every bw-gui surface (``surface_colours``; shifted towards ``fg_primary``), the mark/knob
-      reaches 3:1 against its fill (shifted towards black or white). Disabled states
-      are exempt, as in WCAG.
+      every bw-gui surface (``surface_colours``; shifted towards ``fg_primary``). The
+      mark/knob on the accent fill follows the text rule (``readable_text_color``,
+      4.5:1, otherwise inverted to the theme's dark/light ink) because the CountBox draws its
+      number in exactly that colour. Disabled states are exempt, as in WCAG.
 
     Args:
         theme:     Resolved theme dict (``get_theme``).
@@ -163,7 +158,7 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     else:
         mark = theme["fg_on_accent"]
         if overlay != "muted":
-            mark = _guarded(mark, (accent,), contrast_text_color(accent))
+            mark = readable_text_color(accent, mark, text_inks(theme))
         colors = RoleColors(fill=accent, outline=accent, mark=mark, ring=ring)
     if overlay != "muted":
         return colors

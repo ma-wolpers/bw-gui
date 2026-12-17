@@ -12,8 +12,8 @@ from bw_gui.theming._theme_manager import (
     THEME_INTENSITY_LEVELS,
     THEME_ORDER,
     _mix,
+    contrast_ratio,
     get_theme,
-    relative_luminance,
     set_theme_intensity,
 )
 from bw_gui.theming._surfaces import surface_colours
@@ -113,11 +113,6 @@ def test_density_rounding(factor: float, expected: float) -> None:
 
 # --- colours ------------------------------------------------------------------------
 
-def _contrast(a: str, b: str) -> float:
-    high, low = sorted((relative_luminance(a), relative_luminance(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
-
-
 @pytest.fixture
 def each_intensity():
     yield THEME_INTENSITY_LEVELS
@@ -137,9 +132,9 @@ def test_state_bearing_parts_reach_3_to_1_in_every_theme_and_intensity(each_inte
                         continue
                     colors = role_colors(theme, control, image_key)
                     for background in surface_colours(theme).values():
-                        if _contrast(colors.outline, background) < 3:
+                        if contrast_ratio(colors.outline, background) < 3:
                             failures.append((level, key, control, image_key, "boundary", background))
-                    if colors.mark is not None and _contrast(colors.mark, colors.fill) < 3:
+                    if colors.mark is not None and contrast_ratio(colors.mark, colors.fill) < 3:
                         failures.append((level, key, control, image_key, "mark on fill"))
     assert failures == []
 

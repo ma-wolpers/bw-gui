@@ -32,14 +32,17 @@ from ._theme_data import (
     THEME_ORDER,
     THEME_TOKEN_ALIASES,
     THEMES,
+    TEXT_ON_BACKGROUND,
 )
 from ._color_math import (  # noqa: F401 - re-exported, used by sibling modules
     _hex_to_rgb,
     _is_dark,
     _mix,
+    contrast_ratio,
     contrast_text_color,
     is_dark_color,
     mix_hex,
+    readable_text_color,
     relative_luminance,
 )
 
@@ -295,6 +298,39 @@ def _apply_intensity(theme: dict[str, str]) -> dict[str, str]:
     return adjusted
 
 
+def _ensure_text_contrast(theme: dict[str, str]) -> dict[str, str]:
+    """Flip every text token that is no longer readable on its background.
+
+    ``_apply_intensity`` mutes backgrounds (``selection_bg``, ``accent``, …) but not
+    the text drawn on them, so white selection text ends up on a pale blue at
+    "dezent".  For each pair in ``TEXT_ON_BACKGROUND`` the text colour goes through
+    ``readable_text_color``: kept when it reaches 4.5:1, otherwise inverted to the
+    theme's own dark or light ink (``text_inks``), whichever reads better.  Also
+    catches palette pairs that miss 4.5:1 at full intensity.
+    GRENZE(textkontrast-mittelton): on mid-tone backgrounds (relative luminance near
+    0.2) neither ink reaches 4.5:1 - the best one stays (about 3.7-4.4:1). Only
+    shifting the background itself out of the mid-tone band would close that gap.
+
+    Returns a new dict; the input is not mutated.
+    """
+    out = dict(theme)
+    inks = text_inks(out)
+    for text_key, bg_key in TEXT_ON_BACKGROUND.items():
+        out[text_key] = readable_text_color(out[bg_key], out[text_key], inks)
+    return out
+
+
+def text_inks(theme: dict[str, str]) -> tuple[str, ...]:
+    """The theme's own text colours to invert to: ``fg_primary``, ``bg_main``, ``bg_surface``.
+
+    Every theme has one light and one dark end among these (light themes: dark
+    ``fg_primary`` vs. light backgrounds; dark themes the other way round), so
+    inverted text always stays a theme colour - never a hard-coded white or black
+    that the theme audit would flag as a Tk system colour.
+    """
+    return (theme["fg_primary"], theme["bg_main"], theme["bg_surface"])
+
+
 # ── Public theme API ─────────────────────────────────────────────────────────
 
 def register_theme(theme_key: str, values: dict[str, str], *, append_order: bool = True) -> None:
@@ -348,6 +384,8 @@ def get_theme(theme_key: str | None = None) -> dict[str, str]:
     2. Expands the raw palette with ``_ensure_semantic_defaults()`` so every key
        listed in ``THEME_CONTRACT_KEYS`` is present.
     3. Applies the current global intensity scaling via ``_apply_intensity()``.
+    4. Keeps every text-on-background pair readable via ``_ensure_text_contrast()``
+       (text flips dark/white where the scaled background no longer reaches 4.5:1).
 
     Returns a new dict; the original palette in ``THEMES`` is never mutated.
 
@@ -358,7 +396,7 @@ def get_theme(theme_key: str | None = None) -> dict[str, str]:
     """
     key = _current_theme_key if theme_key is None else theme_key
     base = _ensure_semantic_defaults(THEMES[normalize_theme_key(key)])
-    return _apply_intensity(base)
+    return _ensure_text_contrast(_apply_intensity(base))
 
 
 def theme_contract_keys() -> tuple[str, ...]:

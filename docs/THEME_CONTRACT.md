@@ -47,6 +47,18 @@ Themes that do not define `info` get sky blue (`#0284C7` on light, `#38BDF8` on 
 themes); `info_hover`, `info_soft` and `fg_on_info` derive from it like the other
 state colours, and the intensity levels mute them the same way.
 
+## Text contrast
+
+Every text token is paired with the background it is drawn on (`TEXT_ON_BACKGROUND`:
+`selection_fg` on `selection_bg`, `button_fg` on `accent`, each `fg_on_<x>` on `<x>`).
+As the last step of `get_theme()` (after the intensity levels mute the backgrounds)
+each text colour is kept if it reaches 4.5:1 (WCAG AA), otherwise it is **inverted** to
+the theme's own ink with the best contrast (`text_inks`: `fg_primary`, `bg_main`,
+`bg_surface`), e.g. dark selection text on the pale selection of "dezent". Inverted
+text is therefore always a theme colour, never a hard-coded white or black.
+GRENZE(textkontrast-mittelton): on mid-tone backgrounds no ink reaches 4.5:1; the best
+one stays (about 3.7-4.4:1).
+
 ## Unknown tokens
 
 `tinted_color` (and everything built on it: `tinted_foreground`, `theme_label_tinted`,

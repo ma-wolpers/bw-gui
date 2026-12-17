@@ -62,6 +62,15 @@ THEME_CONTRACT_KEYS: tuple[str, ...] = (
     "fg_on_hospitation",
 )
 
+# Text token -> the background token it is drawn on. get_theme() keeps every pair
+# readable after intensity scaling (``readable_text_color``). Derived from the
+# contract so a new ``fg_on_<x>`` token is covered without touching this mapping.
+TEXT_ON_BACKGROUND: dict[str, str] = {
+    "selection_fg": "selection_bg",
+    "button_fg": "accent",
+    **{key: key.removeprefix("fg_on_") for key in THEME_CONTRACT_KEYS if key.startswith("fg_on_")},
+}
+
 THEMES: dict[str, dict[str, str]] = {
     # ── Neutral / kursplaner family ───────────────────────────────────────────
     "mono_day": {

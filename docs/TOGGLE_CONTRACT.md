@@ -318,8 +318,11 @@ listener: after changing `tk scaling`, call `configure_ttk_theme` (normally via
   state not by colour alone, visible focus ring, mandatory label that is part of the
   click target. Tested. At low intensities ("dezent", "mittel") the accent alone falls
   below 3:1; a **contrast guard** then shifts the indicator colours in 5 % steps just far
-  enough (towards `fg_primary`, marks towards black/white), so toggles may look slightly
-  stronger than the rest of the UI there. At the default intensity nothing is shifted.
+  enough (towards `fg_primary`), so toggles may look slightly stronger than the rest
+  of the UI there. At the default intensity nothing is shifted. The mark/knob on the
+  accent fill follows the text rule instead (`THEME_CONTRACT.md`, "Text contrast"):
+  `fg_on_accent` if it reaches 4.5:1 on the actual fill, otherwise the theme ink with
+  the best contrast, because the CountBox draws its number in that colour.
   Disabled states are exempt, as in WCAG.
 
 ## Settings dialog: `live_apply`, Cancel and persistence
@@ -368,7 +371,8 @@ on_change=Callable[[int], None] | None)`.
 
 - **Looks like a Checkbox:** the same box and colours, the count as a bold number on
   the filled box, the empty box for 0. Hover and disabled follow the same state
-  table. The number has the colour of the check mark, and the same contrast guard.
+  table. The number has the colour of the check mark, so it follows the text-contrast
+  rule (inverted to dark or light where the fill is too pale or too dark).
 - **Click** (or `invoke()`) counts +1 and wraps from `maximum` to 0. **Shift+click**
   counts −1 (from 0 to `maximum`); `invoke(step)` takes any step. Ctrl and Alt do
   not change a click: there is no group action (R9 is Checkbox only). The caption
