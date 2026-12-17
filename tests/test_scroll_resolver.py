@@ -168,3 +168,27 @@ def test_destroyed_frame_unregisters(root):
     assert all(p in resolver.frames for p in paths)
     frame.destroy()
     assert not any(p in resolver.frames for p in paths)
+
+
+def test_wheel_over_a_combobox_scrolls_the_frame_and_keeps_the_value(root):
+    frame = ScrollableFrame(root)
+    frame.pack(fill="both", expand=True)
+    combo = widgets.Combobox(frame.content, values=("eins", "zwei", "drei"), state="readonly")
+    combo.current(0)
+    combo.pack()
+    _rows(frame.content, 40)
+    root.update()
+    _wheel(combo)
+    _wheel(combo, delta=120)
+    _wheel(combo)
+    assert combo.get() == "eins" and _top(frame) > 0.0
+
+
+def test_combobox_alone_quiets_the_wheel_without_any_scroll_frame(root):
+    combo = widgets.Combobox(root, values=("eins", "zwei"), state="readonly")
+    combo.current(0)
+    combo.pack()
+    root.update()
+    _wheel(combo)
+    assert combo.get() == "eins"
+    assert not [s for s in root.bind_class("TCombobox") if "MouseWheel" in s]

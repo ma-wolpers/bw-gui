@@ -13,7 +13,7 @@ number of frames play no role. Per event:
    instead of the Tk ``Toplevel`` object.
 2. A native scrollable widget on the way, before the first frame candidate, is
    responsible if it can scroll in the wheel direction (``Text``, ``Listbox``,
-   ``ttk.Treeview``) or always consumes the wheel (scrollbars, combobox), and so is a
+   ``ttk.Treeview``) or always consumes the wheel (scrollbars), and so is a
    widget with its own ``bind_wheel`` subscription: no frame scrolls in addition
    (bugfix 8: Tk's class bindings do not ``break``).
 3. The nearest frame candidate that overflows on its axis scrolls by the accumulated
@@ -22,6 +22,15 @@ number of frames play no role. Per event:
 4. An event on a frame's outer frame or own scrollbar resolves to that frame
    (bugfix 9).
 5. No candidate: nothing happens.
+
+**Combobox** (user decision 2026-12-17): the wheel never changes a combobox's value.
+Tk's ``TCombobox`` class binding steps through the values on every notch, so rolling a
+form or a settings page with the pointer over a closed list silently changed the
+choice. The resolver removes that class binding once per interpreter
+(`_quiet_combobox_wheel`) and treats a combobox like any other widget: the wheel
+scrolls the enclosing frame. Its open list (a ``Listbox`` in its own popdown window)
+keeps scrolling itself. ``widgets.Combobox`` creates the resolver, so this holds even
+before the first ``ScrollableFrame`` exists.
 """
 
 from __future__ import annotations
@@ -38,7 +47,9 @@ from ._tk_identity import is_toplevel, runtime_for
 from .key_router import router_for
 
 _ORDER_SCROLL = 30
-_ALWAYS_CONSUME = (tk.Scrollbar, ttk.Scrollbar, ttk.Combobox)
+_ALWAYS_CONSUME = (tk.Scrollbar, ttk.Scrollbar)
+_COMBOBOX_CLASS = "TCombobox"
+_WHEEL_SEQUENCE_MARKS = ("MouseWheel", "Button-4", "Button-5", "ButtonPress-4", "ButtonPress-5")
 _YVIEW_NATIVE = (tk.Text, tk.Listbox, ttk.Treeview)
 
 
@@ -59,6 +70,7 @@ class ScrollResolver:
         self.backend = detect_backend(root)
         self.frames: dict[str, Any] = {}
         self._accumulators: dict[str, StepAccumulator] = {}
+        _quiet_combobox_wheel(root)
         router = router_for(root)
         router.register_event("<MouseWheel>", self._on_wheel, order=_ORDER_SCROLL)
         if self.backend.value == "x11":
@@ -139,6 +151,21 @@ class ScrollResolver:
             if current is None:
                 return False
         return False
+
+
+def _quiet_combobox_wheel(root: Any) -> None:
+    """Remove every wheel binding of Tk's ``TCombobox`` class (see the module docstring).
+
+    Reads the class's current sequences instead of assuming them, so the X11
+    buttons 4/5 and future modifier variants are covered as well. Ttk loads its
+    class bindings with Tk, so they exist before the first combobox.
+
+    Args:
+        root: The interpreter's ``tkinter.Tk`` root.
+    """
+    for sequence in root.bind_class(_COMBOBOX_CLASS):
+        if any(mark in sequence for mark in _WHEEL_SEQUENCE_MARKS):
+            root.bind_class(_COMBOBOX_CLASS, sequence, "")
 
 
 def scroll_resolver_for(widget: Any) -> ScrollResolver:

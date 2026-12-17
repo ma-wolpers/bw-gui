@@ -70,7 +70,8 @@ The candidate is the **nearest registered `ScrollableFrame` along the widget hie
 1. **Search boundary:** from `event.widget` upwards to and including its toplevel, never beyond (bugfix 10).
 2. **Native widgets first:**
    - `Text`, `Listbox` and `ttk.Treeview` that can scroll in the wheel direction are responsible.
-   - Scrollbars and comboboxes always consume the wheel.
+   - Scrollbars always consume the wheel.
+   - A combobox never does (user decision 2026-12-17): the resolver removes Tk's `TCombobox` wheel binding once per interpreter, so the wheel over a closed list scrolls the surrounding frame and never changes the value (`widgets.Combobox` creates the resolver).
    - So does any widget with its own `bind_wheel`.
 
    Tk's class bindings of these widgets do not `break`, so before this rule a surrounding frame scrolled as well (bugfix 8, measured).
