@@ -117,6 +117,9 @@ def configure_ttk_theme(root: tk.Misc, theme_key: str | None = None) -> None:
     *Buttons*
         ``TButton`` (secondary_soft bg), ``PrimaryAction.TButton`` (accent bg),
         ``SecondaryAction.TButton`` (secondary_soft bg),
+        ``SelectedTile.TButton`` (accent_soft bg + 2 px accent frame — the selected
+        one of several image buttons whose icons carry their own colour; pairs with
+        ``SecondaryAction.TButton`` for the unselected ones),
         ``NavAction.TButton`` (accent_soft bg, accent fg — standard navigation),
         ``UtilityAction.TButton`` (secondary_soft bg, fg_primary — muted utility),
         ``Action.Primary/Secondary/Warn/Danger/Success.TButton``.
@@ -299,6 +302,25 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
     style.map(
         "SecondaryAction.TButton",
         background=[("active", theme["accent_soft"]), ("pressed", theme["accent_soft"])],
+    )
+    # Selected image button whose icon carries its own colour (e.g. a marker colour):
+    # a full accent fill would swallow the icon, so the selection is a soft tint plus
+    # a 2 px accent frame (clam border: bordercolor outside, light/darkcolor inside).
+    style.configure(
+        "SelectedTile.TButton",
+        background=theme["accent_soft"],
+        foreground=theme["fg_primary"],
+        bordercolor=theme["accent"],
+        lightcolor=theme["accent"],
+        darkcolor=theme["accent"],
+    )
+    selected_hover = _mix(theme["accent_soft"], theme["accent"], 0.12)
+    style.map(
+        "SelectedTile.TButton",
+        background=[("active", selected_hover), ("pressed", selected_hover)],
+        bordercolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
+        lightcolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
+        darkcolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
     )
     style.configure(
         "NavAction.TButton",
