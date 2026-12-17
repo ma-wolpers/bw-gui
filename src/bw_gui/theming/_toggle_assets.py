@@ -25,7 +25,14 @@ from bw_gui.files.assets import AssetRoot
 
 from ._png_codec import decode_rgba, encode_rgba
 from ._surfaces import surface_colours
-from ._theme_manager import _mix, contrast_ratio, readable_text_color, text_inks
+from ._theme_manager import (
+    _mix,
+    contrast_ratio,
+    readable_background,
+    readable_text_color,
+    shift_until,
+    text_inks,
+)
 
 # Bundled masks, located only through AssetRoot (Prinzip F, exception class 4).
 TOGGLE_ASSETS = AssetRoot(__file__, "../assets/toggles")
@@ -90,11 +97,9 @@ def _guarded(color: str, backgrounds: tuple[str, ...], toward: str) -> str:
         backgrounds: Colours it is drawn on or next to.
         toward:      High-contrast target to mix towards (e.g. ``fg_primary``).
     """
-    for step in range(21):
-        candidate = _mix(color, toward, step / 20)
-        if all(contrast_ratio(candidate, background) >= MIN_CONTRAST for background in backgrounds):
-            return candidate
-    return toward
+    return shift_until(
+        color, toward, lambda candidate: all(contrast_ratio(candidate, bg) >= MIN_CONTRAST for bg in backgrounds)
+    )
 
 
 def image_keys(control: str) -> tuple[str, ...]:
@@ -127,9 +132,10 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
     * focus: ``focus_ring`` ring around the indicator.
     * contrast guard (all non-muted states): fill/border/knob reach 3:1 against
       every bw-gui surface (``surface_colours``; shifted towards ``fg_primary``). The
-      mark/knob on the accent fill follows the text rule (``readable_text_color``,
-      4.5:1, otherwise inverted to the theme's dark/light ink) because the CountBox draws its
-      number in exactly that colour. Disabled states are exempt, as in WCAG.
+      fill and mark/knob of the "on" shapes follow the text rule (``readable_background``:
+      4.5:1, the mark inverted to the theme's dark/light ink, on a mid-tone fill the
+      fill shifted towards ``fg_primary``) because the CountBox draws its number in
+      exactly that colour. Disabled states are exempt, as in WCAG.
 
     Args:
         theme:     Resolved theme dict (``get_theme``).
@@ -156,10 +162,12 @@ def role_colors(theme: dict[str, str], control: str, image_key: str) -> RoleColo
         knob = accent if overlay == "muted" else _guarded(accent, (theme["accent_soft"],), theme["fg_primary"])
         colors = RoleColors(fill=theme["accent_soft"], outline=accent, mark=knob, ring=ring)
     else:
-        mark = theme["fg_on_accent"]
+        fill, mark = accent, theme["fg_on_accent"]
         if overlay != "muted":
-            mark = readable_text_color(accent, mark, text_inks(theme))
-        colors = RoleColors(fill=accent, outline=accent, mark=mark, ring=ring)
+            inks = text_inks(theme)
+            fill = readable_background(accent, (mark,), inks, theme["fg_primary"])
+            mark = readable_text_color(fill, mark, inks)
+        colors = RoleColors(fill=fill, outline=fill, mark=mark, ring=ring)
     if overlay != "muted":
         return colors
     return RoleColors(fill=colors.fill, outline=colors.outline, mark=colors.mark, ring=None, opacity=MUTED_OPACITY)

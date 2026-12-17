@@ -322,7 +322,8 @@ listener: after changing `tk scaling`, call `configure_ttk_theme` (normally via
   of the UI there. At the default intensity nothing is shifted. The mark/knob on the
   accent fill follows the text rule instead (`THEME_CONTRACT.md`, "Text contrast"):
   `fg_on_accent` if it reaches 4.5:1 on the actual fill, otherwise the theme ink with
-  the best contrast, because the CountBox draws its number in that colour.
+  the best contrast; on a mid-tone fill the fill is shifted towards `fg_primary` until
+  one does. Reason: the CountBox draws its number in that colour.
   Disabled states are exempt, as in WCAG.
 
 ## Settings dialog: `live_apply`, Cancel and persistence

@@ -56,8 +56,16 @@ each text colour is kept if it reaches 4.5:1 (WCAG AA), otherwise it is **invert
 the theme's own ink with the best contrast (`text_inks`: `fg_primary`, `bg_main`,
 `bg_surface`), e.g. dark selection text on the pale selection of "dezent". Inverted
 text is therefore always a theme colour, never a hard-coded white or black.
-GRENZE(textkontrast-mittelton): on mid-tone backgrounds no ink reaches 4.5:1; the best
-one stays (about 3.7-4.4:1).
+On a mid-tone background no ink reaches 4.5:1; there the background itself is shifted
+towards `fg_primary` in 5 % steps just far enough (`readable_background`, once per
+background for all texts on it). That may change a palette colour slightly even at
+"kräftig" (Foglight and Sand & Terracotta accents are a touch darker).
+
+Alias tokens (`error` → `danger`, …) take the intensity-scaled value of their source,
+so `error` and `danger` look the same at every intensity.
+
+`contrast_text_color()` (text on tinted buttons, `tinted_foreground`) picks the one of
+dark and white with the higher real contrast, not by a luminance threshold.
 
 ## Unknown tokens
 

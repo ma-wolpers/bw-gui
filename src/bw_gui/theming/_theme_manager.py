@@ -42,8 +42,10 @@ from ._color_math import (  # noqa: F401 - re-exported, used by sibling modules
     contrast_text_color,
     is_dark_color,
     mix_hex,
+    readable_background,
     readable_text_color,
     relative_luminance,
+    shift_until,
 )
 
 __all__ = [
@@ -274,6 +276,9 @@ def _apply_intensity(theme: dict[str, str]) -> dict[str, str]:
       so red/green/amber remain recognizable even at "dezent".
     - Soft backgrounds (success_soft, warning_soft, info_soft, danger_soft):
       blended at ``clamp(0.5 + 0.4 * strength, 1.0)``.
+    - Alias keys (``error`` → ``danger``, …, ``THEME_TOKEN_ALIASES``) take the
+      scaled value of their source, so ``error`` and ``danger`` stay identical at
+      every intensity.  A theme that sets an alias to a colour of its own keeps it.
 
     Returns a new dict; the input is not mutated.
     """
@@ -295,6 +300,9 @@ def _apply_intensity(theme: dict[str, str]) -> dict[str, str]:
     for key in ("success_soft", "warning_soft", "info_soft", "danger_soft"):
         if key in adjusted:
             adjusted[key] = _mix(neutral, adjusted[key], soft_strength)
+    for alias_key, canonical_key in THEME_TOKEN_ALIASES.items():
+        if theme.get(alias_key) == theme.get(canonical_key):  # a pure alias follows its source
+            adjusted[alias_key] = adjusted[canonical_key]
     return adjusted
 
 
@@ -305,18 +313,24 @@ def _ensure_text_contrast(theme: dict[str, str]) -> dict[str, str]:
     the text drawn on them, so white selection text ends up on a pale blue at
     "dezent".  For each pair in ``TEXT_ON_BACKGROUND`` the text colour goes through
     ``readable_text_color``: kept when it reaches 4.5:1, otherwise inverted to the
-    theme's own dark or light ink (``text_inks``), whichever reads better.  Also
-    catches palette pairs that miss 4.5:1 at full intensity.
-    GRENZE(textkontrast-mittelton): on mid-tone backgrounds (relative luminance near
-    0.2) neither ink reaches 4.5:1 - the best one stays (about 3.7-4.4:1). Only
-    shifting the background itself out of the mid-tone band would close that gap.
+    theme's own dark or light ink (``text_inks``), whichever reads better.  On a
+    mid-tone background, where no ink reaches 4.5:1, the background itself is
+    shifted towards ``fg_primary`` first (``readable_background``) - once per
+    background for all texts on it (``button_fg`` and ``fg_on_accent`` share
+    ``accent``).  Also catches palette pairs that miss 4.5:1 at full intensity.
 
     Returns a new dict; the input is not mutated.
     """
     out = dict(theme)
     inks = text_inks(out)
+    texts_on: dict[str, list[str]] = {}
     for text_key, bg_key in TEXT_ON_BACKGROUND.items():
-        out[text_key] = readable_text_color(out[bg_key], out[text_key], inks)
+        texts_on.setdefault(bg_key, []).append(text_key)
+    for bg_key, text_keys in texts_on.items():
+        preferred = tuple(out[key] for key in text_keys)
+        out[bg_key] = readable_background(out[bg_key], preferred, inks, out["fg_primary"])
+        for key in text_keys:
+            out[key] = readable_text_color(out[bg_key], out[key], inks)
     return out
 
 

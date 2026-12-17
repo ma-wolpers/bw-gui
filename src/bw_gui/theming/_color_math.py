@@ -6,6 +6,8 @@ name here, so ``from ._theme_manager import _mix`` etc. keep working.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 
 # ── Private color helpers ────────────────────────────────────────────────────
 
@@ -112,13 +114,66 @@ def contrast_ratio(color_a: str, color_b: str) -> float:
 def contrast_text_color(bg_hex: str) -> str:
     """Return the highest-contrast text color (dark or white) for a given background.
 
-    Uses ``relative_luminance()`` against a threshold of 0.38.  Returns
-    ``"#111111"`` for light backgrounds and ``"#FFFFFF"`` for dark ones.
+    Compares the real WCAG contrast of ``"#111111"`` and ``"#FFFFFF"`` on *bg_hex*
+    and returns the better one (ties go to dark).  The crossover lies near relative
+    luminance 0.19, so mid-tone backgrounds get dark text whenever that reads better
+    than white (a fixed luminance threshold of 0.38 used to pick white there).
 
     Useful when computing foreground color for a dynamically-generated button
     background, e.g. inside ``configure_tinted_button_style()``.
     """
-    return "#111111" if relative_luminance(bg_hex) >= 0.38 else "#FFFFFF"
+    dark, light = "#111111", "#FFFFFF"
+    return dark if contrast_ratio(bg_hex, dark) >= contrast_ratio(bg_hex, light) else light
+
+
+def shift_until(color: str, toward: str, accept: Callable[[str], bool]) -> str:
+    """Mix *color* towards *toward* in 5 % steps until *accept* holds; return that colour.
+
+    Step 0 is *color* itself, so a colour that already passes comes back unchanged
+    (the default intensity keeps the palette exactly).  If no step passes, *toward*
+    is returned.  Shared by every contrast guard of the theme system: the toggle
+    guard (3:1 against surfaces) and ``readable_background`` (4.5:1 text).
+
+    Args:
+        color:  Starting colour.
+        toward: High-contrast target to mix towards (usually ``fg_primary``).
+        accept: Predicate that decides whether a candidate colour is good enough.
+    """
+    for step in range(21):
+        candidate = _mix(color, toward, step / 20)
+        if accept(candidate):
+            return candidate
+    return toward
+
+
+def readable_background(bg_hex: str, preferred: tuple[str, ...], inks: tuple[str, ...], toward: str) -> str:
+    """Return *bg_hex*, shifted just far enough that every text on it can reach ``TEXT_CONTRAST``.
+
+    Each text keeps its colour or is inverted (``readable_text_color``); that alone
+    fails only on a mid-tone background, where no ink reaches 4.5:1.  Then the
+    background is shifted towards *toward* (``shift_until``) until every text of
+    *preferred* passes.  The caller sets the texts with ``readable_text_color`` on
+    the returned background.  Backgrounds that already pass come back unchanged.
+
+    Args:
+        bg_hex:    Background colour.
+        preferred: Text colours the theme draws on it (all of them, so one shift
+                   serves all; e.g. ``button_fg`` and ``fg_on_accent`` on ``accent``).
+        inks:      Fallback text colours (``_theme_manager.text_inks``).
+        toward:    Direction of the shift; ``fg_primary`` moves it away from the
+                   theme's surfaces, so surface contrast only grows.
+
+    Returns:
+        The background colour.
+    """
+    def _passes(candidate: str) -> bool:
+        """Whether every text reaches ``TEXT_CONTRAST`` on *candidate* (inverted where needed)."""
+        return all(
+            contrast_ratio(candidate, readable_text_color(candidate, text, inks)) >= TEXT_CONTRAST
+            for text in preferred
+        )
+
+    return shift_until(bg_hex, toward, _passes)
 
 
 def readable_text_color(bg_hex: str, preferred: str, inks: tuple[str, ...]) -> str:
