@@ -8,6 +8,7 @@ import pytest
 
 import bw_gui.runtime.key_router as key_router
 from bw_gui.runtime.root_host import TkRootHost
+from bw_gui.testing.tk_root import create_tk_root
 
 
 @pytest.fixture
@@ -40,16 +41,14 @@ def test_create_runs_build_only_after_router(spy):
         seen["defaults"] = dict(router.originals)
         return root
 
+    def create_host():
+        """One attempt: a fresh spy record per attempt, so only the successful one counts."""
+        spy.clear()
+        return TkRootHost.create(build=build)
+
     # Creating an additional Tk interpreter intermittently fails on this Windows setup
-    # with a Tcl init race (see tests/conftest.py); retry only that environment error.
-    for attempt in range(3):
-        try:
-            root = TkRootHost.create(build=build)
-            break
-        except tkinter.TclError as exc:
-            if attempt == 2 or not any(m in str(exc) for m in ("tcl_findLibrary", "init.tcl", "tk.tcl")):
-                raise
-            spy.clear()
+    # with a Tcl init race (see tests/conftest.py); create_tk_root retries only that.
+    root = create_tk_root(create_host)
     try:
         assert spy == ["Tk()", "router", "build"]
         assert seen["unwrapped"] == [] and seen["children"] == []

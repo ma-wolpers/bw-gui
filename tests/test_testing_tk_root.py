@@ -58,4 +58,5 @@ def test_classifiers_only_accept_tcl_errors():
     assert is_missing_display(tkinter.TclError("couldn't connect to display \":0\""))
     assert not is_missing_display(RuntimeError("no display name"))
     assert is_tcl_init_race(tkinter.TclError("invalid command name \"tcl_findLibrary\""))
+    assert is_tcl_init_race(tkinter.TclError("couldn't read file \"C:/Tcl/lib/tcl8.6/auto.tcl\": permission denied"))
     assert not is_tcl_init_race(_NO_DISPLAY)

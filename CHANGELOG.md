@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **`testing.create_tk_root` also retries the Tcl init race when it shows up as an `auto.tcl` error.** `tk_root` now holds the one list of race markers; Kartograph's test-window helper and the Tk tests of Kartograph, Korrektor and bw-gui itself that kept their own copies (with differing lists) now use `create_tk_root`.
 - **Selected text and CountBox numbers were hard to read** at the colour intensities "mittel" and "dezent": the selection and accent colours turned pale, but the text on them stayed white (down to 2.2:1). Text on a coloured background now switches to the theme's dark or light text colour whenever its own colour falls below 4.5:1 - in selections (text fields, lists, tables), on accent buttons, on state colours and for the CountBox number (`docs/THEME_CONTRACT.md`, "Text contrast"). Where neither text colour reaches 4.5:1 (mid-tone colours), the coloured area itself turns slightly darker or lighter; in Foglight and Sand & Terracotta the accent is therefore a touch darker even at "kräftig".
 - **Error colour at "mittel"/"dezent":** `error` stayed at full strength while `danger` (the same colour) was muted; both are muted alike now.
 - **Text on tinted buttons:** on mid-tone tints the text was white even where dark text reads better; it now takes whichever of the two has the higher contrast.

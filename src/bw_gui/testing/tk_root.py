@@ -8,7 +8,8 @@ under test:
   display". The test cannot run, so it is skipped.
 * **Tcl init race** (Windows): creating several interpreters in one process
   intermittently fails with "Can't find a usable init.tcl" / "invalid command
-  name tcl_findLibrary". That is retried; if it persists, the test is skipped.
+  name tcl_findLibrary" (also ``tk.tcl``/``auto.tcl``). That is retried; if it persists,
+  the test is skipped. This is the one list of race markers for bw-gui and every app.
 
 Every other ``TclError`` is a real failure and propagates unchanged -- a
 blanket ``except TclError: skip`` would hide a broken widget setup as "skipped".
@@ -24,7 +25,7 @@ __all__ = ["create_tk_root", "is_missing_display", "is_tcl_init_race"]
 T = TypeVar("T")
 
 _DISPLAY_MARKERS = ("no display name", "couldn't connect to display")
-_INIT_RACE_MARKERS = ("usable", "tcl_findLibrary", "init.tcl", "tk.tcl")
+_INIT_RACE_MARKERS = ("usable", "tcl_findLibrary", "init.tcl", "tk.tcl", "auto.tcl")
 
 
 def is_missing_display(error: BaseException) -> bool:
