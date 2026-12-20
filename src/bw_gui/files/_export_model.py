@@ -114,7 +114,11 @@ class ExportResult:
 
 @dataclass(frozen=True)
 class BatchItem:
-    """One file of a batch: a plain file *name* in the batch folder and its *writer*."""
+    """One file of a batch: its *name* in the batch folder and its *writer*.
+
+    *name* is a file name (``"Anna.pdf"``) or one subfolder plus file name
+    (``"Anna/Anna.pdf"``, one folder per person); see :func:`check_batch_name`.
+    """
 
     name: str
     writer: Callable[[Path], None] = field(repr=False)
@@ -139,26 +143,37 @@ _WIN_FORBIDDEN = set('<>:"|?*')
 
 
 def check_batch_name(name: str) -> None:
-    """Raise ``ValueError`` unless *name* is a plain file name (consumers clean data names).
+    """Raise ``ValueError`` unless *name* is a file name or one subfolder plus file name.
 
-    Not empty, no ``/`` or ``\\``, not ``.``/``..``, no drive, no NUL; on Windows also no
-    device name (``CON``, ``COM1`` ... with any suffix), none of ``<>:"|?*`` and no
-    trailing dot or space.
+    ``/`` and ``\\`` both separate the subfolder; at most one subfolder (``"Anna/Anna.pdf"``),
+    no drive, not absolute. Each part must be a plain name (consumers clean data names):
+    not empty, not ``.``/``..``, no NUL; on Windows also no device name (``CON``, ``COM1``
+    ... with any suffix), none of ``<>:"|?*`` and no trailing dot or space.
     """
+    parts = name.replace("\\", "/").split("/")
     problem = None
-    if not name or name in {".", ".."} or "\0" in name:
-        problem = "empty, '.', '..' or NUL"
-    elif "/" in name or "\\" in name or Path(name).is_absolute() or Path(name).drive:
-        problem = "not a plain file name"
-    elif sys.platform == "win32":
-        if _WIN_RESERVED.match(name):
-            problem = "Windows device name"
-        elif _WIN_FORBIDDEN & set(name) or any(ord(char) < 32 for char in name):
-            problem = "forbidden character"
-        elif name.endswith((".", " ")):
-            problem = "trailing dot or space"
+    if Path(name).is_absolute() or Path(name).drive:
+        problem = "absolute or with a drive"
+    elif len(parts) > 2:
+        problem = "more than one subfolder"
+    else:
+        problem = next((found for found in map(_name_part_problem, parts) if found), None)
     if problem:
         raise ValueError(f"invalid batch file name {name!r}: {problem}")
+
+
+def _name_part_problem(part: str) -> str | None:
+    """Why *part* (folder or file name of a batch name) is not allowed, or ``None``."""
+    if not part or part in {".", ".."} or "\0" in part:
+        return "empty part, '.', '..' or NUL"
+    if sys.platform == "win32":
+        if _WIN_RESERVED.match(part):
+            return "Windows device name"
+        if _WIN_FORBIDDEN & set(part) or any(ord(char) < 32 for char in part):
+            return "forbidden character"
+        if part.endswith((".", " ")):
+            return "trailing dot or space"
+    return None
 
 
 def check_expected_errors(expected: Iterable[ExpectedError]) -> tuple[ExpectedError, ...]:

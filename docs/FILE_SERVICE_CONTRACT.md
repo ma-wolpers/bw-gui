@@ -318,11 +318,16 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
   | >0 | >0 | 0 | `partial` |
   | >0 | >0 | >0 | `partial` |
 
-- **Batch names** are plain file names: not empty, no `/` or `\`, not `.`/`..`, no drive,
-  no NUL; on Windows also no device name (`CON`, `COM1` … with any suffix), none of
-  `<>:"|?*` and no trailing dot or space. A violation is a `ValueError` before anything
-  is written (cleaning data-driven names is the consumer's job).
-- **Duplicates** are always checked first (Windows: case-insensitive). If there are
+- **Batch names** are a file name or **one subfolder plus file name** (`Anna/Anna.pdf`,
+  `/` or `\` as separator; one folder per person). Not absolute, no drive, at most one
+  subfolder; each part not empty, not `.`/`..`, no NUL; on Windows also no device name
+  (`CON`, `COM1` … with any suffix), none of `<>:"|?*` and no trailing dot or space. A
+  violation is a `ValueError` before anything is written (cleaning data-driven names is
+  the consumer's job). The service creates the subfolders; those it created itself are
+  removed again if they stay empty (failed or skipped items). The post action opens the
+  batch folder, not a subfolder.
+- **Duplicates** are always checked first, by the whole path below the batch folder
+  (`10a/Anna.pdf` ≠ `10b/Anna.pdf`; Windows: case-insensitive). If there are
   any, nothing is written: the colliding items get `duplicate_name`, all others
   `batch_rejected`.
 - **`preflight=True`** checks existence and access per target through `files.query`,

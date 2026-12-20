@@ -213,7 +213,7 @@ def _items(*names, fail=()):
     return [BatchItem(n, _fails(OSError("x")) if n in fail else _writes(n.encode())) for n in names]
 
 
-@pytest.mark.parametrize("name", ["", ".", "..", "a/b.pdf", "a\\b.pdf", "x\0.pdf"])
+@pytest.mark.parametrize("name", ["", ".", "..", "a/b/c.pdf", "a\\b\\c.pdf", "/b.pdf", "a//b.pdf", "../b.pdf", "a/", "x\0.pdf"])
 def test_bad_batch_names_raise_before_writing(tmp_path, opener, name):
     with pytest.raises(ValueError):
         _service().export_batch(
@@ -227,6 +227,38 @@ def test_bad_batch_names_raise_before_writing(tmp_path, opener, name):
 def test_windows_batch_name_rules(tmp_path, opener, name):
     with pytest.raises(ValueError):
         _service().export_batch("pdf", tmp_path, _items(name), on_existing=REPLACE, on_item_failure=OnItemFailure.STOP)
+
+
+def test_one_subfolder_per_item_is_created(tmp_path, opener):
+    """"Anna/Anna.pdf": the service creates the subfolder; post action opens the batch folder."""
+    result = _service().export_batch(
+        "pdf", tmp_path, _items("10a/Anna.pdf", "10b\\Anna.pdf"), on_existing=REFUSE,
+        on_item_failure=OnItemFailure.CONTINUE,
+    )
+    assert result.status == "success"
+    assert (tmp_path / "10a" / "Anna.pdf").read_bytes() == b"10a/Anna.pdf"
+    assert (tmp_path / "10b" / "Anna.pdf").exists()
+    assert opener.calls == [("open_folder", tmp_path)]
+
+
+def test_own_empty_subfolders_are_removed_existing_ones_stay(tmp_path, opener):
+    """A failed item leaves no empty folder the batch created; a folder that existed before stays."""
+    (tmp_path / "alt").mkdir()
+    result = _service().export_batch(
+        "pdf", tmp_path, _items("neu/a.pdf", "alt/b.pdf", "ok/c.pdf", fail=("neu/a.pdf", "alt/b.pdf")),
+        on_existing=REFUSE, on_item_failure=OnItemFailure.CONTINUE,
+    )
+    assert result.status == "partial"
+    assert _names(tmp_path) == ["alt", "ok"]
+
+
+def test_same_file_name_in_different_subfolders_is_no_duplicate(tmp_path, opener):
+    names = ["10a/Anna.pdf", "10b/Anna.pdf", "10A/anna.PDF"] if sys.platform == "win32" else ["10a/Anna.pdf", "10b/Anna.pdf", "10a/Anna.pdf"]
+    result = _service().export_batch(
+        "pdf", tmp_path, _items(*names), on_existing=REFUSE, on_item_failure=OnItemFailure.CONTINUE
+    )
+    assert [s.reason for s in result.skipped] == ["duplicate_name", "batch_rejected", "duplicate_name"]
+    assert _names(tmp_path) == []
 
 
 def test_duplicates_write_nothing(tmp_path, opener):

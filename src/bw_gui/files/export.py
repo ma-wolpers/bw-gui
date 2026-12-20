@@ -41,6 +41,7 @@ from ._export_model import (
     check_expected_errors,
 )
 from .errors import FileAlreadyExistsError, FileLockedError, FileServiceError
+from .ops import delete_empty_dir
 from .export_settings import LOCK_POLICY_ALTERNATE, PDF_KIND, ExportSettings
 from .write import OnExisting, ensure_parent, publish_temp, temp_name_for
 
@@ -151,6 +152,9 @@ class ExportService:
 
         Names are checked first (``ValueError``), duplicates always (then nothing is
         written), the targets optionally (*preflight*: existence and access, no writing).
+        An item name may carry one subfolder (``"Anna/Anna.pdf"``); the service creates
+        it and removes the subfolders it created itself again if they stay empty (an item
+        failed or was skipped). *post_action* opens *target_dir*, not a subfolder.
 
         Raises:
             ValueError: Undeclared *kind*, misused *expected_errors*, or a bad item name.
@@ -161,6 +165,7 @@ class ExportService:
         settings = context.current_export_settings()
         target_dir = Path(target_dir)
         targets = [target_dir / item.name for item in items]
+        new_folders = _new_subfolders(target_dir, targets)
         outcomes = _duplicates(targets) or (self._preflight(targets, on_existing, settings) if preflight else None)
         if outcomes is None:
             outcomes = []
@@ -176,6 +181,7 @@ class ExportService:
                     raise
                 outcomes.append(outcome)
                 stopped = isinstance(outcome, ExportFailure) and on_item_failure is OnItemFailure.STOP
+            _remove_empty_folders(new_folders)
         result = _result(outcomes)
         return _with_post(result, self._post(result, kind, settings, post_action, "open_folder", target_dir))
 
@@ -277,9 +283,28 @@ def _classify(error: BaseException, expected: tuple[ExpectedError, ...]):
     return None
 
 
+def _new_subfolders(target_dir: Path, targets: list[Path]) -> list[Path]:
+    """Subfolders of *target_dir* the batch will create (they do not exist yet), in item order."""
+    folders = dict.fromkeys(t.parent for t in targets if t.parent != target_dir)
+    return [folder for folder in folders if query.file_entry(folder) is None]
+
+
+def _remove_empty_folders(folders: list[Path]) -> None:
+    """Remove the batch's own subfolders that stayed empty; a folder with content stays, errors are logged."""
+    for folder in folders:
+        try:
+            delete_empty_dir(folder, missing_ok=True)
+        except FileServiceError as error:
+            LOGGER.warning("Export: leerer Unterordner %s nicht entfernt: %s", folder, error)
+
+
 def _duplicates(targets: list[Path]):
-    """All-skipped outcomes if two targets collide (win32: case-insensitive), else ``None``."""
-    key = (lambda p: p.name.casefold()) if sys.platform == "win32" else (lambda p: p.name)
+    """All-skipped outcomes if two targets collide (win32: case-insensitive), else ``None``.
+
+    Compares the whole path below the batch folder, so ``10a/Anna.pdf`` and
+    ``10b/Anna.pdf`` are different targets.
+    """
+    key = (lambda p: str(p).casefold()) if sys.platform == "win32" else (lambda p: str(p))
     counts: dict[str, int] = {}
     for target in targets:
         counts[key(target)] = counts.get(key(target), 0) + 1
