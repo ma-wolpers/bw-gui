@@ -46,7 +46,7 @@ from .export import ExportService
 from .export_settings import ExportSettings, normalize_export_settings
 from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
 from .logs import rotating_handler
-from .ops import copy_file, delete_file, delete_tree, ensure_dir, move, set_hidden, set_readonly
+from .ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move, set_hidden, set_readonly
 from .paths import AppPaths
 from .query import Entry, file_entry, find_files, list_entries
 from .read import (
@@ -107,6 +107,7 @@ __all__ = [
     "configure_app",
     "copy_file",
     "current_export_settings",
+    "delete_empty_dir",
     "delete_file",
     "delete_tree",
     "ensure_dir",

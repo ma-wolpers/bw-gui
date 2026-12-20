@@ -162,6 +162,9 @@ behaves as `bw_libs/app_paths.py` did:
 ## Operations (`files.ops`)
 
 - `ensure_dir`, `delete_file(missing_ok=False)`, `delete_tree(missing_ok=False)`.
+- `delete_empty_dir(path, missing_ok=False)` removes a folder only if it is empty and
+  returns `False` when content is left (an expected outcome, no error); it never
+  deletes content. For cleaning up folders an app created itself.
 - `move(src, dst, on_existing=REFUSE)` never overwrites by default
   (`FileAlreadyExistsError`); `REPLACE` must be asked for.
 - `copy_file(src, dst, *, on_existing, preserve_metadata=True)`: `on_existing` is

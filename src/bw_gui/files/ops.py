@@ -15,6 +15,7 @@ closed there. Windows refuses atomically.
 
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import stat
@@ -24,7 +25,16 @@ from . import _cleanup, _platform_ops
 from .errors import to_file_service_error
 from .write import OnExisting, ensure_parent, publish_temp, temp_name_for
 
-__all__ = ["copy_file", "delete_file", "delete_tree", "ensure_dir", "move", "set_hidden", "set_readonly"]
+__all__ = [
+    "copy_file",
+    "delete_empty_dir",
+    "delete_file",
+    "delete_tree",
+    "ensure_dir",
+    "move",
+    "set_hidden",
+    "set_readonly",
+]
 
 
 def ensure_dir(path: Path) -> Path:
@@ -72,6 +82,44 @@ def delete_tree(path: Path, *, missing_ok: bool = False) -> None:
         shutil.rmtree(path)
     except OSError as error:
         raise to_file_service_error(error, Path(getattr(error, "filename", None) or path)) from error
+
+
+def delete_empty_dir(path: Path, *, missing_ok: bool = False) -> bool:
+    """Remove the folder *path* only if it is empty; return whether it was removed.
+
+    For "clean up the folders I created" after a rollback or a move: a folder that
+    still holds anything (a leftover file, a file someone else put there) stays, and
+    the call returns ``False`` instead of raising, because that is an expected outcome,
+    not a failure. Unlike :func:`delete_tree` it never deletes content.
+
+    Args:
+        path: The folder.
+        missing_ok: ``True`` returns ``False`` for a missing folder instead of raising.
+
+    Returns:
+        ``True`` if the folder was removed, ``False`` if it was not empty (or missing
+        with *missing_ok*).
+
+    Raises:
+        FileServiceError: ``FileMissingError`` (unless *missing_ok*), the folder is in
+            use (e.g. another program's working folder), no access, or *path* is a file.
+
+    Example:
+        >>> delete_empty_dir(Path("Bio 10b"))  # doctest: +SKIP
+        False
+    """
+    path = Path(path)
+    try:
+        os.rmdir(path)
+    except FileNotFoundError as error:
+        if missing_ok:
+            return False
+        raise to_file_service_error(error, path) from error
+    except OSError as error:
+        if error.errno in (errno.ENOTEMPTY, errno.EEXIST):
+            return False
+        raise to_file_service_error(error, path) from error
+    return True
 
 
 def move(src: Path, dst: Path, *, on_existing: OnExisting = OnExisting.REFUSE) -> None:

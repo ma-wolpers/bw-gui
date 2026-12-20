@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 from bw_gui.files import _platform_ops
-from bw_gui.files.errors import FileAlreadyExistsError, FileMissingError
-from bw_gui.files.ops import copy_file, delete_file, delete_tree, ensure_dir, move
+from bw_gui.files.errors import FileAlreadyExistsError, FileMissingError, FileServiceError
+from bw_gui.files.ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move
 from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries
 from bw_gui.files.write import OnExisting
 
@@ -40,6 +40,29 @@ def test_delete_file_and_missing_ok(tmp_path):
     with pytest.raises(FileMissingError):
         delete_file(path)
     delete_file(path, missing_ok=True)
+
+
+def test_delete_empty_dir_removes_only_an_empty_folder(tmp_path):
+    """Empty -> removed (True); with content -> stays untouched (False); missing -> error unless missing_ok."""
+    empty = ensure_dir(tmp_path / "leer")
+    full = ensure_dir(tmp_path / "voll")
+    (full / "rest.pdf").write_bytes(b"x")
+
+    assert delete_empty_dir(empty) is True and not empty.exists()
+    assert delete_empty_dir(full) is False
+    assert (full / "rest.pdf").read_bytes() == b"x"
+    with pytest.raises(FileMissingError):
+        delete_empty_dir(tmp_path / "fehlt")
+    assert delete_empty_dir(tmp_path / "fehlt", missing_ok=True) is False
+
+
+def test_delete_empty_dir_refuses_a_file(tmp_path):
+    """A file is no folder: FileServiceError, the file stays."""
+    file = tmp_path / "datei.txt"
+    file.write_text("x", encoding="utf-8")
+    with pytest.raises(FileServiceError):
+        delete_empty_dir(file)
+    assert file.exists()
 
 
 def test_delete_tree_removes_everything(tmp_path):
