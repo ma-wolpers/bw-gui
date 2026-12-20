@@ -257,6 +257,21 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
 - **GRENZE:** one context per process (single-process assumption).
   `reset_app_context()` exists for test isolation only.
 
+## Child processes (`files.process`)
+
+- `run_program(args, *, timeout, cwd=None, env=None)` runs a program (no shell), waits
+  at most `timeout` seconds (required) and returns `ProgramResult(returncode, stdout,
+  stderr)` with raw bytes; the caller decodes and judges the exit code (non-zero is
+  returned, not raised).
+- `env` is the program's complete environment (`None` = inherit); to add a variable
+  pass `{**os.environ, "NAME": "value"}`.
+- Windows: never a console window (`CREATE_NO_WINDOW`); stdin is closed.
+- Errors: `ProgramTimeoutError` (stopped after `timeout`), `ExternalProgramError`
+  (could not start); both are `FileServiceError`s.
+- The guard's `process` category points here. Not covered: long-running programs with
+  their own pipes (Blattwerk's Chrome DevTools pipe stays a documented per-line
+  exception) and "open with the default app" (`files._external_open`).
+
 ## External opening (`files._external_open`)
 
 - `open_with_default_app(path)`, `open_folder(path)` and `reveal_in_file_manager(path)`
@@ -394,5 +409,6 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | 4.1d |
 | `files/_external_open.py` | open document, open folder, reveal; `SystemOpener` | 4.1e |
+| `files/process.py` | `run_program`: run a tool, wait, raw output, no console window | 4.2 (Korrektor) |
 | `files/export.py`, `_export_model.py` | `ExportService` (lock policy, probe, retry, published path, batch, post-action); result model, status table, input checks | 4.1f |
 | `dialogs/export_settings.py`, `export_feedback.py`, `testing/export_settings_check.py` | settings fields with option labels/hints, UI texts around an export, the offered-check | 4.1g |

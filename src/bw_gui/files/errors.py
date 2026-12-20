@@ -82,6 +82,14 @@ class ExternalOpenError(FileServiceError):
     """Opening a file or folder in another program failed."""
 
 
+class ExternalProgramError(FileServiceError):
+    """Another program (``files.process.run_program``) could not be started."""
+
+
+class ProgramTimeoutError(ExternalProgramError):
+    """Another program did not finish in time and was stopped."""
+
+
 def _quoted(path: Path) -> str:
     return f"„{path.name or path}“"
 

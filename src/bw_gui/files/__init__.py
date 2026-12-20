@@ -19,6 +19,7 @@ from .context import (
 from .errors import (
     ExportFailedError,
     ExternalOpenError,
+    ExternalProgramError,
     FileAccessError,
     FileAlreadyExistsError,
     FileLockedError,
@@ -26,6 +27,7 @@ from .errors import (
     FileParseError,
     FileReadOnlyError,
     FileServiceError,
+    ProgramTimeoutError,
     to_file_service_error,
 )
 from . import query
@@ -48,6 +50,7 @@ from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
 from .logs import rotating_handler
 from .ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move, set_hidden, set_readonly
 from .paths import AppPaths
+from .process import ProgramResult, run_program
 from .query import Entry, file_entry, find_files, list_entries
 from .read import (
     read_bytes,
@@ -85,6 +88,7 @@ __all__ = [
     "ExportSettings",
     "ExportSkipped",
     "ExternalOpenError",
+    "ExternalProgramError",
     "ExternalOpener",
     "FileAccessError",
     "FileAlreadyExistsError",
@@ -97,6 +101,8 @@ __all__ = [
     "OnItemFailure",
     "PostExportOutcome",
     "ProcessLock",
+    "ProgramResult",
+    "ProgramTimeoutError",
     "app_context",
     "apply_export_settings",
     "atomic_output_path",
@@ -131,6 +137,7 @@ __all__ = [
     "remove_stale",
     "reveal_in_file_manager",
     "rotating_handler",
+    "run_program",
     "scratch_dir",
     "scratch_file",
     "set_hidden",
