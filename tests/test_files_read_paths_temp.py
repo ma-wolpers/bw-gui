@@ -11,6 +11,7 @@ import os
 
 import pytest
 
+from bw_gui.files import _platform_share
 from bw_gui.files import read as files_read
 from bw_gui.files.errors import FileAccessError, FileMissingError, FileParseError
 from bw_gui.files.paths import AppPaths
@@ -82,10 +83,10 @@ def test_unreadable_is_its_own_category(tmp_path, monkeypatch):
     path = tmp_path / "a.txt"
     path.write_text("x", encoding="utf-8")
 
-    def denied(self):
+    def denied(_path):
         raise PermissionError(13, "verweigert")
 
-    monkeypatch.setattr(type(path), "read_bytes", denied)
+    monkeypatch.setattr(_platform_share, "read_file", denied)
     assert files_read.read_text_or_default(path, None, tolerate={"unreadable"}) is None
     with pytest.raises(FileAccessError):
         files_read.read_text_or_default(path, None, tolerate={"missing", "invalid"})

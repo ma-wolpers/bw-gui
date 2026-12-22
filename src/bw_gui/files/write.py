@@ -6,9 +6,11 @@ One mechanism for every write that replaces or creates a whole file
 1. The content goes to a hidden sibling ``.{stem}.{token}.tmp{suffix}`` in the target
    folder (same file system, so the final step is a rename, never a copy).
 2. The temp is ``fsync``-ed (always; +0.9 ms per file, spike 2026-12-10).
-3. It is published: ``REPLACE`` swaps it in with ``os.replace``; ``REFUSE`` uses the
-   no-replace rename and raises ``FileAlreadyExistsError`` if the target exists --
-   checked by the rename itself, so there is no gap between "check" and "write".
+3. It is published: ``REPLACE`` swaps it in atomically (``_platform_share.replace_file``:
+   POSIX rename on Windows, so a reader of the old file does not block it); ``REFUSE``
+   uses the no-replace rename and raises ``FileAlreadyExistsError`` if the target
+   exists -- checked by the rename itself, so there is no gap between "check" and
+   "write". A short lock (virus scanner, sync client) is retried (``_lock_retry``).
 
 If anything fails, the target is unchanged and the temp is removed under the cleanup
 rule (``_cleanup``). The parent folder is created if missing (kept from
@@ -27,7 +29,6 @@ intermediate states.
 from __future__ import annotations
 
 import json
-import os
 import secrets
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -35,7 +36,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import _cleanup, _platform_ops
+from . import _cleanup, _platform_ops, _platform_share
+from ._lock_retry import retry_while_locked
 from .errors import to_file_service_error
 
 __all__ = [
@@ -88,6 +90,9 @@ def publish_temp(temp: Path, target: Path, on_existing: OnExisting, *, sync: boo
         on_existing: ``REPLACE`` swaps it in, ``REFUSE`` never overwrites.
         sync: ``fsync`` the temp first (``False`` only if the caller already did).
 
+    A lock on the way (another handle on *target* or *temp*) is retried briefly
+    (``_lock_retry``); a lasting one ends in ``FileLockedError``.
+
     Raises:
         RuntimeError: *temp* does not exist (nothing was written).
         FileServiceError: Publishing failed; *temp* is left for the caller to clean up.
@@ -98,9 +103,9 @@ def publish_temp(temp: Path, target: Path, on_existing: OnExisting, *, sync: boo
         if sync:
             _platform_ops.fsync_file(temp)
         if on_existing is OnExisting.REFUSE:
-            _platform_ops.rename_no_replace(temp, target)
+            retry_while_locked(lambda: _platform_ops.rename_no_replace(temp, target), target)
         else:
-            os.replace(temp, target)
+            retry_while_locked(lambda: _platform_share.replace_file(temp, target), target)
     except OSError as error:
         raise to_file_service_error(error, target) from error
 

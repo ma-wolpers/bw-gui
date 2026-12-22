@@ -21,7 +21,8 @@ import shutil
 import stat
 from pathlib import Path
 
-from . import _cleanup, _platform_ops
+from . import _cleanup, _platform_ops, _platform_share
+from ._lock_retry import retry_while_locked
 from .errors import to_file_service_error
 from .write import OnExisting, ensure_parent, publish_temp, temp_name_for
 
@@ -52,13 +53,13 @@ def ensure_dir(path: Path) -> Path:
 
 
 def delete_file(path: Path, *, missing_ok: bool = False) -> None:
-    """Delete the file *path*.
+    """Delete the file *path*; a short lock is retried (``_lock_retry``).
 
     Raises:
         FileServiceError: ``FileMissingError`` (unless *missing_ok*), locked, read-only ...
     """
     try:
-        os.remove(path)
+        retry_while_locked(lambda: os.remove(path), Path(path))
     except FileNotFoundError as error:
         if not missing_ok:
             raise to_file_service_error(error, path) from error
@@ -128,7 +129,10 @@ def move(src: Path, dst: Path, *, on_existing: OnExisting = OnExisting.REFUSE) -
     Args:
         src: What to move.
         dst: The new path (its folder is created if missing).
-        on_existing: ``REFUSE`` (default) never overwrites; ``REPLACE`` replaces a file.
+        on_existing: ``REFUSE`` (default) never overwrites; ``REPLACE`` replaces a file
+            atomically (``_platform_share.replace_file``).
+
+    A short lock is retried (``_lock_retry``).
 
     Raises:
         FileServiceError: ``FileMissingError`` for *src*, ``FileAlreadyExistsError`` for
@@ -137,25 +141,31 @@ def move(src: Path, dst: Path, *, on_existing: OnExisting = OnExisting.REFUSE) -
     src, dst = Path(src), Path(dst)
     ensure_parent(dst)
     try:
-        if on_existing is OnExisting.REPLACE:
-            os.replace(src, dst)
-        elif src.is_dir() and not _platform_ops.IS_WINDOWS:
-            if os.path.lexists(dst):
-                raise FileExistsError(17, "exists", str(dst))
-            os.rename(src, dst)
-        else:
-            _platform_ops.rename_no_replace(src, dst)
+        retry_while_locked(lambda: _move_once(src, dst, on_existing), dst)
     except FileNotFoundError as error:
         raise to_file_service_error(error, src if not src.exists() else dst) from error
     except OSError as error:
         raise to_file_service_error(error, dst) from error
 
 
+def _move_once(src: Path, dst: Path, on_existing: OnExisting) -> None:
+    """One attempt of `move` (plain ``OSError``)."""
+    if on_existing is OnExisting.REPLACE:
+        _platform_share.replace_file(src, dst)
+    elif src.is_dir() and not _platform_ops.IS_WINDOWS:
+        if os.path.lexists(dst):
+            raise FileExistsError(17, "exists", str(dst))
+        os.rename(src, dst)
+    else:
+        _platform_ops.rename_no_replace(src, dst)
+
+
 def copy_file(src: Path, dst: Path, *, on_existing: OnExisting, preserve_metadata: bool = True) -> None:
     """Copy the file *src* to *dst* atomically (Rev. 7 contract, metadata before publish).
 
     Order: content into the hidden temp next to *dst* → ``fsync`` → metadata on the
-    **temp** → publish. Nothing is applied to *dst* after publishing, so the new file
+    **temp** → publish. *src* is read with delete sharing (``_platform_share``), so
+    copying never blocks replacing or moving *src* meanwhile. Nothing is applied to *dst* after publishing, so the new file
     never shows an intermediate state.
 
     Args:
@@ -176,7 +186,8 @@ def copy_file(src: Path, dst: Path, *, on_existing: OnExisting, preserve_metadat
     temp = temp_name_for(dst)
     try:
         try:
-            shutil.copyfile(src, temp)
+            with _platform_share.open_for_reading(src) as source_file, open(temp, "xb") as temp_file:
+                shutil.copyfileobj(source_file, temp_file, 1024 * 1024)
             _platform_ops.fsync_file(temp)
             if preserve_metadata:
                 source = os.stat(src)

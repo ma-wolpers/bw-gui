@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from bw_gui.files import _platform_ops
+from bw_gui.files import _platform_ops, _platform_share
 from bw_gui.files.errors import FileAlreadyExistsError, FileMissingError, FileServiceError
 from bw_gui.files.ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move
 from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries
@@ -145,13 +145,13 @@ def test_copy_file_applies_metadata_to_the_temp_before_publishing(tmp_path, monk
     dst = tmp_path / "ziel.txt"
     dst.write_bytes(b"alt")
     calls = []
-    for name in ("utime", "chmod", "replace"):
-        real = getattr(os, name)
-        monkeypatch.setattr(os, name, lambda *a, _n=name, _r=real, **k: calls.append((_n, Path(a[0]).name)) or _r(*a, **k))
+    for module, name in ((os, "utime"), (os, "chmod"), (_platform_share, "replace_file")):
+        real = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda *a, _n=name, _r=real, **k: calls.append((_n, Path(a[0]).name)) or _r(*a, **k))
 
     copy_file(src, dst, on_existing=OnExisting.REPLACE)
 
-    assert [name for name, _ in calls] == ["utime", "chmod", "replace"]
+    assert [name for name, _ in calls] == ["utime", "chmod", "replace_file"]
     assert all(target.startswith(".ziel.") for name, target in calls)
     assert dst.read_bytes() == b"x"
 

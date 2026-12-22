@@ -51,7 +51,26 @@ standard library and `bw_gui.files.*`. Checked statically by
 without a display.)
 
 **Platform isolation.** Win32 calls (`ctypes`, `CreateFileW`, attributes, times) live only
-in `files/_platform_ops.py`. Every other module calls its functions.
+in `files/_platform_ops.py` and `files/_platform_share.py` (reading with delete sharing,
+POSIX replace). Every other module calls their functions.
+
+**Readers never block writers; short locks are retried** (spike 2026-12-22, user decision
+2026-12-22 "A + C"):
+
+- On Windows every `read_*` and the source of `copy_file` are opened with read, write
+  **and delete** sharing. Another handle (in the same app, e.g. a background preload, or
+  in another one) may replace, rename or delete the file meanwhile; the reader finishes
+  the old content.
+- Every replacing publish (`atomic_*`, `copy_file`, `move(REPLACE)`, exports) renames
+  with POSIX semantics (`FileRenameInfoEx`), so such a reader does not block it. A file
+  system without POSIX rename (FAT/exFAT, some shares) falls back to `os.replace`.
+- The lock probe `is_locked` opens with `DELETE` and full sharing: it reports exactly the
+  handles that block this replace (share mode R or RW, e.g. a viewer).
+- Publishing, `move` and `delete_file` retry a **lock** briefly (`_lock_retry`, 4 × 0.25 s,
+  formerly only the export). Missing files, write protection and missing rights fail at
+  once; a lasting lock ends in `FileLockedError`.
+- **GRENZE:** On a file system without POSIX rename a delete-sharing reader blocks the
+  replace again (access denied, not retried).
 
 **Errors.** Everything `files` raises for a file-system problem is a `FileServiceError`:
 
@@ -111,9 +130,10 @@ and cloud folders may show intermediate states.
   exception, the temp is published.
 - The temp is `.{stem}.{token}.tmp{suffix}` in the target folder. The suffix stays last
   so format-by-extension writers keep working. The parent folder is created if missing.
-- Publishing: `fsync` the temp (always), then `REPLACE` uses `os.replace`, and `REFUSE`
-  uses the no-replace rename, raising `FileAlreadyExistsError` if the target exists.
-  The rename itself is the check, so there is no race.
+- Publishing: `fsync` the temp (always), then `REPLACE` replaces atomically (POSIX
+  rename on Windows, see "Readers never block writers"), and `REFUSE` uses the
+  no-replace rename, raising `FileAlreadyExistsError` if the target exists. The rename
+  itself is the check, so there is no race. A short lock is retried.
 - If the block raises or publishing fails, the target is unchanged and the temp is
   removed (cleanup rule). A block that wrote nothing raises `RuntimeError`.
 - The target never inherits mode bits from the temp. A write-protected target raises
@@ -316,8 +336,9 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
     (default) this gives `ExportFailure(stage="preflight", FileLockedError)` and the
     writer never runs. Under `"alternate_name"` the export goes to "Name (neu).pdf",
     "Name (neu 2).pdf" … (an existing mark is stripped first);
-  - a lock that appears during the build is retried at publish (4 × 0.25 s); only
-    under `"alternate_name"` the alternate names follow;
+  - a lock that appears during the build is retried at publish (4 × 0.25 s, the common
+    `_lock_retry` of every write); only under `"alternate_name"` the alternate names
+    follow;
   - a write-protected target is `FileReadOnlyError` (category `file_service`), never a
     lock, and never unprotected.
 - **`status`, binding truth table** (`a` artifacts, `f` failures, `s` skipped):
@@ -391,12 +412,25 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
 | `os.replace` onto a read-only target | WinError 5, like a file open elsewhere | `FileReadOnlyError` vs. `FileLockedError` by attribute; the write protection is never lifted silently |
 | `os.replace` with a read-only temp file | works, target is read-only afterwards | atomic writes do not carry the temp's mode bits; only `copy_file` copies them on purpose |
 | `os.rename` onto an existing file | `FileExistsError` (183), both unchanged | basis of "never overwrite" (`REFUSE`, `rename_no_replace`) |
-| `os.replace` onto a file open for reading | WinError 5 | matches the exclusive-open lock probe |
+| `os.replace` onto a file open for reading | WinError 5 | matched the exclusive-open lock probe (until 2026-12-22) |
 | times set in `ns` | stored in 100-ns ticks, the rest is cut off | tests compare in whole ticks |
 | `fsync` in an atomic write (4 KiB) | 1.2 → 2.1 ms per file | always `fsync`, no switch |
 | `os.startfile` on a PDF | returns after ~350 ms without waiting for the viewer | the opener does not block |
 | `explorer` with `["/select,<path>"]` as a list | opens "Documents" **without** selection (path with spaces/brackets) | never as a list |
 | command line `explorer /select,"<path>"` | file selected, exit code still 1 | `reveal_in_file_manager` builds exactly this line; exit code 1 is no error |
+
+### Spike 2026-12-22: reading and replacing at the same time (Windows 11, NTFS)
+
+| Case | Result | Consequence |
+|---|---|---|
+| Python `open()` reader + `os.replace`/`os.rename`/`os.remove` | WinError 5 / 32 / 32 | Python shares no delete access: every reader blocked every writer |
+| reader with delete sharing + `os.rename`/`os.remove` | works; the reader finishes the old content | `read_*` open with delete sharing |
+| reader with delete sharing + `os.replace` | still WinError 5 (`MoveFileEx`) | replace via POSIX rename |
+| reader with delete sharing + POSIX rename (`FileRenameInfoEx`) | works, target new at once, no leftovers | `_platform_share.replace_file` |
+| reader with share R or RW + POSIX rename | WinError 32, target unchanged | a viewer still blocks: lock, retried, then `FileLockedError` |
+| write-protected target + POSIX rename | WinError 5 | still `FileReadOnlyError`, never unprotected |
+| lock probe "DELETE + full sharing" vs. readers R / RW / RWD / none | locked / locked / free / free | exactly the cases POSIX rename fails: probe now with full sharing |
+| cost | 200 replaces: 1.2 → 1.8 ms each | negligible |
 
 ## Modules
 
@@ -404,6 +438,7 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
 |---|---|---|
 | `files/errors.py` | error classes, `to_file_service_error` | 4.1a |
 | `files/_platform_ops.py` | Win32/POSIX primitives: no-replace rename, exclusive create, times, attributes, write protection, lock probe | 4.1a |
+| `files/_platform_share.py`, `_lock_retry.py` | reading with delete sharing, POSIX replace; short retry while locked | 4.2 (Korrektor S2b) |
 | `files/_cleanup.py` | the one cleanup rule (`run_cleanup`, `remove_file`, `remove_tree`) | 4.1b |
 | `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | 4.1b |
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |

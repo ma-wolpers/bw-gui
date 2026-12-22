@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from bw_gui.files import context, export, write
+from bw_gui.files import _lock_retry, _platform_share, context
 from bw_gui.files._export_model import (
     BatchItem,
     BroadExpectedError,
@@ -141,34 +141,41 @@ def test_alternate_names_strip_an_existing_mark(tmp_path):
     assert names == ["A (neu).pdf", "A (neu 2).pdf"]
 
 
+def _sharing_violation(target):
+    return OSError(13, "gesperrt", str(target), 32) if sys.platform == "win32" else PermissionError(13, "gesperrt")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Sperren gibt es nur unter Windows")
 def test_lock_during_the_build_is_retried(tmp_path, opener, monkeypatch):
-    monkeypatch.setattr(export, "PUBLISH_RETRY_DELAY_SECONDS", 0)
+    monkeypatch.setattr(_lock_retry, "LOCK_RETRY_DELAY_SECONDS", 0)
     calls = []
-    real = write.publish_temp
+    real = _platform_share.replace_file
 
-    def flaky(temp, target, on_existing, **kwargs):
-        calls.append(target)
+    def flaky(src, dst):
+        calls.append(dst)
         if len(calls) < 3:
-            raise FileLockedError("gesperrt", path=target)
-        return real(temp, target, on_existing, **kwargs)
+            raise _sharing_violation(dst)
+        return real(src, dst)
 
-    monkeypatch.setattr(export, "publish_temp", flaky)
+    monkeypatch.setattr(_platform_share, "replace_file", flaky)
     result = _service().export_file("pdf", tmp_path / "b.pdf", _writes(), on_existing=REPLACE)
     assert result.status == "success" and len(calls) == 3
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Sperren gibt es nur unter Windows")
 def test_lasting_lock_gives_up_after_the_attempts(tmp_path, opener, monkeypatch):
-    monkeypatch.setattr(export, "PUBLISH_RETRY_DELAY_SECONDS", 0)
+    monkeypatch.setattr(_lock_retry, "LOCK_RETRY_DELAY_SECONDS", 0)
     calls = []
 
-    def locked(temp, target, on_existing, **kwargs):
-        calls.append(target)
-        raise FileLockedError("gesperrt", path=target)
+    def locked(src, dst):
+        calls.append(dst)
+        raise _sharing_violation(dst)
 
-    monkeypatch.setattr(export, "publish_temp", locked)
+    monkeypatch.setattr(_platform_share, "replace_file", locked)
     result = _service().export_file("pdf", tmp_path / "b.pdf", _writes(), on_existing=REPLACE)
     assert result.status == "failed" and result.failures[0].stage == "commit"
-    assert len(calls) == export.PUBLISH_ATTEMPTS
+    assert isinstance(result.failures[0].error, FileLockedError)
+    assert len(calls) == _lock_retry.LOCK_RETRY_ATTEMPTS
     assert _names(tmp_path) == []
 
 

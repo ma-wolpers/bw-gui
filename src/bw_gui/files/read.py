@@ -24,6 +24,7 @@ from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Literal, TypeVar
 
+from . import _platform_share
 from .errors import FileMissingError, FileParseError, FileServiceError, to_file_service_error
 
 __all__ = [
@@ -43,13 +44,17 @@ _CATEGORIES = frozenset({"missing", "unreadable", "invalid"})
 
 
 def read_bytes(path: Path) -> bytes:
-    """Return the content of *path*.
+    """Return the content of *path*; others may replace, rename or delete it meanwhile.
+
+    On Windows the file is opened with delete sharing (``_platform_share``): reading
+    never makes an atomic write, ``move`` or ``delete_file`` of the same file fail -
+    in this app or another one (e.g. a background preload next to the writer).
 
     Raises:
         FileServiceError: ``FileMissingError``, ``FileAccessError``/``FileLockedError`` ...
     """
     try:
-        return Path(path).read_bytes()
+        return _platform_share.read_file(Path(path))
     except OSError as error:
         raise to_file_service_error(error, path) from error
 

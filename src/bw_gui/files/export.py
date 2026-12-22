@@ -6,8 +6,9 @@ One item runs through one pipeline (``_export_one``), whether alone or in a batc
    (``prepare_target``): a file open in another program blocks with ``FileLockedError``
    under ``"error"`` (default) or moves to "Name (neu).pdf" under ``"alternate_name"``.
 2. The writer renders into the hidden temp next to the target.
-3. Publishing retries a lock that appears during the build (4 × 0.25 s, Blattwerk's
-   values); then, only under ``"alternate_name"``, the alternate names.
+3. Publishing retries a lock that appears during the build (``publish_temp`` through
+   ``_lock_retry``: 4 × 0.25 s, Blattwerk's values, now for every write); then, only
+   under ``"alternate_name"``, the alternate names.
 
 Errors become results, not exceptions: ``FileServiceError`` → ``file_service``,
 ``OSError`` → ``io``, a declared ``expected_errors`` class → ``declared_format``. A
@@ -21,7 +22,6 @@ from __future__ import annotations
 import logging
 import re
 import sys
-import time
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
@@ -46,8 +46,6 @@ from .export_settings import LOCK_POLICY_ALTERNATE, PDF_KIND, ExportSettings
 from .write import OnExisting, ensure_parent, publish_temp, temp_name_for
 
 LOGGER = logging.getLogger("bw_gui.files")
-PUBLISH_ATTEMPTS = 4
-PUBLISH_RETRY_DELAY_SECONDS = 0.25
 ALTERNATE_NAME_MARK = "neu"
 MAX_ALTERNATE_NAMES = 50
 _ALTERNATE_MARK = re.compile(rf" \({ALTERNATE_NAME_MARK}(?: \d+)?\)$")
@@ -219,14 +217,11 @@ class ExportService:
         if on_existing is OnExisting.REPLACE and settings.locked_target_policy == LOCK_POLICY_ALTERNATE:
             candidates += [c for c in alternate_target_names(target) if c != target]
         for candidate in candidates:
-            for attempt in range(PUBLISH_ATTEMPTS):
-                try:
-                    publish_temp(temp, candidate, on_existing)
-                    return candidate
-                except FileLockedError as locked:
-                    last = locked
-                    if attempt + 1 < PUBLISH_ATTEMPTS:
-                        time.sleep(PUBLISH_RETRY_DELAY_SECONDS)
+            try:
+                publish_temp(temp, candidate, on_existing)  # retries a short lock itself
+                return candidate
+            except FileLockedError as locked:
+                last = locked
         raise last
 
     def _preflight(self, targets: list[Path], on_existing: OnExisting, settings: ExportSettings):

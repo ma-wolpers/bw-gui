@@ -1,8 +1,9 @@
-"""Platform primitives of ``bw_gui.files``: the only module that talks to Win32/ctypes.
+"""Platform primitives of ``bw_gui.files``; with ``_platform_share`` the only modules that talk to Win32/ctypes.
 
 Moved up from Blattwerk ``app/core/migration/fs_ops.py`` (bw-gui plan 4.1a, F13) and
-Blattwerk ``app/storage/file_lock_probe_adapter.py``. Every other ``files`` module calls
-these functions; app code never does (``FILE_SERVICE_CONTRACT.md``, "Platform isolation").
+Blattwerk ``app/storage/file_lock_probe_adapter.py``. Reading with delete sharing and
+the POSIX replace live in ``_platform_share``. Every other ``files`` module calls these
+functions; app code never does (``FILE_SERVICE_CONTRACT.md``, "Platform isolation").
 
 Rules kept from the migration:
 
@@ -40,7 +41,6 @@ TRANSFERRED_ATTRIBUTES = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_AT
 _DELETE_ACCESS = 0x00010000
 _FILE_WRITE_ATTRIBUTES = 0x100
 _SHARE_ALL = 0x7
-_NO_SHARING = 0
 _OPEN_EXISTING = 3
 _FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
 _ERROR_FILE_NOT_FOUND = 2
@@ -69,6 +69,8 @@ def _kernel32():
     kernel32.SetFileAttributesW.restype = wintypes.BOOL
     kernel32.SetFileTime.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.LPVOID, wintypes.LPVOID]
     kernel32.SetFileTime.restype = wintypes.BOOL
+    kernel32.SetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel32.SetFileInformationByHandle.restype = wintypes.BOOL
     return kernel32
 
 
@@ -228,20 +230,25 @@ def set_creation_time(path: Path, creation_ns: int | None) -> bool:
 def is_locked(path: Path) -> bool:
     """Whether *path* exists and another handle keeps it from being replaced right now.
 
-    Windows: an exclusive open with ``DELETE`` access and no sharing, closed at once.
-    Verified in Blattwerk (spike 2026-10-27, local and in a synced folder): any open
-    handle (share mode R, RW, even RWD) makes ``os.replace`` fail, and this probe fails
-    in exactly those cases; the weaker "DELETE with full sharing" misses RWD. A missing
-    file is never locked. Other systems replace open files, so nothing is ever locked.
+    Windows: an open with ``DELETE`` access and full sharing, closed at once. It fails
+    exactly when a handle without delete sharing exists (share mode R or RW: a viewer,
+    Python's ``open()``) - the same cases in which ``_platform_share.replace_file``
+    (POSIX rename) fails; a reader with delete sharing (``files.read_*``) is no lock
+    (spike 2026-12-22). Until then the probe opened exclusively, matching classic
+    ``os.replace``, which RWD readers block as well (Blattwerk spike 2026-10-27). A
+    missing file is never locked. Other systems replace open files, so nothing is
+    ever locked.
 
-    GRENZE: An existing file the user may not delete (ACL) also counts as locked.
+    GRENZE: An existing file the user may not delete (ACL) also counts as locked. On a
+    file system without POSIX rename an RWD reader blocks the replace but is no lock
+    here (``_platform_share``).
     """
     if not IS_WINDOWS:
         return False
     import ctypes
 
     kernel32 = _kernel32()
-    handle = kernel32.CreateFileW(str(path), _DELETE_ACCESS, _NO_SHARING, None, _OPEN_EXISTING, 0, None)
+    handle = kernel32.CreateFileW(str(path), _DELETE_ACCESS, _SHARE_ALL, None, _OPEN_EXISTING, 0, None)
     if handle == _invalid_handle():
         return ctypes.get_last_error() not in {_ERROR_FILE_NOT_FOUND, _ERROR_PATH_NOT_FOUND}
     kernel32.CloseHandle(handle)
