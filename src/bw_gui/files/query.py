@@ -29,7 +29,7 @@ from pathlib import Path
 from . import _platform_ops
 from .errors import FileMissingError, to_file_service_error
 
-__all__ = ["Entry", "exists", "file_entry", "find_files", "is_dir", "is_file", "list_entries", "real_path"]
+__all__ = ["Entry", "exists", "file_entry", "find_files", "is_dir", "is_file", "list_entries", "real_path", "same_file"]
 
 
 @dataclass(frozen=True)
@@ -107,6 +107,31 @@ def real_path(path: Path | str) -> Path:
         return given.resolve()
     except OSError as error:
         raise to_file_service_error(error, given) from error
+
+
+def same_file(first: Path | str, second: Path | str) -> bool:
+    """Whether both paths name the same existing file or folder (``os.path.samefile``).
+
+    Compares the objects, not the spellings: upper/lower case, a mapped drive or a link
+    cannot hide a match. Use it before overwriting ("is the target one of my sources?")
+    or for a case-only rename.
+
+    Returns:
+        ``False`` if either path is missing or ``""``.
+
+    Raises:
+        FileServiceError: a path exists but cannot be examined (callers decide what
+            "unknown" means for them).
+    """
+    first_path, second_path = _given(first), _given(second)
+    if first_path is None or second_path is None:
+        return False
+    try:
+        return os.path.samefile(first_path, second_path)
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        raise to_file_service_error(error, first_path) from error
 
 
 def _entry(path: Path, result: os.stat_result, is_folder: bool) -> Entry:

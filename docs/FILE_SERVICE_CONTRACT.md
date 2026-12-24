@@ -182,6 +182,9 @@ behaves as `bw_libs/app_paths.py` did:
   links followed, the real spelling of existing parts, missing parts kept. For "two
   spellings, one file" (duplicate checks, "inside that folder?"); `OSError` becomes a
   `FileServiceError`.
+- `same_file(first, second)` is `os.path.samefile`: the objects, not the spellings (case,
+  mapped drives, links). `False` if either is missing or `""`; other `OSError` becomes a
+  `FileServiceError`, so "unknown" stays the caller's decision.
 - **An empty string is no path** (4.3, 2026-12-25): `os.path.exists("")` is `False`, but
   `Path("")` is the current folder. `exists`/`is_file`/`is_dir("")` are `False`,
   `file_entry("")` is `None`, `find_files("")` is `[]`, `list_entries("")` raises

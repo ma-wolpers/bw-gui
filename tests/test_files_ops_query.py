@@ -16,7 +16,7 @@ import pytest
 from bw_gui.files import _platform_ops, _platform_share
 from bw_gui.files.errors import FileAlreadyExistsError, FileMissingError, FileServiceError
 from bw_gui.files.ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move
-from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries, real_path
+from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries, real_path, same_file
 from bw_gui.files.write import OnExisting
 
 _TICK = 100
@@ -309,3 +309,16 @@ def test_real_path_gives_one_spelling_for_one_file(tmp_path):
     (tmp_path / "Bild.PNG").write_bytes(b"")
 
     assert real_path(tmp_path / "bild.png") == real_path(tmp_path / "Bild.PNG")
+
+
+def test_same_file_compares_objects_and_is_false_for_missing(tmp_path):
+    (tmp_path / "Ordner").mkdir()
+    (tmp_path / "a.pdf").write_bytes(b"x")
+    (tmp_path / "b.pdf").write_bytes(b"x")
+
+    assert same_file(tmp_path / "Ordner" / ".." / "a.pdf", tmp_path / "a.pdf")
+    assert not same_file(tmp_path / "a.pdf", tmp_path / "b.pdf")
+    assert not same_file(tmp_path / "a.pdf", tmp_path / "fehlt.pdf")
+    assert not same_file("", tmp_path / "a.pdf")
+    if sys.platform == "win32":
+        assert same_file(tmp_path / "ordner", tmp_path / "Ordner")  # case-only spelling
