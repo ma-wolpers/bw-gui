@@ -178,6 +178,16 @@ behaves as `bw_libs/app_paths.py` did:
 - Prefer "read or default" to "exists, then read": the file can vanish in between.
 - Pure path arithmetic (`/`, `with_suffix`, `absolute`, `home`) is not file-system
   access.
+- `real_path(path)` is `Path.resolve()` (not strict) behind the file layer: absolute,
+  links followed, the real spelling of existing parts, missing parts kept. For "two
+  spellings, one file" (duplicate checks, "inside that folder?"); `OSError` becomes a
+  `FileServiceError`.
+- **An empty string is no path** (4.3, 2026-12-25): `os.path.exists("")` is `False`, but
+  `Path("")` is the current folder. `exists`/`is_file`/`is_dir("")` are `False`,
+  `file_entry("")` is `None`, `find_files("")` is `[]`, `list_entries("")` raises
+  `FileMissingError`, `real_path("")` raises `ValueError` (a programming error: the answer
+  would be a guess). A `Path` object cannot be checked (`Path("") == Path(".")`), so apps
+  pass strings from settings and dialogs on unchanged.
 
 ## Operations (`files.ops`)
 

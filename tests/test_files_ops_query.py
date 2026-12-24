@@ -16,7 +16,7 @@ import pytest
 from bw_gui.files import _platform_ops, _platform_share
 from bw_gui.files.errors import FileAlreadyExistsError, FileMissingError, FileServiceError
 from bw_gui.files.ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move
-from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries
+from bw_gui.files.query import exists, file_entry, find_files, is_dir, is_file, list_entries, real_path
 from bw_gui.files.write import OnExisting
 
 _TICK = 100
@@ -280,3 +280,32 @@ def test_set_readonly_on_a_missing_file_is_a_file_service_error(tmp_path):
 
     with pytest.raises(FileMissingError):
         set_readonly(tmp_path / "missing.json", False)
+
+
+def test_empty_string_is_no_path_not_the_current_folder(tmp_path, monkeypatch):
+    """``Path("")`` is ``.``; ``os.path`` says "nothing there" and so does ``files.query``."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "liegt.txt").write_bytes(b"")
+
+    assert not exists("") and not is_dir("") and not is_file("")
+    assert file_entry("") is None
+    assert find_files("") == []
+    with pytest.raises(FileMissingError):
+        list_entries("")
+    with pytest.raises(ValueError):
+        real_path("")
+    assert is_dir(str(tmp_path)) and exists(str(tmp_path / "liegt.txt"))  # non-empty strings work
+
+
+def test_real_path_normalises_and_keeps_missing_parts(tmp_path):
+    (tmp_path / "Ordner").mkdir()
+
+    assert real_path(tmp_path / "Ordner" / ".." / "Ordner") == (tmp_path / "Ordner").resolve()
+    assert real_path(tmp_path / "noch_nicht" / "da.txt") == (tmp_path / "noch_nicht" / "da.txt").resolve()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows: Gross-/Kleinschreibung egal")
+def test_real_path_gives_one_spelling_for_one_file(tmp_path):
+    (tmp_path / "Bild.PNG").write_bytes(b"")
+
+    assert real_path(tmp_path / "bild.png") == real_path(tmp_path / "Bild.PNG")

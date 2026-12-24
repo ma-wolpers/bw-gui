@@ -10,7 +10,14 @@ and more robust than the raw calls (speed check S3):
   and the read the file may vanish; the read itself is the reliable check.
 
 Pure path arithmetic (``Path / name``, ``with_suffix``, ``absolute``, ``home``) is no file
-system access and stays in app code.
+system access and stays in app code. ``Path.resolve()`` asks the disk (links, real
+spelling) and goes through :func:`real_path`.
+
+**An empty string is no path.** ``os.path.exists("")`` is ``False``, but ``Path("")``
+is the current folder, so ``Path("").is_dir()`` is ``True``. Settings and dialogs often
+hand over ``""``; every function here treats it as "nothing there" (or rejects it
+where an answer would be a guess). A ``Path`` object cannot be checked: ``Path("")``
+already equals ``Path(".")``.
 """
 
 from __future__ import annotations
@@ -20,9 +27,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import _platform_ops
-from .errors import to_file_service_error
+from .errors import FileMissingError, to_file_service_error
 
-__all__ = ["Entry", "exists", "file_entry", "find_files", "is_dir", "is_file", "list_entries"]
+__all__ = ["Entry", "exists", "file_entry", "find_files", "is_dir", "is_file", "list_entries", "real_path"]
 
 
 @dataclass(frozen=True)
@@ -49,19 +56,57 @@ class Entry:
         return self.path.name
 
 
-def exists(path: Path) -> bool:
-    """Whether *path* exists (file or folder). Prefer reading with a default over this."""
-    return Path(path).exists()
+def _given(path: Path | str) -> Path | None:
+    """*path* as a ``Path``, or ``None`` for an empty string (see the module docstring)."""
+    if isinstance(path, str) and not path:
+        return None
+    return Path(path)
 
 
-def is_file(path: Path) -> bool:
-    """Whether *path* is an existing file."""
-    return Path(path).is_file()
+def exists(path: Path | str) -> bool:
+    """Whether *path* exists (file or folder); ``False`` for ``""``. Prefer reading with a default."""
+    given = _given(path)
+    return given is not None and given.exists()
 
 
-def is_dir(path: Path) -> bool:
-    """Whether *path* is an existing folder."""
-    return Path(path).is_dir()
+def is_file(path: Path | str) -> bool:
+    """Whether *path* is an existing file; ``False`` for ``""``."""
+    given = _given(path)
+    return given is not None and given.is_file()
+
+
+def is_dir(path: Path | str) -> bool:
+    """Whether *path* is an existing folder; ``False`` for ``""`` (not the current folder)."""
+    given = _given(path)
+    return given is not None and given.is_dir()
+
+
+def real_path(path: Path | str) -> Path:
+    """The absolute path with links followed and the real spelling of existing parts.
+
+    The file-system question behind ``Path.resolve()`` (not strict): parts that do not
+    exist (yet) are kept as given. Use it where two spellings of one file must compare
+    equal, e.g. "already loaded?" or "inside that folder?". A plain absolute path without
+    asking the disk is ``Path.absolute()`` (path arithmetic, allowed in app code).
+
+    Args:
+        path: The path to normalise.
+
+    Raises:
+        ValueError: *path* is ``""``; resolving it would silently mean the current folder.
+        FileServiceError: the path cannot be examined.
+
+    Example:
+        >>> real_path("a/../b") == Path("b").absolute()
+        True
+    """
+    given = _given(path)
+    if given is None:
+        raise ValueError("real_path braucht einen Pfad, nicht den leeren Text.")
+    try:
+        return given.resolve()
+    except OSError as error:
+        raise to_file_service_error(error, given) from error
 
 
 def _entry(path: Path, result: os.stat_result, is_folder: bool) -> Entry:
@@ -74,13 +119,15 @@ def _entry(path: Path, result: os.stat_result, is_folder: bool) -> Entry:
     )
 
 
-def file_entry(path: Path) -> Entry | None:
-    """The :class:`Entry` of *path*, or ``None`` if it does not exist.
+def file_entry(path: Path | str) -> Entry | None:
+    """The :class:`Entry` of *path*, or ``None`` if it does not exist (or is ``""``).
 
     Raises:
         FileServiceError: *path* exists but cannot be examined.
     """
-    path = Path(path)
+    path = _given(path)
+    if path is None:
+        return None
     try:
         result = os.stat(path)
     except FileNotFoundError:
@@ -90,7 +137,7 @@ def file_entry(path: Path) -> Entry | None:
     return _entry(path, result, os.path.isdir(path))
 
 
-def list_entries(folder: Path, *, include_hidden: bool = True) -> list[Entry]:
+def list_entries(folder: Path | str, *, include_hidden: bool = True) -> list[Entry]:
     """The entries of *folder*, sorted by name (case-insensitive).
 
     Args:
@@ -98,9 +145,12 @@ def list_entries(folder: Path, *, include_hidden: bool = True) -> list[Entry]:
         include_hidden: ``False`` leaves out dot names and hidden/system files.
 
     Raises:
-        FileServiceError: *folder* is missing (``FileMissingError``) or not readable.
+        FileServiceError: *folder* is missing or ``""`` (``FileMissingError``) or not readable.
     """
-    folder = Path(folder)
+    given = _given(folder)
+    if given is None:
+        raise FileMissingError("Kein Ordner angegeben.", path=None)
+    folder = given
     entries = []
     try:
         with os.scandir(folder) as listing:
@@ -118,19 +168,19 @@ def list_entries(folder: Path, *, include_hidden: bool = True) -> list[Entry]:
     return sorted(entries, key=lambda entry: entry.name.casefold())
 
 
-def find_files(folder: Path, pattern: str = "*", *, recursive: bool = False) -> list[Path]:
+def find_files(folder: Path | str, pattern: str = "*", *, recursive: bool = False) -> list[Path]:
     """Files in *folder* whose name matches *pattern* (``fnmatch`` style), sorted.
 
     Args:
-        folder: Where to search; a missing folder gives an empty list.
+        folder: Where to search; a missing folder (or ``""``) gives an empty list.
         pattern: Name pattern, e.g. ``"*.pdf"``.
         recursive: Also search all sub-folders.
 
     Raises:
         FileServiceError: *folder* exists but cannot be read.
     """
-    folder = Path(folder)
-    if not folder.is_dir():
+    folder = _given(folder)
+    if folder is None or not folder.is_dir():
         return []
     try:
         found = folder.rglob(pattern) if recursive else folder.glob(pattern)
