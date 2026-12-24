@@ -13,25 +13,38 @@ and more. bw-gui does all of that for you. You just describe what's *in* your wi
 
 ---
 
-## What is `bw_libs`?
+## Getting `bw_gui` importable
 
-`bw_libs` is **not** the library. It is a tiny bootstrap helper that each
-consuming program copies into itself. Its sole job is to find the real `bw-gui`
-installation on the file system and add it to `sys.path`, so that
-`import bw_gui` works regardless of how the program is launched.
+bw-gui sits next to your program as a sibling checkout (`../bw-gui`, or
+`../../bw-gui` for programs one level deeper such as Kartograph) and is
+installed into the program's virtual environment as an **editable package**.
+One line in `requirements.txt` does it:
 
-```
-my_program/
-  bw_libs/
-    shared_gui_core.py   ← bootstrap: finds bw-gui/src/ and adds it to sys.path
-  main.py                ← your program
+```text
+# requirements.txt of my_program
+-e ../bw-gui
 ```
 
-You never modify `bw_libs`. If `import bw_gui` fails, check that:
-1. `bw-gui` sits next to your program as a sibling folder (`../bw-gui`, so that
-   `../bw-gui/src` exists). `ensure_bw_gui_on_path()` also checks `../../bw-gui/src`
-   and, as a last resort, a stale copy at `./bw-gui/src`; see `bw_libs/shared_gui_core.py`.
-2. `bw_libs/shared_gui_core.py` is calling `ensure_bw_gui_on_path()` at startup
+```text
+Code/
+  bw-gui/        ← the library (src/bw_gui)
+  my_program/
+    requirements.txt   ← "-e ../bw-gui"
+    main.py
+```
+
+After `pip install -r requirements.txt`, `import bw_gui` works however the
+program is launched, and edits in `../bw-gui` take effect without reinstalling.
+`bw_gui.testing.import_source.assert_bw_gui_from_sibling(repo_root)` checks in
+your tests that the installation really points to the sibling checkout.
+
+**Why not a path bootstrap?** Programs used to copy a `bw_libs/` folder whose
+`ensure_bw_gui_on_path()` put `../bw-gui/src` on `sys.path`. When a hub shows
+several programs in one process (Schulpilot), identically named copies shadow
+each other, so the installed package is the only source. Korrektor and
+Kartograph have switched; programs that still carry `bw_libs/` keep working
+until they switch too (its copies must stay identical, see
+`tests/test_consumer_bw_libs_in_sync.py`).
 
 ---
 
@@ -57,12 +70,7 @@ handled for you automatically.
 ## Minimal Example — 10 lines
 
 ```python
-# main.py
-import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "bw_libs"))
-from shared_gui_core import ensure_bw_gui_on_path
-ensure_bw_gui_on_path()
-
+# main.py  (bw-gui installed with "-e ../bw-gui", see above)
 from bw_gui import BwBaseWindow
 
 class MyApp(BwBaseWindow):
@@ -78,7 +86,7 @@ if __name__ == "__main__":
 
 | Line | What it does |
 |---|---|
-| `sys.path.insert(...)` + `ensure_bw_gui_on_path()` | Locates bw-gui on disk and makes `import bw_gui` work |
+| `from bw_gui import BwBaseWindow` | Imports the base window from the installed bw-gui |
 | `class MyApp(BwBaseWindow)` | Your window class *starts from* BwBaseWindow (inherits it) |
 | `def build_content(self, frame)` | Your override — place your widgets inside `frame` |
 | `widgets.Label(...)` | Creates a text label using bw-gui's widget set |
