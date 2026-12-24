@@ -130,3 +130,21 @@ def asset_root_file_names(tree: ast.Module, aliases: dict[str, str]) -> set[int]
                 if isinstance(argument, ast.Name) and argument.id == "__file__":
                     exempt.add(id(argument))
     return exempt
+
+
+def asset_root_names(tree: ast.Module, aliases: dict[str, str]) -> frozenset[str]:
+    """Names bound anywhere in the module to ``AssetRoot(...)`` (``ASSETS = AssetRoot(__file__)``).
+
+    Their ``read_text``/``read_bytes`` look like ``Path`` methods but read through
+    ``bw_gui.files`` (exception class 4), so the guard skips them as receivers.
+    """
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, (ast.Assign, ast.AnnAssign))
+            and isinstance(node.value, ast.Call)
+            and qualified_name(node.value.func, aliases) in _ASSET_ROOT
+        ):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(target.id for target in targets if isinstance(target, ast.Name))
+    return frozenset(names)

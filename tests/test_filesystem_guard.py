@@ -74,6 +74,8 @@ def test_each_category_is_detected(source, expected):
         "import fitz\nfitz.open()",  # new empty document
         "import io\nfrom reportlab.pdfbase.ttfonts import TTFont\nTTFont('Sans', io.BytesIO(data))",  # file is arg 1
         "import io\nimport fitz\nfitz.open(filename=io.BytesIO(data))",
+        "from bw_gui.files import AssetRoot\nASSETS = AssetRoot(__file__)\nASSETS.read_text(name)",  # reads via files
+        "from bw_gui.files import AssetRoot\n_ICONS: AssetRoot = AssetRoot(__file__, 'icons')\n_ICONS.read_bytes(n)",
         "'''__file__ in a docstring'''",
         "try:\n    x()\nexcept ValueError:\n    pass",
     ],

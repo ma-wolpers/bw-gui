@@ -70,6 +70,7 @@ from pathlib import Path
 from . import _filesystem_rules as rules
 from ._filesystem_error_checks import (
     asset_root_file_names,
+    asset_root_names,
     catches_oserror,
     dead_oserror_handler_lines,
     expected_errors_lines,
@@ -97,16 +98,21 @@ RULE = (
 )
 
 
-def _is_own_or_module(receiver: ast.AST, aliases: dict[str, str]) -> bool:
-    return isinstance(receiver, ast.Name) and (receiver.id in ("self", "cls") or receiver.id in aliases)
+def _is_own_or_module(receiver: ast.AST, aliases: dict[str, str], asset_names: frozenset[str] = frozenset()) -> bool:
+    """``self``/``cls``, an imported module or a name bound to ``AssetRoot(...)`` (its methods read nothing raw)."""
+    return isinstance(receiver, ast.Name) and (
+        receiver.id in ("self", "cls") or receiver.id in aliases or receiver.id in asset_names
+    )
 
 
-def _path_method_category(call: ast.Call, aliases: dict[str, str]) -> str | None:
+def _path_method_category(
+    call: ast.Call, aliases: dict[str, str], asset_names: frozenset[str] = frozenset()
+) -> str | None:
     """Category of a ``pathlib.Path`` method call, or ``None`` (see ``PATH_METHODS``)."""
     func = call.func
     if not isinstance(func, ast.Attribute) or func.attr not in rules.PATH_METHODS:
         return None
-    if _is_own_or_module(func.value, aliases) or any(isinstance(arg, ast.Starred) for arg in call.args):
+    if _is_own_or_module(func.value, aliases, asset_names) or any(isinstance(arg, ast.Starred) for arg in call.args):
         return None
     category, lowest, highest = rules.PATH_METHODS[func.attr]
     if not lowest <= len(call.args) <= highest:
@@ -161,10 +167,22 @@ def _opens_for_writing(call: ast.Call) -> bool:
 
 
 def _call_category(
-    call: ast.Call, aliases: dict[str, str], writes_files: bool, memory_names: frozenset[str] = frozenset()
+    call: ast.Call,
+    aliases: dict[str, str],
+    writes_files: bool,
+    memory_names: frozenset[str] = frozenset(),
+    asset_names: frozenset[str] = frozenset(),
 ) -> str | None:
-    """Category of one call, or ``None`` when it is no file-system access."""
-    category = _raw_call_category(call, aliases, writes_files)
+    """Category of one call, or ``None`` when it is no file-system access.
+
+    Args:
+        call: The call.
+        aliases: Import aliases of the module.
+        writes_files: The module imports a writer library (PIL, matplotlib ...).
+        memory_names: Names bound to a memory stream.
+        asset_names: Names bound to ``AssetRoot(...)``; ``ASSETS.read_text(name)`` is no raw read.
+    """
+    category = _raw_call_category(call, aliases, writes_files, asset_names)
     if category in ("read_boundary", "write_boundary"):
         position = rules.FILE_ARGUMENT_POSITION.get(_qualified_name(call.func, aliases) or "", 0)
         if _works_in_memory(call, memory_names, position):
@@ -172,7 +190,9 @@ def _call_category(
     return category
 
 
-def _raw_call_category(call: ast.Call, aliases: dict[str, str], writes_files: bool) -> str | None:
+def _raw_call_category(
+    call: ast.Call, aliases: dict[str, str], writes_files: bool, asset_names: frozenset[str] = frozenset()
+) -> str | None:
     """Category from the tables alone, before the in-memory exception."""
     qualified = _qualified_name(call.func, aliases)
     if qualified in rules.ARCHIVE_OPENERS and _opens_for_writing(call):
@@ -190,10 +210,10 @@ def _raw_call_category(call: ast.Call, aliases: dict[str, str], writes_files: bo
         and isinstance(func, ast.Attribute)
         and func.attr in rules.WRITER_METHODS
         and call.args
-        and not _is_own_or_module(func.value, aliases)
+        and not _is_own_or_module(func.value, aliases, asset_names)
     ):
         return "write_boundary"
-    return _path_method_category(call, aliases)
+    return _path_method_category(call, aliases, asset_names)
 
 
 def _imports_bw_gui(node: ast.AST) -> bool:
@@ -217,10 +237,11 @@ def scan_source(source: str, filename: str = "<source>", *, core: bool = False) 
     writes_files = bool(modules & rules.WRITER_LIBRARIES)
     memory_names = _memory_names(tree)
     asset_anchors = asset_root_file_names(tree, aliases)
+    asset_names = asset_root_names(tree, aliases)
     findings: set[tuple[int, str]] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            category = _call_category(node, aliases, writes_files, memory_names)
+            category = _call_category(node, aliases, writes_files, memory_names, asset_names)
             if category:
                 findings.add((node.lineno, category))
         elif (
@@ -233,7 +254,7 @@ def scan_source(source: str, filename: str = "<source>", *, core: bool = False) 
         elif core and _imports_bw_gui(node):
             findings.add((node.lineno, "core_import"))
     findings.update((line, "expected_errors") for line in expected_errors_lines(tree, aliases))
-    touches = lambda call: _call_category(call, aliases, writes_files, memory_names) is not None  # noqa: E731
+    touches = lambda call: _call_category(call, aliases, writes_files, memory_names, asset_names) is not None  # noqa: E731
     findings.update((line, "dead_oserror_handler") for line in dead_oserror_handler_lines(tree, aliases, touches))
     lines = source.splitlines()
     return sorted(
