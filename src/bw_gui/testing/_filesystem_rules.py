@@ -170,6 +170,9 @@ MEMORY_STREAMS = frozenset({"BytesIO", "StringIO"})
 PATH_KEYWORDS = frozenset({"filename", "file", "fp", "path", "filepath"})
 """Keywords through which a third-party reader/writer gets a path without a positional one."""
 
+FILE_ARGUMENT_POSITION = {"reportlab.pdfbase.ttfonts.TTFont": 1}
+"""Readers whose file is not the first positional argument (``TTFont(name, file)``); default 0."""
+
 FILE_KEYWORD_CALLS = frozenset({"PhotoImage", "BitmapImage"})
 """Calls that read a file when given ``file=...`` (``read_boundary``)."""
 

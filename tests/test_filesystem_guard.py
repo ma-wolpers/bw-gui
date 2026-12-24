@@ -30,6 +30,8 @@ def _categories(source: str, *, core: bool = False) -> list[str]:
         ("from PIL import Image\nImage.open(p)", ["read_boundary"]),
         ("import fitz\nfitz.open(p)", ["read_boundary"]),
         ("import fitz\nfitz.open(filename=p)", ["read_boundary"]),
+        ("from reportlab.pdfbase.ttfonts import TTFont\nTTFont('Sans', p)", ["read_boundary"]),
+        ("from reportlab.pdfbase.ttfonts import TTFont\nTTFont('Sans', filename=p)", ["read_boundary"]),
         ("from zipfile import ZipFile\nZipFile(p)", ["read_boundary"]),
         ("import zipfile\nzipfile.ZipFile(p, 'w', compression=zipfile.ZIP_DEFLATED)", ["write_boundary"]),
         ("import tarfile\ntarfile.open(p, mode='x:gz')", ["write_boundary"]),
@@ -70,6 +72,8 @@ def test_each_category_is_detected(source, expected):
         "import io\nfrom PIL import Image\nwith io.BytesIO() as out:\n    img.save(out, format='PNG')",
         "import fitz\nfitz.open(stream=data, filetype='pdf')",
         "import fitz\nfitz.open()",  # new empty document
+        "import io\nfrom reportlab.pdfbase.ttfonts import TTFont\nTTFont('Sans', io.BytesIO(data))",  # file is arg 1
+        "import io\nimport fitz\nfitz.open(filename=io.BytesIO(data))",
         "'''__file__ in a docstring'''",
         "try:\n    x()\nexcept ValueError:\n    pass",
     ],

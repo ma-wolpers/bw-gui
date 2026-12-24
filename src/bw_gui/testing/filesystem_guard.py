@@ -138,12 +138,20 @@ def _is_memory_stream(node: ast.AST, memory_names: frozenset[str]) -> bool:
     return bool(parts) and parts[-1] in rules.MEMORY_STREAMS
 
 
-def _works_in_memory(call: ast.Call, memory_names: frozenset[str]) -> bool:
+def _works_in_memory(call: ast.Call, memory_names: frozenset[str], position: int = 0) -> bool:
     """Third-party reader/writer given a memory stream, or no file at all (``fitz.open()``,
-    ``fitz.open(stream=data)``), instead of a path."""
-    if call.args:
-        return _is_memory_stream(call.args[0], memory_names)
-    return not any(kw.arg in rules.PATH_KEYWORDS for kw in call.keywords)
+    ``fitz.open(stream=data)``), instead of a path.
+
+    Args:
+        call: The reader/writer call.
+        memory_names: Names bound to a memory stream in the module.
+        position: Index of the positional file argument (``TTFont(name, file)``: 1).
+    """
+    if len(call.args) > position:
+        return _is_memory_stream(call.args[position], memory_names)
+    return all(
+        _is_memory_stream(kw.value, memory_names) for kw in call.keywords if kw.arg in rules.PATH_KEYWORDS
+    )
 
 
 def _opens_for_writing(call: ast.Call) -> bool:
@@ -157,8 +165,10 @@ def _call_category(
 ) -> str | None:
     """Category of one call, or ``None`` when it is no file-system access."""
     category = _raw_call_category(call, aliases, writes_files)
-    if category in ("read_boundary", "write_boundary") and _works_in_memory(call, memory_names):
-        return None
+    if category in ("read_boundary", "write_boundary"):
+        position = rules.FILE_ARGUMENT_POSITION.get(_qualified_name(call.func, aliases) or "", 0)
+        if _works_in_memory(call, memory_names, position):
+            return None
     return category
 
 
