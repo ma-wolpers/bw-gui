@@ -170,7 +170,7 @@ behaves as `bw_libs/app_paths.py` did:
 
 - `exists`, `is_file`, `is_dir`; `file_entry(path)` returns an `Entry` or `None`.
 - `list_entries(folder, include_hidden=True)` returns `Entry` objects (path, `is_dir`,
-  size, `mtime_ns`, hidden), sorted by name, without following links. It uses
+  size, `mtime_ns`, hidden, `ctime_ns` as an extra change signal for caches only), sorted by name, without following links. It uses
   `os.scandir`: on Windows the listing already carries size, time and attributes, so
   there is no extra `stat` per file (speed check S3).
 - `find_files(folder, pattern, recursive=False)` returns sorted files. A missing folder

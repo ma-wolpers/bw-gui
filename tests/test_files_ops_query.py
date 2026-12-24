@@ -208,6 +208,7 @@ def test_list_entries_sorted_with_size_time_and_hidden(tmp_path):
     by_name = {entry.name: entry for entry in entries}
     assert by_name["b.txt"].size == 5 and not by_name["b.txt"].is_dir
     assert by_name["b.txt"].mtime_ns == os.stat(tmp_path / "b.txt").st_mtime_ns
+    assert by_name["b.txt"].ctime_ns == os.stat(tmp_path / "b.txt").st_ctime_ns
     assert by_name["A"].is_dir and by_name["A"].size == 0
     assert by_name[".versteckt"].hidden
     assert [entry.name for entry in list_entries(tmp_path, include_hidden=False)] == ["A", "b.txt"]

@@ -42,6 +42,9 @@ class Entry:
         size: Size in bytes (``0`` for folders).
         mtime_ns: Last modification in nanoseconds.
         hidden: Leading dot or the Windows HIDDEN/SYSTEM attribute.
+        ctime_ns: ``st_ctime_ns``: on Windows the creation time, on POSIX the last metadata
+            change. Only an extra change signal for caches (a file replaced by a copy with
+            the same time and size); never a creation date to show.
     """
 
     path: Path
@@ -49,6 +52,7 @@ class Entry:
     size: int
     mtime_ns: int
     hidden: bool
+    ctime_ns: int = 0
 
     @property
     def name(self) -> str:
@@ -141,6 +145,7 @@ def _entry(path: Path, result: os.stat_result, is_folder: bool) -> Entry:
         size=0 if is_folder else result.st_size,
         mtime_ns=result.st_mtime_ns,
         hidden=_platform_ops.is_hidden(path, result),
+        ctime_ns=result.st_ctime_ns,
     )
 
 
