@@ -3,6 +3,9 @@
 > **Status: draft, not binding yet.** Written before any code, as the Schulpilot plan
 > requires (Stufe 1). It becomes binding after a spike with two demo apps has confirmed
 > the mechanics (go/no-go) and the user has approved it. Until then no app depends on it.
+> The spike ran on 2026-12-25 (Schulpilot `spikes/module_host/`): **go** for the
+> mechanics; its findings are folded in below (invariants 2, 10, 12). User approval is
+> still open.
 
 A `ModuleHost` shows several bw-gui apps ("modules") in **one** window and one Tk
 interpreter, for example Korrektor and Kartograph inside Schulpilot. Every app keeps
@@ -30,7 +33,9 @@ answers one of them.
    switch). There is no unload during a session.
 2. **Build failures are isolated.** If building a module raises, the host shows a
    German error in that module's area and logs the traceback; the other modules keep
-   working. A half-built module is discarded, never shown.
+   working. A half-built module is discarded, never shown, and every shortcut binder it
+   already registered is disposed (the host tracks them per module); otherwise its
+   definitions would keep firing and blocking keys.
 3. **One window class, two modes.** `BwBaseWindow` runs standalone (as today) or
    embedded. Embedded, it builds through the existing hooks only: `build_content(frame)`
    into the host's frame, `build_menu()` into the host's menu bar. It never creates a
@@ -58,9 +63,31 @@ answers one of them.
      switching modules;
    - `Ctrl+Z`/`Ctrl+Y` therefore undo only in the active module.
 10. **Overlays** stay interpreter-wide: an open modal dialog of any module blocks the
-    shortcuts of all modules and of the host.
+    shortcuts of all modules and of the host. The block is Tk's grab (keys go to the
+    popup, whose widgets do not carry the window tag), exactly as standalone; binders do
+    not block `GLOBAL` definitions themselves. Application shortcuts therefore still run
+    inside a popup (today's semantics), limited to the active module.
 11. **Enforcement comes last.** Guards (e.g. "no `tk_root.title` in app code") are added
     only after all four apps have been migrated, so no app is blocked midway.
+12. **Focus follows the active module.** `pack_forget` does not move Tk's focus, so the
+    host remembers each module's last focused widget (`focus_lastfor`) when hiding it and
+    restores it when showing it again (else the module frame). Tk ignores `focus_set` on
+    unmapped windows: the host applies the geometry (`update_idletasks`) first. Keyboard
+    focus never stays inside a hidden module.
+
+## Implementation seams (from the spike)
+
+- `BwBaseWindow.__init__` stays the one place that merges the menu sections. Embedded,
+  only three constructor calls change: the shell (no title/geometry/protocol; theme and
+  close go to the host), the menu bar (definitions handed to the host, which swaps them
+  into its one `CustomMenuBar` via `set_definitions`) and the content frame (the host's
+  module frame). The root is adopted (`TkRootHost(root=...)`). The mode is read from a
+  module slot the host sets while building, so app constructors keep their signatures.
+  Theme radios of an embedded module switch the host's theme.
+- The module gate needs only `handle` and `_peer_definitions` of both binder kinds; the
+  key channel is unchanged. A binder finds its module through its window or the slot
+  being built.
+- Tests that create a second Tk root in one process use `create_tk_root` (Tcl init race).
 
 ## Spike (before the contract becomes binding)
 
