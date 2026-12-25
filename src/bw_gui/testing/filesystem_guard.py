@@ -33,7 +33,9 @@ Three levels, as in the other guards:
    * False negatives: aliases of bound methods (``w = path.write_text``), ``getattr``,
      star imports, paths handed to libraries not in the tables, ``Path.open``/
      ``Path.read_text`` with mode or encoding in a variable (a positional first argument
-     must be a string literal to count, so a port's ``read_text(path)`` is no finding).
+     must be a string literal to count, so a port's ``read_text(path)`` is no finding),
+     and ``urllib.request.urlopen`` on a ``file:`` URI (the scheme is a runtime value;
+     Blattwerk's editable PPTX export read images this way until 2026-12-25).
    * False positives: domain objects with ``pathlib``-like method names and matching
      arity (``plan.rename(name)``), ``.save(data)`` of an own store in a module that also
      imports Pillow, and a memory stream reached through something other than a plain

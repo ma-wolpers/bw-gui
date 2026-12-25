@@ -9,10 +9,43 @@ docstring; the target API is `bw_gui.files` (`FILE_SERVICE_CONTRACT.md`, follows
 Regenerate from the folder that holds the sibling repos (`<Code>`):
 
 ```text
-PYTHONPATH=bw-gui/src python -m bw_gui.testing.filesystem_guard --core core \
+PYTHONPATH=bw-gui/src python -m bw_gui.testing.filesystem_guard --core core --core styles \
     bildschnitt/app mappenblick/mappenblick tools4school/aiza/app namenfit/app \
-    tools4school/kartograph/app korrektor/app kursplaner/kursplaner blattwerk/app
+    tools4school/kartograph/kartograph korrektor/korrektor kursplaner/kursplaner blattwerk/blattwerk
 ```
+
+(Until 2026-12 Kartograph, Korrektor and Blattwerk had their package in `app/`; the
+baseline below uses those old names.)
+
+## Final count 2026-12-25 (end of step 4)
+
+| App | handles | mutation | process | temp | read_boundary | write_boundary | module_file | core_import | expected_errors | dead_oserror_handler | query | oserror_handler | opt-outs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bildschnitt/app | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| mappenblick/mappenblick | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| aiza/app | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 3 | 0 | 0 |
+| namenfit/app | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| kartograph/kartograph | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| korrektor/korrektor | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| kursplaner/kursplaner | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| blattwerk/blattwerk | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 | 5 |
+
+Against the baseline: 953 findings in the binding categories (stage A and `query`)
+went to 4, and those 4 are aiza's bootstrap module `app/shared_gui_core.py` (exception
+class 2: it must work before `bw_gui` can be imported). Every app test binds the guard
+(`test_no_raw_file_io.py` or the app's equivalent).
+
+- **Opt-outs (7):** Blattwerk 5 (the long-running DevTools browser needs `Popen` with an
+  inherited pipe pair and its two pipe ends; the portable search anchor and the one-time
+  move of the old state folder across drives, `BAUSTELLE` until both machines are
+  migrated), Mappenblick 1 (`ZipInfo.is_dir()` is no file-system query), Namenfit 1
+  (`config.py`).
+- **`oserror_handler` (audit, never binding):** Blattwerk's 12 were checked on
+  2026-12-25; none catches a file error any more (sockets of the single-instance
+  listener, pipes and the browser process, the counted cross-drive move). The audit
+  found one `file:` image read through `urllib.request.urlopen`, which the guard does not
+  see; it now goes through Blattwerk's core port (see the guard docstring).
+- **Not counted:** `tests/`, entry scripts and `bw_libs/` (outside Prinzip F).
 
 ## Baseline 2026-12-10
 
