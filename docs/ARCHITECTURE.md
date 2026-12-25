@@ -1,12 +1,12 @@
-# bw-gui Architecture — The Five Principles
+# bw-gui Architecture — The Six Principles
 
-These five principles govern every design decision in bw-gui and every use of it
+These six principles govern every design decision in bw-gui and every use of it
 by consumer programs.  All current code was written against them; all future
 changes should be evaluated against them.
 
 ---
 
-## The Five Principles
+## The Six Principles
 
 ### A — bw-gui is the only entity that knows about colours
 
@@ -67,6 +67,31 @@ on X11) and live in the keybinding contract. See
 [KEYBINDING_CONTRACT.md](KEYBINDING_CONTRACT.md). If an app needs Tk knowledge the
 contract does not offer, the contract is extended; no local helper is written.
 
+### F — bw-gui is the only entity that touches the file system
+
+App code does not touch the file system itself. Opening, reading, writing, moving,
+deleting, temp files, external programs, third-party readers and writers, queries and
+the app's own location all go through `bw_gui.files` (Tk-free; it never imports
+`tkinter`). The rules that differ per platform (Windows share modes and lock retries,
+atomic replace, hidden and read-only attributes, the Explorer command line) live there
+once. Errors are `FileServiceError` subclasses, never `OSError`; an app core never
+imports `bw_gui` and reaches files only through its own ports, implemented in the app's
+adapter layer on top of `bw_gui.files`. See
+[FILE_SERVICE_CONTRACT.md](FILE_SERVICE_CONTRACT.md).
+
+Role-based exceptions (worded the same in the guard):
+
+1. `bw_gui/files/` itself.
+2. **Pre-bw_gui bootstrap:** entry scripts and `bw_libs/`. Their error logs must work
+   when `bw_gui` cannot be imported at all.
+3. `tests/`.
+4. Bundled assets, read-only, only through `AssetRoot`. `__file__` is allowed only as
+   the anchor of `AssetRoot(__file__, ...)` (the guard does not count it there) and in
+   the bootstrap.
+
+`bw_gui.testing.filesystem_guard` checks this in every app
+(`tests/test_no_raw_file_io.py`, stage A = handles and mutation, stage B = queries).
+
 ---
 
 ## Anti-Patterns
@@ -87,6 +112,10 @@ refactor them.
 | `return "break"` in a handler | E | `return EventResult.HANDLED` |
 | `widgets.Checkbutton(...)` / `menu.add_checkbutton(...)` in consumer code | B, D | `Checkbox` (staged, effective on submit) or `Switch` (immediate effect), see [TOGGLE_CONTRACT.md](TOGGLE_CONTRACT.md) |
 | several `widgets.Radiobutton(...)` for one exclusive choice in consumer code | D | `RadioGroup` (staged, effective on submit), see [TOGGLE_CONTRACT.md](TOGGLE_CONTRACT.md) |
+| `path.write_text(...)` / `open(path, "w")` / `os.replace(tmp, path)` in app code | F | `files.atomic_write_text` / `atomic_output_path` (temp in the target folder, `fsync`, replace) |
+| `path.exists()` / `glob` / `stat` in app code | F | `files.query` (`exists`, `find_files`, `file_entry`); in an app core a port |
+| `except OSError:` around a `bw_gui.files` call | F | `except FileServiceError` (or a subclass); the guard flags it as `dead_oserror_handler` |
+| `subprocess.run(...)` / `os.startfile(...)` in app code | F | `files.run_program` / `open_with_default_app` |
 
 ---
 

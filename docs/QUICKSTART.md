@@ -316,7 +316,7 @@ window returns to when the user un-maximizes it. Pass `start_maximized=False` to
 `root.state("normal")` before `root.geometry(...)`, otherwise the maximized state wins.
 
 See also:
-- [ARCHITECTURE.md](ARCHITECTURE.md) — the five principles, anti-patterns, internal module layout
+- [ARCHITECTURE.md](ARCHITECTURE.md) — the six principles, anti-patterns, internal module layout
 - [THEME_CONTRACT.md](THEME_CONTRACT.md) — themes, tokens, custom themes
 - [KEYBINDING_CONTRACT.md](KEYBINDING_CONTRACT.md) — keyboard shortcuts, modifiers, `WindowShortcutBinder`.
   Apps never test `event.state` bits or parse sequence strings themselves.
