@@ -1,11 +1,9 @@
-# ModuleHost contract (draft)
+# ModuleHost contract
 
-> **Status: draft, not binding yet.** Written before any code, as the Schulpilot plan
-> requires (Stufe 1). It becomes binding after a spike with two demo apps has confirmed
-> the mechanics (go/no-go) and the user has approved it. Until then no app depends on it.
-> The spike ran on 2026-12-25 (Schulpilot `spikes/module_host/`): **go** for the
-> mechanics; its findings are folded in below (invariants 2, 10, 12). User approval is
-> still open.
+> **Status: binding since 2026-12-25.** Written before any code, as the Schulpilot plan
+> requires (Stufe 1). The spike (Schulpilot `spikes/module_host/`) gave **go** for the
+> mechanics; its findings are folded in below (invariants 2, 10, 12). Implemented in
+> `bw_gui.hosting.ModuleHost`, tested in `tests/test_module_host.py`.
 
 A `ModuleHost` shows several bw-gui apps ("modules") in **one** window and one Tk
 interpreter, for example Korrektor and Kartograph inside Schulpilot. Every app keeps
@@ -60,8 +58,15 @@ answers one of them.
    - definitions of a hidden module never fire (window and application binders);
    - conflicts are checked per module plus the host's own definitions, so two modules
      may both bind `Ctrl+Z`, but a module may not take a key the host reserves for
-     switching modules;
-   - `Ctrl+Z`/`Ctrl+Y` therefore undo only in the active module.
+     switching modules: `Alt+1` … `Alt+9`, reserved from the start (`Ctrl+1` … `Ctrl+9`
+     stay with the apps: Blattwerk's views, Korrektor's Abhakeliste);
+   - `Ctrl+Z`/`Ctrl+Y` therefore undo only in the active module;
+   - a binder's module is decided once, when it is created: the window's slot, else the
+     slot whose frame contains the anchor widget, else the slot being built; otherwise
+     it is a host binder. GRENZE: an application binder an app creates *after* its build
+     on the bare root (not on its window) counts as a host binder, so it stays active
+     while its module is hidden; apps create binders while building or anchor them on
+     their window.
 10. **Overlays** stay interpreter-wide: an open modal dialog of any module blocks the
     shortcuts of all modules and of the host. The block is Tk's grab (keys go to the
     popup, whose widgets do not carry the window tag), exactly as standalone; binders do
@@ -74,22 +79,37 @@ answers one of them.
     restores it when showing it again (else the module frame). Tk ignores `focus_set` on
     unmapped windows: the host applies the geometry (`update_idletasks`) first. Keyboard
     focus never stays inside a hidden module.
+13. **No re-entrancy during a build.** `show`, `add_module` and `close` raise
+    `RuntimeError` while a module is being built; inside a module's build that error
+    makes the build fail (invariant 2). A module never switches the window from its
+    constructor.
+14. **Errors in theme switches surface.** `set_theme` calls `apply_theme` of every built
+    module even if one raises, then re-raises the first error; a module's `on_close`
+    that raises aborts the close (nothing is destroyed).
 
-## Implementation seams (from the spike)
+## Implementation
 
+- `bw_gui.hosting.ModuleHost` (top layer; nothing in bw-gui imports it): root, shell
+  (`TkinterAppShell`: title, geometry, close protocol, theme), one `CustomMenuBar`, the
+  module bar (`SegmentedButtons`), `add_module`, `show`, `set_theme`, `close`, `run`.
+- `bw_gui.runtime._module_slot`: `ModuleSlot`, the ambient "slot being built",
+  `module_of`, the conflict rule and the two stand-ins `EmbeddedShell` and `MenuSink`.
+  It knows the host only through the small `ModuleHostLike` protocol.
 - `BwBaseWindow.__init__` stays the one place that merges the menu sections. Embedded,
-  only three constructor calls change: the shell (no title/geometry/protocol; theme and
-  close go to the host), the menu bar (definitions handed to the host, which swaps them
-  into its one `CustomMenuBar` via `set_definitions`) and the content frame (the host's
-  module frame). The root is adopted (`TkRootHost(root=...)`). The mode is read from a
-  module slot the host sets while building, so app constructors keep their signatures.
-  Theme radios of an embedded module switch the host's theme.
-- The module gate needs only `handle` and `_peer_definitions` of both binder kinds; the
-  key channel is unchanged. A binder finds its module through its window or the slot
-  being built.
+  only three constructor steps change: the shell (`EmbeddedShell`: no
+  title/geometry/protocol; theme and close go to the host), the menu bar (`MenuSink`:
+  definitions handed to the slot, `build`/`set_definitions` refresh the host bar while
+  the module is active) and the content frame (the slot's frame). The root is adopted.
+  App constructors keep their signatures. `apply_theme` with a key other than the
+  host's switches the host; `run` raises.
+- The module gate sits in `_ShortcutScope.handle` and the window/application
+  `_peer_definitions`; the key channel is unchanged (`KEYBINDING_CONTRACT.md`, "Binders").
+- `theme_menu_items(active, select)` (`runtime/base_window.py`) is the one builder of
+  the theme radios, used by `BwBaseWindow` and by the host's menus for a module without
+  definitions of its own (failed build).
 - Tests that create a second Tk root in one process use `create_tk_root` (Tcl init race).
 
-## Spike (before the contract becomes binding)
+## Spike (done 2026-12-25: go)
 
 Two demo apps, each a `BwBaseWindow` subclass with a menu, a text field, a modal
 dialog and the same `Ctrl+Z` binding, embedded in one host window. Go if all hold:

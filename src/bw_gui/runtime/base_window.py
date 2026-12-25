@@ -22,6 +22,13 @@ BwBaseWindow automatically ends the Datei menu with ``Einstellungen`` (calling
 ``open_settings()``) and ``Beenden`` (calling ``close()``, i.e. the normal close path
 with the ``on_close`` check), and adds a theme radio group at the bottom of the
 Ansicht menu. Programs therefore list neither item themselves.
+
+Embedded in a ``bw_gui.hosting.ModuleHost`` (``docs/MODULE_HOST_CONTRACT.md``) the same
+class builds into the host: while the host builds a module, ``__init__`` adopts the
+host's root, hands its close check and menu definitions to the module's slot and
+builds into the slot's frame. Title, geometry, minimum size, maximising and the
+close protocol belong to the host window then; the theme is the host's (one window,
+one theme). App constructors stay unchanged.
 """
 
 from __future__ import annotations
@@ -33,6 +40,7 @@ from bw_gui.menu.standard_menu import build_standard_menu_definitions
 from bw_gui.theming import DEFAULT_THEME, THEME_ORDER
 from bw_gui.theming._theme_manager import get_theme, is_dark_color
 
+from ._module_slot import EmbeddedShell, MenuSink, ModuleSlot, building_slot
 from .app_shell import AppShellConfig, TkinterAppShell
 from .platform import apply_window_chrome_theme
 from .primitives import widgets
@@ -49,7 +57,12 @@ class BwBaseWindow(TkRootHost):
     Store instance state *before* calling ``super().__init__()``, because
     ``__init__`` immediately calls ``build_menu()`` and ``build_content(frame)``
     on the subclass instance.
+
+    Attributes:
+        _module_slot: The host slot when embedded in a ``ModuleHost``, else ``None``.
     """
+
+    _module_slot: ModuleSlot | None = None
 
     def __init__(
         self,
@@ -68,6 +81,13 @@ class BwBaseWindow(TkRootHost):
         subclass immediately, so subclass state must be set before
         ``super().__init__(...)`` is called.
 
+        Embedded (a ``ModuleHost`` is building this window's slot) only three
+        steps differ: the host root is adopted, an ``EmbeddedShell`` replaces the
+        shell (``title``, ``geometry``, ``min_width``, ``min_height``,
+        ``theme_key`` and ``start_maximized`` are then ignored; ``on_close`` goes
+        to the host), and a ``MenuSink`` replaces the menu bar. The content is
+        built into the slot's frame, which the host packs when it shows the module.
+
         Args:
             title:      Window title bar text.
             geometry:   Tk geometry string, e.g. ``"1200x800"``.
@@ -80,20 +100,26 @@ class BwBaseWindow(TkRootHost):
                 ``geometry`` remains the size used after un-maximizing.
                 Pass ``False`` for a window that must open at ``geometry``.
         """
-        super().__init__()
-
-        self._shell = TkinterAppShell(
-            self.tk_root,
-            AppShellConfig(
-                title=title,
-                geometry=geometry,
-                min_width=min_width,
-                min_height=min_height,
-                theme_key=theme_key,
-                start_maximized=start_maximized,
-            ),
-            on_close=on_close,
-        )
+        slot = building_slot()
+        if slot is None:
+            super().__init__()
+            self._shell = TkinterAppShell(
+                self.tk_root,
+                AppShellConfig(
+                    title=title,
+                    geometry=geometry,
+                    min_width=min_width,
+                    min_height=min_height,
+                    theme_key=theme_key,
+                    start_maximized=start_maximized,
+                ),
+                on_close=on_close,
+            )
+        else:
+            super().__init__(slot.host.tk_root)
+            self._module_slot = slot
+            slot.window = self
+            self._shell = EmbeddedShell(slot, on_close)
 
         user_sections = self.build_menu()
 
@@ -124,11 +150,14 @@ class BwBaseWindow(TkRootHost):
             extra_sections=extra_specs,
         )
 
-        self._menu_bar = CustomMenuBar(self.tk_root, definitions, theme_key=theme_key)
-        self._menu_bar.build()
-
-        content_frame = widgets.Frame(self.tk_root)
-        content_frame.pack(fill="both", expand=True)
+        if slot is None:
+            self._menu_bar = CustomMenuBar(self.tk_root, definitions, theme_key=theme_key)
+            self._menu_bar.build()
+            content_frame = widgets.Frame(self.tk_root)
+            content_frame.pack(fill="both", expand=True)
+        else:
+            self._menu_bar = MenuSink(slot, definitions)
+            content_frame = slot.frame
 
         self.build_content(content_frame)
 
@@ -150,7 +179,20 @@ class BwBaseWindow(TkRootHost):
         """Open the settings dialog.  Override in subclass to implement."""
 
     def apply_theme(self, theme_key: str) -> None:
-        """Apply *theme_key*.  Override in subclass for widget recoloring, but call super()."""
+        """Apply *theme_key*.  Override in subclass for widget recoloring, but call super().
+
+        Embedded, the window has one theme for all modules: a *theme_key* other
+        than the host's switches the host (``ModuleHost.set_theme``), which themes
+        the root and menu bar and then calls ``apply_theme`` of every built module
+        with the new key. That inner call takes the normal path; the base part is a
+        no-op there because the host already themed root and chrome, so only the
+        subclass recolouring runs.
+        """
+        slot = self._module_slot
+        if slot is not None:
+            if theme_key != slot.host.theme_key:
+                slot.host.set_theme(theme_key)
+            return
         self._shell.apply_theme(theme_key)
         self._menu_bar.refresh_theme(theme_key)
         theme = get_theme(theme_key)
@@ -164,11 +206,20 @@ class BwBaseWindow(TkRootHost):
         return self._shell.current_theme_key or DEFAULT_THEME
 
     def run(self) -> None:
-        """Start the Tk event loop."""
+        """Start the Tk event loop.
+
+        Raises:
+            RuntimeError: Embedded in a ``ModuleHost``; the host runs the loop.
+        """
+        if self._module_slot is not None:
+            raise RuntimeError("embedded module: the ModuleHost runs the event loop")
         self.tk_root.mainloop()
 
     def close(self) -> None:
-        """Close the window, running through the WM_DELETE_WINDOW handler."""
+        """Close the window, running through the WM_DELETE_WINDOW handler.
+
+        Embedded, this closes the whole host window (every built module is asked).
+        """
         self._shell._handle_close()
 
     # ── Internal helpers ─────────────────────────────────────────────────────
@@ -218,15 +269,27 @@ class BwBaseWindow(TkRootHost):
         Each radio is pre-checked when its key matches the current theme and
         calls ``apply_theme(key)`` on selection.
         """
-        active = self.theme_key
-        result = []
-        for key in THEME_ORDER:
-            theme_data = get_theme(key)
-            label = theme_data.get("label", key) if isinstance(theme_data, dict) else key
-            result.append(MenuItem(
-                type="radio",
-                label=label,
-                checked=(key == active),
-                command=lambda k=key: self.apply_theme(k),
-            ))
-        return tuple(result)
+        return theme_menu_items(self.theme_key, self.apply_theme)
+
+
+def theme_menu_items(active: str, select: Callable[[str], object]) -> tuple[MenuItem, ...]:
+    """One radio ``MenuItem`` per registered theme, in ``THEME_ORDER`` (the Ansicht theme group).
+
+    Shared by ``BwBaseWindow`` and ``bw_gui.hosting.ModuleHost`` (a module without
+    menus of its own still offers the theme switch).
+
+    Args:
+        active: Theme key shown as checked.
+        select: Called with the chosen theme key.
+    """
+    result = []
+    for key in THEME_ORDER:
+        theme_data = get_theme(key)
+        label = theme_data.get("label", key) if isinstance(theme_data, dict) else key
+        result.append(MenuItem(
+            type="radio",
+            label=label,
+            checked=(key == active),
+            command=lambda k=key: select(k),
+        ))
+    return tuple(result)

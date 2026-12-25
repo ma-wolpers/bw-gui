@@ -182,6 +182,8 @@ re-exports the moved names, so import paths stay stable:
 | `menu/_toggle_glyphs.py`, `native_toggles.py` | binary menu entries (glyphs, click resolution, native-menu helpers) |
 | `contracts/key_spec.py`, `key_event.py`, `events.py`, `subscription.py` | semantic keyboard contract (no Tk) |
 | `runtime/_key_channel.py`, `key_router.py`, `shortcuts.py`, `widget_keys.py`, `text_input.py`, `_tk_identity.py` | keyboard dispatch; see `KEYBINDING_CONTRACT.md` |
+| `hosting/module_host.py` | `ModuleHost`: several `BwBaseWindow` apps as modules of one window (top layer, imported by nothing in bw-gui; `MODULE_HOST_CONTRACT.md`) |
+| `runtime/_module_slot.py` | what `BwBaseWindow` and the binders know of a host: `ModuleSlot`, the slot being built, `module_of`, conflict rule, `EmbeddedShell`, `MenuSink` (host only via the `ModuleHostLike` protocol) |
 | `contracts/screen_geometry.py` | pure screen geometry (monitor selection, overlay placement, clamping); no Tk |
 | `contracts/multicursor.py`, `multicursor_history.py`; `runtime/multicursor.py`, `multicursor_text.py`, `multicursor_view.py` | several cursors in a `Text`: pure model and cursor history, then Tk adapter, drawing and controller (`MULTICURSOR_CONTRACT.md`) |
 | `runtime/_win_monitors.py` | the only Win32 monitor-geometry adapter |

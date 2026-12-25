@@ -17,6 +17,13 @@ if its predicate is ``False`` the handler does not run, ``on_dispatch`` is not c
 the result is ``NOT_HANDLED`` and the Tk event propagates. No further definition is
 searched. Handlers receive a :class:`~bw_gui.contracts.key_event.KeyEvent` and return
 :class:`~bw_gui.contracts.events.EventResult` (``None`` = ``NOT_HANDLED``).
+
+Module gate (``MODULE_HOST_CONTRACT.md``, invariant 9): in a ``ModuleHost`` every
+binder belongs to one module or to the host (``_module_slot.module_of``, decided once
+at creation). A hidden module's definitions never run, and the conflict check of the
+window and application binders spans only the binder's own module plus the host, so
+two modules may bind the same key while a host key clashes with every module.
+Standalone there is no slot and nothing changes.
 """
 
 from __future__ import annotations
@@ -38,6 +45,7 @@ from bw_gui.contracts.keybinding_conflicts import definitions_overlap
 from bw_gui.contracts.subscription import Subscription
 
 from ._key_channel import KeyChannel, KeyDispatch, detect_backend
+from ._module_slot import ModuleSlot, module_of, shares_universe
 from ._tk_identity import interpreter_root, runtime_for
 from .key_router import ROLE_APP_SHORTCUT, router_for
 from .text_input import accepts_text_input
@@ -91,12 +99,19 @@ class _ShortcutScope:
         self._entries: list[tuple[KeyBindingDefinition, Callable[[KeyEvent], object], Callable[[KeyEvent], bool] | None]] = []
         self._subscriptions: list[Subscription] = []
         self.disposed = False
+        self.module: ModuleSlot | None = module_of(anchor)
+        if self.module is not None:
+            self.module.binders.append(self)
 
     # -- definition -----------------------------------------------------------------
 
     def _peer_definitions(self) -> Iterable[KeyBindingDefinition]:
         """Definitions that share this scope's keyboard channel (conflict universe)."""
         return [entry[0] for entry in self._entries]
+
+    def _peer_scope_definitions(self, scopes: Iterable["_ShortcutScope"]) -> list[KeyBindingDefinition]:
+        """Definitions of *scopes* in this binder's conflict universe (own module plus host)."""
+        return [entry[0] for scope in scopes if shares_universe(self.module, scope.module) for entry in scope._entries]
 
     def bind(
         self,
@@ -181,7 +196,12 @@ class _ShortcutScope:
         )
 
     def handle(self, item: KeyDispatch) -> EventResult | None:
-        """Run the applicable definition for *item*; ``None`` if no definition executed."""
+        """Run the applicable definition for *item*; ``None`` if no definition executed.
+
+        A binder of a hidden module (``ModuleHost``) never executes anything.
+        """
+        if self.module is not None and not self.module.is_active():
+            return None
         candidates = [e for e in list(self._entries) if any(matches(k, item.identity) for k in e[0].keys)]
         if not candidates:
             return None
@@ -207,8 +227,10 @@ class _ShortcutScope:
         return self.handle(item) or EventResult.NOT_HANDLED
 
     def dispose(self) -> None:
-        """Remove every registration of this binder (idempotent)."""
+        """Remove every registration of this binder (idempotent); it leaves its module's list too."""
         self.disposed = True
+        if self.module is not None and self in self.module.binders:
+            self.module.binders.remove(self)
         subscriptions, self._subscriptions = self._subscriptions, []
         for subscription in subscriptions:
             subscription.remove()
@@ -265,7 +287,7 @@ class WindowShortcutBinder(_ShortcutScope):
         group.scopes.append(self)
 
     def _peer_definitions(self) -> Iterable[KeyBindingDefinition]:
-        return [entry[0] for scope in self._group.scopes for entry in scope._entries]
+        return self._peer_scope_definitions(self._group.scopes)
 
     def dispose(self) -> None:
         if self in self._group.scopes:
@@ -290,7 +312,7 @@ class ApplicationShortcutBinder(_ShortcutScope):
         self._subscriptions.append(router_for(root).register(ROLE_APP_SHORTCUT, self.channel_handler, owner=self))
 
     def _peer_definitions(self) -> Iterable[KeyBindingDefinition]:
-        return [entry[0] for scope in self._peers for entry in scope._entries]
+        return self._peer_scope_definitions(self._peers)
 
     def dispose(self) -> None:
         if self in self._peers:

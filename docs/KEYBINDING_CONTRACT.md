@@ -174,6 +174,10 @@ bind(keys, handler, *, binding_id, intent, modes=(GLOBAL,), allow_when_text_inpu
 - **Lifecycle:**
   - `bind` returns a `ShortcutRegistration` (`Subscription` + `.definition`).
   - `dispose()` removes everything. It runs automatically when the toplevel/widget is destroyed.
+- **Module gate (`MODULE_HOST_CONTRACT.md`, invariant 9):** inside a `bw_gui.hosting.ModuleHost` every binder belongs to one module or to the host, decided once at creation (`binder.module`: the window's slot, else the slot whose frame contains the anchor, else the slot being built; `None` = host).
+  - A binder of a hidden module never runs a definition (checked before the gating order above).
+  - The model-A check of window and application binders spans the binder's own module plus the host: two modules may bind the same key, a host key (`Alt+1` … `Alt+9`) clashes with every module.
+  - Standalone there is no slot; nothing changes.
 
 ### `on_key(widget, handler, *, phase="before" | "after")`
 
