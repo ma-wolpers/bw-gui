@@ -17,6 +17,7 @@ and the toplevel scans consumer apps used to do.
 
 - **Native dialogs:** a native dialog has no Tk toplevel. It is a *modal invocation* with `toplevel=None`, which is allowed only for `MODAL_DIALOG` (otherwise `ValueError`). It is registered for exactly the duration of the blocking call (`try`/`finally`).
 - **What reads the entries:** gating and presets read only categories, never toplevels. Code that needs a toplevel skips `None` entries.
+- **No entry for an open combobox list:** Tk owns that window, and what counts is where a key was typed, not that a list is open. The key router keeps its keys away from shortcuts, independent of an app's preset (`KEYBINDING_CONTRACT.md`, "Open combobox list").
 - **Lifecycle:** `register_overlay(anchor, category, *, toplevel=None, policy=None) -> Subscription` ends automatically on the toplevel's `<Destroy>`.
 
 ## Presets for a binder's `dialog_open`

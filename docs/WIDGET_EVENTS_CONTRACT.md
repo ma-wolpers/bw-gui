@@ -7,6 +7,7 @@ Consumer code never binds Tk lifecycle or virtual events (`<Configure>`, `<Focus
 | `bw_gui.contracts.widget_events` | pure event values (`ResizeEvent`, `FocusChange`, `SelectionCause`, `ListboxSelectionChange`, `TreeviewSelectionChange`, `ComboboxSelectionChange`, `TabChange`, `ActivateEvent`, `HoverEvent`) |
 | `bw_gui.runtime.widget_events` | lifecycle hooks |
 | `bw_gui.runtime.selection` | selection hooks, selection mutations, `on_activate` |
+| `bw_gui.runtime.combobox` | `widgets.Combobox`, `release_focus_after_list` |
 | `bw_gui.runtime.pointer_hover` | `bind_hover`, `bind_canvas_item` (see `POINTER_CONTRACT.md`) |
 
 ## Scope of a hook
@@ -62,6 +63,16 @@ Every mutation takes `notify=False` (default: never reports) or `notify=True` (r
 - `Entry.selection_clear()` (text selection, not a list selection)
 
 `Listbox.exportselection` stays unchanged.
+
+## Focus after a combobox list
+
+Tk leaves the keyboard focus on a combobox when its list closes. For a combobox that only navigates, an app calls `release_focus_after_list(combobox)` once; pick handlers do not move the focus back themselves.
+
+- **When:** after every closing that leaves the focus on the combobox: another entry, the same entry (not reported by `on_combobox_select`), Escape, a click beside the list. Closing with Tab moves on to the next widget.
+- **Order:** at idle, after the pick handler. If that focused another widget, the focus stays there.
+- **Target:** the combobox's toplevel.
+- **Not affected:** a combobox reached with Tab keeps the focus until its list was open.
+- **Lifecycle:** returns a `Subscription`; without the call Tk's behaviour stays (form fields).
 
 ## Activation
 

@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **`release_focus_after_list(combobox)`** gives the keyboard focus back to the window whenever the combobox's list closes, also when the same entry or none was picked. For comboboxes that only navigate; without the call nothing changes (`docs/WIDGET_EVENTS_CONTRACT.md`, "Focus after a combobox list").
+
 ### Fixed
+- **Keys typed in an open combobox list no longer trigger shortcuts of the window behind it.** Arrows, Delete or Ctrl combinations also reached `ApplicationShortcutBinder` and the menu mnemonics, so the page behind the list could change, or `focus_get()` failed with `KeyError: 'popdown'`. Now they stay with the list, and Escape only closes it. A closed combobox behaves as before (`docs/KEYBINDING_CONTRACT.md`, "Open combobox list").
 - **`filesystem_guard`: an app's own `read_text(path)` is no raw read.** `Path.open(mode)` and `Path.read_text(encoding)` count only when a positional first argument is a string literal, so a core port such as Blattwerk's `core_files().read_text(path)` no longer shows up as `handles`. `Path('a').read_text('utf-8')` is still found; mode or encoding in a variable is a documented false negative.
 - **`files.query`: an empty string is no path.** `is_dir("")` was `True` (and `exists("")`, `list_entries("")`, `find_files("")` looked at the current folder), because `Path("")` means `.`, whereas `os.path.isdir("")` is `False`. Apps moving from `os.path` to `files.query` (stage B) would have taken an empty setting for the program folder. Now `exists`/`is_file`/`is_dir` give `False`, `file_entry` `None`, `find_files` `[]`, `list_entries` raises `FileMissingError`.
 - **`filesystem_guard`: reading through an `AssetRoot` is no raw read.** `ASSETS = AssetRoot(__file__)` followed by `ASSETS.read_text(name)` looked like `Path.read_text(encoding)` and was reported as `handles`; names bound to `AssetRoot(...)` are now skipped as receivers, like `self` and imported modules.

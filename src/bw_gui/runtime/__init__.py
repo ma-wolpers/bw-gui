@@ -38,6 +38,7 @@ from .widget_events import (
     on_visibility,
     reset_text_modified,
 )
+from .combobox import release_focus_after_list
 from .widget_keys import WidgetShortcutBinder, on_key
 from .user_idle import user_idle_ms
 
@@ -57,6 +58,7 @@ __all__ = [
     "on_text_modified",
     "on_treeview_select",
     "on_visibility",
+    "release_focus_after_list",
     "reset_text_modified",
     "treeview_selection",
     "BwBaseWindow",

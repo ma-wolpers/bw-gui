@@ -11,6 +11,9 @@ Handlers are ordered by ``(phase, registration order)``. Observer phases always 
 and cannot consume; for all other phases the first ``HANDLED`` ends processing.
 Before any phase, an active gesture (e.g. a drag with ``cancel_on_escape``) gets the
 chance to consume an exact Escape (drag contract).
+
+Keys typed in the **open list of a combobox** belong to that list: only observers see
+them, no shortcut and no menu mnemonic (``KeyDispatch.from_combobox_list``).
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from bw_gui.contracts.subscription import Subscription
 from ._tk_identity import runtime_for
 
 _ESCAPE = KeySpec(Key.ESCAPE)
+_COMBOBOX_LIST_TAG = "ComboboxListbox"  # Tk's bindtag of a ttk combobox's popdown listbox
 _counter = itertools.count(1)
 _KEYBOARD_SEQUENCE = re.compile(r"^<(?:[A-Za-z0-9]+-)*(?:Key|KeyPress)(?:-[^>]+)?>$")
 
@@ -63,6 +67,8 @@ class KeyDispatch:
     identity: KeyIdentity
     widget: Any
     tag: str
+    from_combobox_list: bool = False
+    """True for a key typed in a combobox's open list (``widget`` is ``None``: tkinter does not know that window)."""
 
 
 Handler = Callable[[KeyDispatch], object]
@@ -154,6 +160,13 @@ class KeyChannel:
         except (KeyError, tk.TclError):
             return None
 
+    def _is_combobox_list(self, path: str) -> bool:
+        """True if *path* is the listbox of a ttk combobox's popdown (it gets keys only while the list is open)."""
+        try:
+            return _COMBOBOX_LIST_TAG in self.root.tk.splitlist(self.root.tk.call("bindtags", path))
+        except tk.TclError:
+            return False
+
     def _dispatch_from_tcl(self, path: str, keysym: str, char: str, state: str) -> str:
         """Tcl entry point; returns ``"handled"`` to stop propagation."""
         try:
@@ -162,15 +175,22 @@ class KeyChannel:
             numeric_state = state
         widget = self._widget(path)
         event, identity = classify_key(RawKey(keysym, char, numeric_state), self.backend, widget)
-        return "handled" if self.dispatch(KeyDispatch(event, identity, widget, self.tag)) is EventResult.HANDLED else ""
+        item = KeyDispatch(event, identity, widget, self.tag, widget is None and self._is_combobox_list(path))
+        return "handled" if self.dispatch(item) is EventResult.HANDLED else ""
 
     def dispatch(self, item: KeyDispatch) -> EventResult:
-        """Run gestures, observers and handlers for one key press (snapshot of handlers)."""
+        """Run gestures, observers and handlers for one key press (snapshot of handlers).
+
+        A key from an open combobox list stops after the observers; its own class
+        bindings (arrows, Enter, Escape) already ran, and Tk's defaults still follow.
+        """
         slot = runtime_for(self.root).peek("gestures")
         if slot is not None and slot.cancelers and matches(_ESCAPE, item.identity):
             slot.cancelers[-1]()
             return EventResult.HANDLED
         for phase, _order, handler in list(self._handlers):
+            if item.from_combobox_list and phase != PHASE_OBSERVER:
+                break
             try:
                 result = handler(item)
                 outcome = EventResult.NOT_HANDLED if phase == PHASE_OBSERVER else coerce_result(result)

@@ -150,6 +150,7 @@ widget -> bwkeys:<path> -> Class -> bwkeys-after:<path> -> toplevel path -> all
   - Observers always run and cannot consume. In the other roles, the first `HANDLED` ends processing.
   - `APP_SHORTCUT` before `MENU_MNEMONIC` reproduces today's outcome: a concrete app `Alt+Z` beat the generic menu `<Alt-KeyPress>` by Tk specificity. It is now guaranteed.
   - The mnemonic matches `KeyIdentity.character`, never `KeyEvent.text` (which is `None` for Alt+Z).
+- **Open combobox list:** a key typed in the open list of a `ttk.Combobox` reaches observers and the wrapped Tk default only, never `APP_SHORTCUT` or `MENU_MNEMONIC` (`KeyDispatch.from_combobox_list`). The list handles arrows, Enter and Escape itself, so Escape closes the list and nothing else. A closed combobox that merely has the focus is not affected.
 - **Exceptions:** handler errors are reported through `report_callback_exception` and end the event's processing. A failing observer does not end the observer phase.
 
 ### Binders
