@@ -225,6 +225,26 @@ behaves as `bw_libs/app_paths.py` did:
 - Domain transactions (Korrektor `pdf_replacement`) stay in the apps and use these
   operations; `files` has no transaction abstraction.
 
+## Identity and metadata (`files.metadata`)
+
+For apps that must recognise a file again or reproduce it exactly (Blattwerk's
+file-type migration); everyday code does not need it.
+
+- `file_status(path, *, follow_links=True) -> FileStatus`: one `stat` as frozen data
+  (size, `mtime_ns`, `atime_ns`, `birthtime_ns` or `None`, `dev`/`ino`, Windows
+  `attributes`, `readonly`, `is_dir`, `is_link_or_reparse`; properties `hidden`,
+  `is_cloud_placeholder`, `same_file_as(other)` only with a known file ID).
+  `follow_links=False` describes a link itself.
+- `create_new_file(path, data) -> FileStatus`: exclusive create, `fsync`, no temp file;
+  an existing file is `FileAlreadyExistsError` and stays unchanged. A crash can leave a
+  shorter file, which callers tell apart by comparing content.
+- `flush_file(path)`, `set_times(path, *, atime_ns, mtime_ns)`.
+- `set_creation_time(path, ns) -> bool` and `transfer_attributes(path, attributes) -> bool`
+  (HIDDEN/SYSTEM/ARCHIVE; READONLY only via `set_readonly`): `False` when Windows
+  refused; a creation time never fails an operation.
+- Never-overwrite renaming is `move` with `REFUSE`.
+- **GRENZE:** creation time and attributes exist on Windows only (POSIX: `False`, no-op, `0`).
+
 ## Process locks (`files.locks`)
 
 - `try_acquire(path)` returns a `ProcessLock`, or `None` if another process holds it.
@@ -464,6 +484,7 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
 | `files/paths.py`, `read.py`, `write.py`, `temp.py` | `AppPaths`, reading, atomic writing, temp files | 4.1b |
 | `files/query.py`, `ops.py`, `locks.py`, `assets.py`, `logs.py` | queries, file operations, process locks, `AssetRoot`, log handlers | 4.1c |
 | `files/context.py`, `export_settings.py` | app context, export settings snapshot | 4.1d |
+| `files/metadata.py` | `FileStatus`, exclusive create, times, creation time, attributes (public face of the migration primitives) | 4.2 (Blattwerk B3) |
 | `files/_external_open.py` | open document, open folder, reveal; `SystemOpener` | 4.1e |
 | `files/process.py` | `run_program`: run a tool, wait, raw output, no console window | 4.2 (Korrektor) |
 | `files/export.py`, `_export_model.py` | `ExportService` (lock policy, probe, retry, published path, batch, post-action); result model, status table, input checks | 4.1f |

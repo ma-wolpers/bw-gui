@@ -48,6 +48,15 @@ from .export import ExportService
 from .export_settings import ExportSettings, normalize_export_settings
 from .locks import ProcessLock, held_elsewhere, remove_stale, try_acquire
 from .logs import rotating_handler
+from .metadata import (
+    FileStatus,
+    create_new_file,
+    file_status,
+    flush_file,
+    set_creation_time,
+    set_times,
+    transfer_attributes,
+)
 from .ops import copy_file, delete_empty_dir, delete_file, delete_tree, ensure_dir, move, set_hidden, set_readonly
 from .paths import AppPaths
 from .process import ProgramResult, run_program
@@ -97,6 +106,7 @@ __all__ = [
     "FileParseError",
     "FileReadOnlyError",
     "FileServiceError",
+    "FileStatus",
     "OnExisting",
     "OnItemFailure",
     "PostExportOutcome",
@@ -112,13 +122,16 @@ __all__ = [
     "bytes_writer",
     "configure_app",
     "copy_file",
+    "create_new_file",
     "current_export_settings",
     "delete_empty_dir",
     "delete_file",
     "delete_tree",
     "ensure_dir",
     "file_entry",
+    "file_status",
     "find_files",
+    "flush_file",
     "held_elsewhere",
     "list_entries",
     "move",
@@ -140,8 +153,11 @@ __all__ = [
     "run_program",
     "scratch_dir",
     "scratch_file",
+    "set_creation_time",
     "set_hidden",
     "set_readonly",
+    "set_times",
     "to_file_service_error",
+    "transfer_attributes",
     "try_acquire",
 ]
