@@ -4,8 +4,10 @@
 
 Initial adoption steps:
 
-1. Add repository as git submodule in consumer repo.
-2. Ensure `bw_gui` import path is available from the consumer runtime.
+1. Clone bw-gui next to the consumer repo and install it editable (`-e ../bw-gui`,
+   see `docs/QUICKSTART.md`); no submodule, no copy inside the consumer.
+2. Check in a test that `bw_gui` comes from that sibling checkout
+   (`bw_gui.testing.import_source.assert_bw_gui_from_sibling`).
 3. Replace local duplicated contract modules with imports from `bw_gui.contracts`.
 4. Route theme configuration via `bw_gui.theming.theme_manager`.
 5. Inherit `BwBaseWindow`; implement `build_menu()`, `build_content(frame)`, `open_settings()`.

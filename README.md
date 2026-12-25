@@ -48,9 +48,11 @@ anti-pattern table, and API guidance.
 - Widgets: wrapped multiline text field with word-delete shortcuts
 - Shortcuts: shared label formatting helpers
 
-## Integration (Submodule-first)
+## Integration (sibling checkout)
 
-The consuming repos include this repository as git submodule and import from `bw_gui`.
+Consuming programs keep bw-gui as a sibling checkout next to their own repository
+(`../bw-gui`) and install it as an editable package (`-e ../bw-gui` in
+`requirements.txt`); see `docs/QUICKSTART.md`. No program carries its own copy.
 
 ## Governance
 
