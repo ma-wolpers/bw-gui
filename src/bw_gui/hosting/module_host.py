@@ -45,10 +45,8 @@ from bw_gui.runtime import AppShellConfig, TkinterAppShell, WindowShortcutBinder
 from bw_gui.runtime._module_slot import SLOT_BUILT, SLOT_FAILED, SLOT_NEW, SLOTS_PART, ModuleSlot, building
 from bw_gui.runtime._tk_identity import runtime_for
 from bw_gui.runtime.base_window import theme_menu_items
-from bw_gui.runtime.platform import apply_window_chrome_theme
 from bw_gui.runtime.root_host import TkRootHost
 from bw_gui.theming import DEFAULT_THEME
-from bw_gui.theming._theme_manager import get_theme, is_dark_color
 from bw_gui.widgets.segmented_buttons import SegmentedButtons, SegmentOption
 
 LOG = logging.getLogger(__name__)
@@ -197,9 +195,8 @@ class ModuleHost(TkRootHost):
         ``on_theme_changed`` is told even then (the window's theme did change); the first
         error, of a module or of the callback, is re-raised afterwards (nothing is swallowed).
         """
-        self._shell.apply_theme(theme_key)
+        self._shell.apply_theme(theme_key)  # background, title bar and ttk (apply_window_theme)
         self.menu_bar.refresh_theme(theme_key)
-        apply_window_chrome_theme(self.tk_root, prefer_dark=is_dark_color(get_theme(theme_key)["bg_main"]))
         first_error: Exception | None = None
         for slot in self.slots.values():
             if slot.state == SLOT_BUILT and slot.window is not None:

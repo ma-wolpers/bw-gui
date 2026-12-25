@@ -423,14 +423,23 @@ def theme_contract_keys() -> tuple[str, ...]:
 
 
 def apply_window_theme(window: tk.Misc, theme_key: str | None = None) -> None:
-    """Set the Tk root background to the theme's ``bg_main`` color.
+    """Theme a window: background ``bg_main`` and a dark or light title bar to match.
 
-    Primarily for raw ``tk.Tk`` roots that sit outside a ``BwBaseWindow``
-    (e.g. splash screens, secondary top-levels).  The ``BwBaseWindow`` class
-    handles this automatically through ``TkinterAppShell``.
+    The one place for both (``BwBaseWindow`` and ``ModuleHost`` reach it through
+    ``TkinterAppShell.apply_theme``); dialogs and other toplevels call it directly, so
+    a dark theme never shows a light Windows title bar. The title bar part is
+    ``runtime.platform.apply_window_chrome_theme`` (a no-op off Windows, retried once
+    when the native window does not exist yet).
+
+    Args:
+        window: A ``Tk`` or ``Toplevel`` (anything with ``configure(bg=...)``).
+        theme_key: Theme to apply; ``None`` = the current theme.
     """
+    from ..runtime.platform import apply_window_chrome_theme  # late: runtime imports theming
+
     theme = get_theme(theme_key)
     window.configure(bg=theme["bg_main"])
+    apply_window_chrome_theme(window, prefer_dark=is_dark_color(theme["bg_main"]))
 
 
 # Re-export (at the end: _ttk_theme imports get_theme/_set_current_theme from here;

@@ -38,11 +38,10 @@ from typing import Callable
 from bw_gui.menu import CustomMenuBar, MenuItem, section_spec
 from bw_gui.menu.standard_menu import build_standard_menu_definitions
 from bw_gui.theming import DEFAULT_THEME, THEME_ORDER
-from bw_gui.theming._theme_manager import get_theme, is_dark_color
+from bw_gui.theming._theme_manager import get_theme
 
 from ._module_slot import EmbeddedShell, MenuSink, ModuleSlot, building_slot
 from .app_shell import AppShellConfig, TkinterAppShell
-from .platform import apply_window_chrome_theme
 from .primitives import widgets
 from .root_host import TkRootHost
 
@@ -193,10 +192,8 @@ class BwBaseWindow(TkRootHost):
             if theme_key != slot.host.theme_key:
                 slot.host.set_theme(theme_key)
             return
-        self._shell.apply_theme(theme_key)
+        self._shell.apply_theme(theme_key)  # background, title bar and ttk (apply_window_theme)
         self._menu_bar.refresh_theme(theme_key)
-        theme = get_theme(theme_key)
-        apply_window_chrome_theme(self.tk_root, prefer_dark=is_dark_color(theme["bg_main"]))
 
     # ── Public API ───────────────────────────────────────────────────────────
 
