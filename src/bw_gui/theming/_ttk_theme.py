@@ -13,10 +13,9 @@ from tkinter import ttk
 from ._button_styles import configure_button_styles
 from ._classic_widgets import apply_classic_widget_theme
 from ._color_math import _mix
-from ._theme_manager import _set_current_theme, get_theme
 from ._surfaces import configure_surfaces, refresh_derived, strip_colour
+from ._theme_manager import _set_current_theme, get_theme
 from ._ttk_baseline import SEMIBOLD_SMALL_FONT, configure_baseline
-
 
 # ── TTK baseline (GRENZE(dateigroesse): long by necessity) ───────────────────
 
