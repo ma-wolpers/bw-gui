@@ -367,3 +367,13 @@ def test_window_geometry_standalone_is_remembered_and_restored():
         assert app.window_geometry().startswith("640x480")
     finally:
         app.tk_root.destroy()
+
+
+def test_is_embedded_tells_module_from_standalone(host):
+    (a,) = _shown(host, "a")
+    assert a.is_embedded is True
+    app = create_tk_root(lambda: NotesApp("Allein"))
+    try:
+        assert app.is_embedded is False
+    finally:
+        app.tk_root.destroy()

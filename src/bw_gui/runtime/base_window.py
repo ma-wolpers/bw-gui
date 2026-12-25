@@ -215,6 +215,18 @@ class BwBaseWindow(TkRootHost):
             raise RuntimeError("embedded module: the ModuleHost runs the event loop")
         self.tk_root.mainloop()
 
+    @property
+    def is_embedded(self) -> bool:
+        """True when this window is a module of a ``ModuleHost`` (``MODULE_HOST_CONTRACT.md``).
+
+        For the few things that belong to the host window, so an app skips them when
+        embedded: the window icon, its first placement on the screen and storing a
+        theme choice as the app's own (invariant 5). Geometry has its own methods
+        (``window_geometry``/``restore_window_geometry``); process-wide setup belongs
+        in the app's standalone entry, not behind this check (invariant 4).
+        """
+        return self._module_slot is not None
+
     def window_geometry(self) -> str | None:
         """The window's current Tk geometry (``"1200x800+40+30"``) for "remember the window size".
 
