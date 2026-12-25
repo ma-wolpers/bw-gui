@@ -31,9 +31,13 @@ class _App(BwBaseWindow):
 @pytest.fixture
 def host():
     instance = create_tk_root(lambda: ModuleHost(start_maximized=False))
+    # Tk keeps ``tk scaling`` per display, not per interpreter: a test that changes it
+    # would leave every later Tk root of this process scaled, even after destroy().
+    scaling = instance.tk_root.tk.call("tk", "scaling")
     with default_root(instance.tk_root):
         yield instance
         try:
+            instance.tk_root.tk.call("tk", "scaling", scaling)
             instance.tk_root.destroy()
         except ui.TclError:
             pass

@@ -63,13 +63,10 @@ answers one of them.
    BAUSTELLE: the hub has no settings for scaling and text font yet (bw-gui defaults).
    Colours of the base ttk styles and of bw-gui's surfaces (`Panel.TFrame`,
    `Toolbar.TFrame` …) come from `configure_ttk_theme` only, also standalone: an app
-   that configured them with its own values recoloured every other module (Kartograph
-   did until 2026-12-25; it now has the guard `tests/test_no_own_ttk_styles.py`). Apps
-   pick a surface by name and let content styles derive from it.
-   GRENZE: Kursplaner's `ui_theme` still configures `TButton` (padding `4 2`, own
-   colours and hover map) and gives `TLabelframe` a border colour, which embedded
-   changes the buttons of every module once Kursplaner is built; found by its
-   invariant-11 guard, decision pending.
+   that configured them with its own values recoloured every other module (Kartograph's
+   surfaces and Kursplaner's `TButton` did until 2026-12-25; Kursplaner's compact, tinted
+   buttons became bw-gui's standard instead). Apps pick a surface by name and let content
+   styles derive from it; the invariant-11 guard catches every own value.
 6. **Settings.** Each app keeps its own settings files and dialogs, without the
    window-wide fields of invariant 5 when embedded.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in

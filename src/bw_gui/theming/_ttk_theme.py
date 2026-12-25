@@ -268,20 +268,22 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
         font=("Segoe UI", 10, "bold"),
     )
 
+    # Compact and accent-tinted in every app: Kursplaner's buttons became the standard
+    # (user decision 2026-12-25); disabled buttons lose the tint.
     style.configure(
         "TButton",
-        background=theme["secondary_soft"],
+        background=theme["accent_soft"],
         foreground=theme["fg_primary"],
         bordercolor=border,
         lightcolor=border,
         darkcolor=border,
         focuscolor=theme["focus_ring"],
-        padding=(8, 4),
+        padding=(4, 2),
         relief="flat",
     )
     style.map(
         "TButton",
-        background=[("active", theme["accent_soft"]), ("pressed", theme["accent_soft"])],
+        background=[("disabled", theme["bg_panel"]), ("active", border), ("pressed", border)],
         foreground=[("disabled", theme["fg_muted"])],
     )
     style.configure(
