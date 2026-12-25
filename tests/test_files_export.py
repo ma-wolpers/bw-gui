@@ -377,3 +377,22 @@ def test_post_action_never_with_the_setting_off_for_non_pdf_or_disabled(tmp_path
     disabled = service.export_file("pdf", tmp_path / "b.pdf", _writes(), on_existing=REPLACE, post_action=False)
     assert [r.post_export.skipped_reason for r in (off, csv, disabled)] == ["setting_off", "not_pdf", "disabled"]
     assert opener.calls == []
+
+
+def test_post_action_for_a_quietly_published_artifact(tmp_path, opener):
+    service = _service()
+    pdf = service.export_file("pdf", tmp_path / "a.pdf", _writes(), on_existing=REPLACE, post_action=False)
+    zipped = service.export_file("pdf", tmp_path / "a.zip", _writes(b"PK"), on_existing=REPLACE,
+                                 container=Container.ZIP, post_action=False)
+    csv = service.export_file("csv", tmp_path / "a.csv", _writes(), on_existing=REPLACE, post_action=False)
+    assert opener.calls == []
+
+    opened = service.post_action_for(pdf.artifacts[0])
+    revealed = service.post_action_for(zipped.artifacts[0])
+    not_pdf = service.post_action_for(csv.artifacts[0])
+    context.apply_export_settings({"export_open_after": False})
+    off = service.post_action_for(pdf.artifacts[0])
+
+    assert (opened.action, revealed.action) == ("open_document", "reveal")
+    assert (not_pdf.skipped_reason, off.skipped_reason) == ("not_pdf", "setting_off")
+    assert opener.calls == [("open_document", tmp_path / "a.pdf"), ("reveal", tmp_path / "a.zip")]

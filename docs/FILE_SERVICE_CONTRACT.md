@@ -333,6 +333,7 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
 ExportService(app=None, *, is_locked=None)        # app: configure_app's context
   .prepare_target(target) -> Path                  # before rendering
   .export_file(kind, target, writer, *, on_existing, container=FILE, post_action=True, expected_errors=())
+  .post_action_for(artifact) -> PostExportOutcome  # later post action for post_action=False
   .export_batch(kind, target_dir, items, *, on_existing, on_item_failure, preflight=False,
                 post_action=True, expected_errors=())
 ExportArtifact(path, kind, container: FILE | ZIP)  # path = where it was PUBLISHED
@@ -403,7 +404,10 @@ ExportResult(artifacts, failures, skipped, post_export).status / .raise_on_failu
   least one artifact was committed in this export (an existing target is not enough):
   `FILE` → open the document, `ZIP` → reveal it, batch → open the folder. Otherwise
   `skipped_reason` is `disabled`, `no_artifact`, `not_pdf` or `setting_off`. A failure of
-  the action is `PostExportOutcome.error`, never an export failure.
+  the action is `PostExportOutcome.error`, never an export failure. An app that
+  publishes with `post_action=False` and decides afterwards (Blattwerk: only the GUI's
+  single export opens, not a multi-export into a temp folder) calls
+  `post_action_for(artifact)`; same rules, settings read at that moment.
 - `files` holds no UI texts for export feedback; those live in `dialogs.export_feedback`
   (pure functions, no Tk):
   - `export_error_text(error, *, lock_label=…, policy=None, setting_offered=None)`: the

@@ -132,6 +132,28 @@ class ExportService:
         action = "reveal" if container is Container.ZIP else "open_document"
         return _with_post(result, self._post(result, kind, settings, post_action, action, None))
 
+    def post_action_for(self, artifact: ExportArtifact) -> PostExportOutcome:
+        """Run the post-export action for *artifact*, by the same rules as ``export_file``.
+
+        For an app that publishes with ``post_action=False`` inside a larger operation
+        and only afterwards knows whether the user asked for exactly this file. Blattwerk:
+        its core publishes every export, but only the GUI's single export opens the PDF;
+        a multi-export that renders into a temp folder must not open anything.
+
+        Reads the settings snapshot now (``current_export_settings``); ``FILE`` opens the
+        document, ``ZIP`` reveals it, only for ``kind == "pdf"`` and with the setting on.
+
+        Args:
+            artifact: What ``export_file`` returned (``result.artifacts[0]``).
+
+        Returns:
+            The outcome, as in ``ExportResult.post_export``; a failing opener is its
+            ``error``, never raised.
+        """
+        settings = context.current_export_settings()
+        action = "reveal" if artifact.container is Container.ZIP else "open_document"
+        return self._post(_result([artifact]), artifact.kind, settings, True, action, None)
+
     # --- batch ------------------------------------------------------------------------
 
     def export_batch(
