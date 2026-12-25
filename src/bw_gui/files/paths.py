@@ -61,7 +61,7 @@ class AppPaths:
 
         Example:
             >>> AppPaths.discover("Kursplaner").data_dir  # doctest: +SKIP
-            WindowsPath('C:/Users/.../AppData/Roaming/Kursplaner')
+            WindowsPath('C:/Users/<user>/AppData/Roaming/Kursplaner')
         """
         if not app_name or not app_name.strip():
             raise ValueError("app_name must be a non-empty string")

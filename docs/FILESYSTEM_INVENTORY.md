@@ -6,7 +6,7 @@ the table for its app, and the categories become binding there (stage A in step 
 `query` in step 4.3). The rule and the detected patterns are in the guard's module
 docstring; the target API is `bw_gui.files` (`FILE_SERVICE_CONTRACT.md`, follows in 4.1).
 
-Regenerate (from `A:/Code`, or any folder holding the sibling repos):
+Regenerate from the folder that holds the sibling repos (`<Code>`):
 
 ```text
 PYTHONPATH=bw-gui/src python -m bw_gui.testing.filesystem_guard --core core \

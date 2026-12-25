@@ -19,7 +19,7 @@ Expected layout example:
 
 Option A (recommended): install editable package in consumer venv.
 
-- `a:/Code/<consumer>/.venv/Scripts/python.exe -m pip install -e ./bw-gui`
+- `<Code>/<consumer>/.venv/Scripts/python.exe -m pip install -e ./bw-gui`
 
 Option B: add `bw-gui/src` to runtime path in consumer bootstrap.
 
