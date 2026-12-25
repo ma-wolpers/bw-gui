@@ -51,8 +51,10 @@ answers one of them.
    start and keeps them. GRENZE: work a *hidden* module starts in the background that
    reads the context later (none today) would see the active module's context.
 5. **Theme.** One window has one theme. The host decides it and applies it to every
-   built module; an embedded module does not store its own theme choice. Standalone,
-   everything stays as today.
+   built module; an embedded module does not store its own theme choice. The hub stores
+   the window's theme: `ModuleHost(theme_key=…)` is the stored one, and
+   `on_theme_changed(key)` reports every `set_theme` once all modules are themed (also if a
+   module failed); the host itself stores nothing. Standalone, everything stays as today.
 6. **Settings.** Each app keeps its own settings files and dialogs.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in
    module order. The first "no" cancels the whole close; nothing is destroyed before

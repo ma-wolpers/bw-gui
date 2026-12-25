@@ -92,6 +92,7 @@ class ModuleHost(TkRootHost):
         min_height: int = 600,
         theme_key: str = DEFAULT_THEME,
         start_maximized: bool = True,
+        on_theme_changed: Callable[[str], None] | None = None,
     ) -> None:
         """Create the root, shell, menu bar, module bar, module area and the host's switch keys.
 
@@ -102,12 +103,16 @@ class ModuleHost(TkRootHost):
             min_height:      Minimum window height in pixels.
             theme_key:       Initial theme of the whole window (hub settings decide it).
             start_maximized: Open maximised (default), as ``BwBaseWindow`` does.
+            on_theme_changed: Called with the new key after every ``set_theme`` (menu, a module's
+                             ``apply_theme``), once all modules are themed, so the hub can store its
+                             one theme; the host itself stores nothing. It must not call ``set_theme``.
         """
         super().__init__()
         self.product = product
         self.active_key: str | None = None
         self.slots: dict[str, ModuleSlot] = {}
         self._building: ModuleSlot | None = None
+        self._on_theme_changed = on_theme_changed
         self._shell = TkinterAppShell(
             self.tk_root,
             AppShellConfig(title=product, geometry=geometry, min_width=min_width, min_height=min_height,
@@ -188,8 +193,9 @@ class ModuleHost(TkRootHost):
     def set_theme(self, theme_key: str) -> None:
         """Switch the window's one theme: root and ttk, menu bar, chrome, then every built module.
 
-        Every built module gets ``apply_theme`` even if an earlier one raises; the
-        first error is re-raised afterwards (nothing is swallowed).
+        Every built module gets ``apply_theme`` even if an earlier one raises, and
+        ``on_theme_changed`` is told even then (the window's theme did change); the first
+        error, of a module or of the callback, is re-raised afterwards (nothing is swallowed).
         """
         self._shell.apply_theme(theme_key)
         self.menu_bar.refresh_theme(theme_key)
@@ -202,6 +208,12 @@ class ModuleHost(TkRootHost):
                 except Exception as error:  # noqa: BLE001 - re-raised below after all modules
                     LOG.exception("Modul %s: Theme-Wechsel fehlgeschlagen", slot.key)
                     first_error = first_error or error
+        if self._on_theme_changed is not None:
+            try:
+                self._on_theme_changed(theme_key)
+            except Exception as error:  # noqa: BLE001 - re-raised below like a module's error
+                LOG.exception("Theme-Wechsel melden fehlgeschlagen")
+                first_error = first_error or error
         if first_error is not None:
             raise first_error
 

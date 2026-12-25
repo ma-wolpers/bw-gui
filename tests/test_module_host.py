@@ -98,8 +98,8 @@ def _alive(root) -> bool:
         return False
 
 
-def _new_host(*modules) -> ModuleHost:
-    host = create_tk_root(lambda: ModuleHost(start_maximized=False))  # retries the Tcl init race
+def _new_host(*modules, **options) -> ModuleHost:
+    host = create_tk_root(lambda: ModuleHost(start_maximized=False, **options))  # retries the Tcl init race
     for key, label, factory in modules:
         host.add_module(key, label, factory)
     return host
@@ -300,6 +300,35 @@ def test_theme_error_in_one_module_still_themes_the_others(host, monkeypatch):
     with pytest.raises(RuntimeError, match="Umfärben kaputt"):
         host.set_theme(target)
     assert host.theme_key == target and b.themes[-1] == target
+
+
+def test_theme_changes_are_reported_after_the_modules_are_themed():
+    reported: list[tuple[str, list[str]]] = []
+    host = _new_host(("a", "Modul A", lambda: NotesApp("A")),
+                     on_theme_changed=lambda key: reported.append((key, list(a.themes))))
+    try:
+        a = host.show("a")
+        assert reported == []  # the initial theme is not a change
+        target = next(k for k in THEME_ORDER if k != host.theme_key)
+        a._builtin_theme_items()[THEME_ORDER.index(target)].command()  # a module's Ansicht radio
+        assert [key for key, _ in reported] == [target]  # reported once ...
+        assert reported[0][1][-1] == target  # ... after the module was themed
+    finally:
+        host.tk_root.destroy()
+
+
+def test_theme_change_is_reported_even_if_a_module_fails(monkeypatch):
+    reported: list[str] = []
+    host = _new_host(("a", "Modul A", lambda: NotesApp("A")), on_theme_changed=reported.append)
+    try:
+        a = host.show("a")
+        monkeypatch.setattr(a, "apply_theme", lambda _key: (_ for _ in ()).throw(RuntimeError("kaputt")))
+        target = next(k for k in THEME_ORDER if k != host.theme_key)
+        with pytest.raises(RuntimeError, match="kaputt"):
+            host.set_theme(target)
+        assert reported == [target]  # the window's theme did change
+    finally:
+        host.tk_root.destroy()
 
 
 @pytest.fixture
