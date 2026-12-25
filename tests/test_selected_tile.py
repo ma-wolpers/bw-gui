@@ -2,7 +2,7 @@
 
 The icon carries its own colour (Korrektor: the marker colour), so the selection is
 an accent frame on a soft tint instead of a full accent fill. Switching between the
-unselected style (``SecondaryAction.TButton``) and this one must not resize the button.
+unselected style (``TButton``) and this one must not resize the button.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def test_selected_tile_has_accent_frame_on_soft_tint(top) -> None:
 
 def test_selecting_does_not_resize_the_button(top) -> None:
     image = ui.PhotoImage(master=top, width=24, height=24)
-    button = widgets.Button(top, image=image, style="SecondaryAction.TButton", padding=PADDING)
+    button = widgets.Button(top, image=image, style="TButton", padding=PADDING)
     button.pack()
     top.update_idletasks()
     size = (button.winfo_reqwidth(), button.winfo_reqheight())

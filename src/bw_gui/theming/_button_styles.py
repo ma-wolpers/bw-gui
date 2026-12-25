@@ -93,7 +93,6 @@ def configure_button_styles(style: ttk.Style, theme: Mapping[str, str]) -> None:
     for name in ("TButton", *intents):
         style.configure(f"Dialog.{name}", padding=DIALOG_BUTTON_PADDING)
     _configure_selected_tile(style, theme)
-    _configure_retired_names(style, theme)
 
 
 def _configure_selected_tile(style: ttk.Style, theme: Mapping[str, str]) -> None:
@@ -117,50 +116,6 @@ def _configure_selected_tile(style: ttk.Style, theme: Mapping[str, str]) -> None
         bordercolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
         lightcolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
         darkcolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
-    )
-
-
-def _configure_retired_names(style: ttk.Style, theme: Mapping[str, str]) -> None:
-    """Old names, kept until every program uses the family above.
-
-    BAUSTELLE(knopf-familie): ``PrimaryAction`` → ``Action.Primary`` or
-    ``Dialog.Action.Primary``, ``SecondaryAction``/``UtilityAction``/``Action.Secondary``
-    → ``TButton`` or ``Dialog.TButton``, ``NavAction`` → ``Action.Tinted``. Removed once no
-    program uses them (bw-gui CHANGELOG, "Buttons: one family").
-    """
-    border = theme["border"]
-    style.configure(
-        "PrimaryAction.TButton",
-        background=theme["accent"],
-        foreground=theme["fg_on_accent"],
-        bordercolor=theme["accent_hover"],
-        lightcolor=theme["accent_hover"],
-        darkcolor=theme["accent_hover"],
-        padding=(12, 5),
-    )
-    style.map(
-        "PrimaryAction.TButton",
-        background=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
-        foreground=[("disabled", theme["fg_muted"])],
-    )
-    for name in ("SecondaryAction.TButton", "Action.Secondary.TButton", "UtilityAction.TButton"):
-        style.configure(name, background=theme["secondary_soft"], foreground=theme["fg_primary"])
-        style.map(name, background=[("active", theme["accent_soft"]), ("pressed", theme["accent_soft"])])
-    style.configure("UtilityAction.TButton", bordercolor=border, lightcolor=border, darkcolor=border, padding=(8, 4))
-    style.configure(
-        "NavAction.TButton",
-        background=theme["accent_soft"],
-        foreground=theme["accent"],
-        bordercolor=border,
-        lightcolor=border,
-        darkcolor=border,
-        padding=(8, 4),
-    )
-    nav_hover = _mix(theme["accent_soft"], theme["accent"], 0.12)
-    style.map(
-        "NavAction.TButton",
-        background=[("active", nav_hover), ("pressed", nav_hover)],
-        foreground=[("active", theme["accent"]), ("pressed", theme["accent"])],
     )
 
 

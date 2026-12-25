@@ -117,7 +117,6 @@ One family in every program (`theming/_button_styles.py`, user decisions 2026-12
 - Every style except `TButton` sets colours only; padding, relief and border width come from `TButton` through ttk's style chain (`Dialog.Action.Primary.TButton` → `Action.Primary.TButton` → `TButton`).
 - Each intent maps `disabled` itself: ttk does not fall back to the parent's map for an option the child maps.
 - A program's own button with a colour that carries meaning uses `configure_tinted_button_style(root, name, mix_color=…, degree=…, base_token=…, foreground=…)` under its own name ("Domain Colours", "Style ownership").
-- BAUSTELLE(knopf-familie): `PrimaryAction`, `SecondaryAction`, `UtilityAction`, `NavAction` and `Action.Secondary` remain until no program uses them.
 
 ## Style ownership
 

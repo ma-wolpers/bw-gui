@@ -67,7 +67,7 @@ def test_unknown_icon_raises(top):
 
 
 def test_icon_takes_the_text_colour_of_the_style_per_state(top):
-    button = widgets.Button(top, text="Drehen", style="PrimaryAction.TButton")
+    button = widgets.Button(top, text="Drehen", style="Action.Primary.TButton")
     set_button_icon(button, "rotate_left")
     theme = get_theme("midnight_cyan")
     assert button_icon(button) == "rotate_left"
