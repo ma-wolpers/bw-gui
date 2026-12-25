@@ -215,6 +215,33 @@ class BwBaseWindow(TkRootHost):
             raise RuntimeError("embedded module: the ModuleHost runs the event loop")
         self.tk_root.mainloop()
 
+    def window_geometry(self) -> str | None:
+        """The window's current Tk geometry (``"1200x800+40+30"``) for "remember the window size".
+
+        Returns ``None`` when embedded in a ``ModuleHost``: the host owns the window's
+        size and position, so a module never stores them as its own.
+        """
+        if self._module_slot is not None:
+            return None
+        return str(self.tk_root.geometry())
+
+    def restore_window_geometry(self, geometry: str) -> bool:
+        """Restore a remembered geometry; ``True`` if it was applied.
+
+        Standalone, the window leaves the maximized state first (``BwBaseWindow`` opens
+        maximized, and a geometry only wins over that in the normal state), then takes
+        *geometry*. Embedded in a ``ModuleHost`` nothing happens and ``False`` is
+        returned: the host owns the window (``MODULE_HOST_CONTRACT.md``, invariant 3).
+
+        Raises:
+            tkinter.TclError: *geometry* is not a valid Tk geometry string (standalone).
+        """
+        if self._module_slot is not None:
+            return False
+        self.tk_root.state("normal")
+        self.tk_root.geometry(geometry)
+        return True
+
     def close(self) -> None:
         """Close the window, running through the WM_DELETE_WINDOW handler.
 

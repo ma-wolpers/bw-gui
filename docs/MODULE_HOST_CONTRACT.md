@@ -110,6 +110,10 @@ answers one of them.
   the module is active) and the content frame (the slot's frame). The root is adopted.
   App constructors keep their signatures. `apply_theme` with a key other than the
   host's switches the host; `run` raises.
+- Window API for the app migration (step 1.2, so apps stop touching the root):
+  `window_geometry()` (`None` embedded) and `restore_window_geometry(text)` (no-op
+  returning `False` embedded; standalone it leaves the maximized state first) for
+  "remember the window size".
 - The module gate sits in `_ShortcutScope.handle` and the window/application
   `_peer_definitions`; the key channel is unchanged (`KEYBINDING_CONTRACT.md`, "Binders").
 - `theme_menu_items(active, select)` (`runtime/base_window.py`) is the one builder of

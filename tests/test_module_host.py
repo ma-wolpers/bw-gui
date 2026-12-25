@@ -347,3 +347,23 @@ def test_failed_build_leaves_no_half_configured_files_context(clean_files_contex
         assert app_context().app_id == "Korrektor"
     finally:
         host.tk_root.destroy()
+
+
+def test_window_geometry_belongs_to_the_host_when_embedded(host):
+    (a,) = _shown(host, "a")
+    before = host.tk_root.geometry()
+    assert a.window_geometry() is None
+    assert a.restore_window_geometry("640x480+10+10") is False
+    host.tk_root.update_idletasks()
+    assert host.tk_root.geometry() == before
+
+
+def test_window_geometry_standalone_is_remembered_and_restored():
+    app = create_tk_root(lambda: NotesApp("Allein"))
+    try:
+        assert app.restore_window_geometry("640x480+30+40") is True
+        app.tk_root.update_idletasks()
+        assert app.tk_root.state() == "normal"
+        assert app.window_geometry().startswith("640x480")
+    finally:
+        app.tk_root.destroy()
