@@ -61,8 +61,14 @@ answers one of them.
    values for them nor shows their fields in its settings dialog (`is_embedded`); for the
    text font it calls `BwBaseWindow.apply_text_font_settings`, which does nothing embedded.
    BAUSTELLE: the hub has no settings for scaling and text font yet (bw-gui defaults).
-   GRENZE: apps that restyle base ttk styles with the theme (Kartograph, Korrektor) still
-   do it embedded; the last module themed wins.
+   Colours of the base ttk styles and of bw-gui's surfaces (`Panel.TFrame`,
+   `Toolbar.TFrame` …) come from `configure_ttk_theme` only, also standalone: an app
+   that configured them with its own values recoloured every other module (Kartograph
+   did until 2026-12-25; it now has the guard `tests/test_no_own_ttk_styles.py`). Apps
+   pick a surface by name and let content styles derive from it.
+   GRENZE: Kursplaner's `ui_theme` still configures `Panel.TFrame`, `Toolbar.TFrame` and
+   `TLabelframe` itself, with bw-gui's values (plus a `TLabelframe` border colour), so
+   embedded it changes nothing visible.
 6. **Settings.** Each app keeps its own settings files and dialogs, without the
    window-wide fields of invariant 5 when embedded.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in
