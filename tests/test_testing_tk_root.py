@@ -6,7 +6,7 @@ import tkinter
 
 import pytest
 
-from bw_gui.testing.tk_root import create_tk_root, is_missing_display, is_tcl_init_race
+from bw_gui.testing.tk_root import create_tk_root, default_root, is_missing_display, is_tcl_init_race
 
 _NO_DISPLAY = tkinter.TclError("no display name and no $DISPLAY environment variable")
 _RACE = tkinter.TclError("Can't find a usable init.tcl in the following directories")
@@ -60,3 +60,31 @@ def test_classifiers_only_accept_tcl_errors():
     assert is_tcl_init_race(tkinter.TclError("invalid command name \"tcl_findLibrary\""))
     assert is_tcl_init_race(tkinter.TclError("couldn't read file \"C:/Tcl/lib/tcl8.6/auto.tcl\": permission denied"))
     assert not is_tcl_init_race(_NO_DISPLAY)
+
+
+def test_default_root_never_leaves_a_destroyed_root_behind():
+    saved = tkinter._default_root
+    tkinter._default_root = None
+    try:
+        first = create_tk_root()  # Tk() makes it the default root itself
+        with default_root(first):
+            assert tkinter._default_root is first
+            first.destroy()
+        assert tkinter._default_root is None  # not the destroyed root
+    finally:
+        tkinter._default_root = saved
+
+
+def test_default_root_restores_a_living_previous_root():
+    saved = tkinter._default_root
+    outer = create_tk_root()
+    tkinter._default_root = outer
+    try:
+        inner = create_tk_root()
+        with default_root(inner):
+            assert tkinter._default_root is inner
+            inner.destroy()
+        assert tkinter._default_root is outer
+    finally:
+        outer.destroy()
+        tkinter._default_root = saved

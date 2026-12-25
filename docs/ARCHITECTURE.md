@@ -198,7 +198,7 @@ re-exports the moved names, so import paths stay stable:
 | `testing/hub_guards.py` | hub-model guards for embedded apps: a public entry imports without Tk (fresh interpreter), the app never imports its hub (AST, uses `_source_index`) |
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |
 | `testing/theme_audit.py` | `audit_theme`: every clam/system colour and every unset colour option in a widget tree, per style, option and state |
-| `testing/tk_root.py` | `create_tk_root`: the one rule for real Tk roots in tests (retry the init race, skip only without a display) |
+| `testing/tk_root.py` | `create_tk_root`: the one rule for real Tk roots in tests (retry the init race, skip only without a display); `default_root`: a second root as Tk's default root for a block, never leaving a destroyed one behind |
 | `testing/_source_index.py` | the one file walker, read rule (`utf-8-sig`), result key and parse cache (by content) of all AST guards (`tk_usage_guard`, `tk_state_guard`, `checkbutton_guard`, `scrollbar_guard`, `filesystem_guard`); cached trees are read-only |
 | `testing/filesystem_guard.py`, `_filesystem_rules.py` | file-system guard (scanner, API, report CLI; binding stages `STAGE_A`/`STAGE_B`, audit-only `AUDIT`, `exclude_dirs` for exception folders) and its rule tables (qualified calls, `pathlib` methods with arity, writer libraries, Win32 file APIs); baseline in `FILESYSTEM_INVENTORY.md` |
 | `testing/_filesystem_names.py` | import-alias and qualified-name resolution shared by the guard and its error checks |

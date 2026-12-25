@@ -13,14 +13,21 @@ under test:
 
 Every other ``TclError`` is a real failure and propagates unchanged -- a
 blanket ``except TclError: skip`` would hide a broken widget setup as "skipped".
+
+:func:`default_root` makes one root Tk's *default root* for a block: code that creates
+images, fonts or variables without ``master`` uses the default root, which is the
+first root of the process. A test that builds an app into a second root (e.g. a
+``ModuleHost`` while a session window exists) needs it, and must never leave a
+destroyed root behind as the default.
 """
 
 from __future__ import annotations
 
 import tkinter
-from typing import Callable, TypeVar
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator, TypeVar
 
-__all__ = ["create_tk_root", "is_missing_display", "is_tcl_init_race"]
+__all__ = ["create_tk_root", "default_root", "is_missing_display", "is_tcl_init_race"]
 
 T = TypeVar("T")
 
@@ -74,3 +81,33 @@ def create_tk_root(factory: Callable[[], T] = tkinter.Tk, *, attempts: int = 3) 
             if attempt == attempts - 1:
                 pytest.skip(f"Tcl init race persisted after {attempts} attempts: {error}")
     raise AssertionError("attempts must be at least 1")
+
+
+def _alive(root: Any) -> bool:
+    """True while *root* still exists in Tk (a destroyed root raises ``TclError``)."""
+    try:
+        return bool(root.winfo_exists())
+    except tkinter.TclError:
+        return False
+
+
+@contextmanager
+def default_root(root: Any) -> Iterator[Any]:
+    """Make *root* Tk's default root inside the ``with`` block (images, fonts, variables without ``master``).
+
+    Afterwards the previous default root comes back only if it is still alive, else
+    there is none (``None``), so the next ``Tk()`` becomes the default again. That is
+    the trap of a plain ``monkeypatch.setattr(tkinter, "_default_root", root)``:
+    ``Tk()`` already made *root* the default if it was the first root, so the
+    "previous" value restored after the test is *root* itself, destroyed by then,
+    and every later ``nametofont()`` fails with "application has been destroyed".
+
+    Args:
+        root: A ``tkinter.Tk`` (or ``TkRootHost.tk_root``); destroying it inside the block is fine.
+    """
+    previous = tkinter._default_root
+    tkinter._default_root = root
+    try:
+        yield root
+    finally:
+        tkinter._default_root = previous if previous is not None and _alive(previous) else None
