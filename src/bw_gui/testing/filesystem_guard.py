@@ -31,7 +31,9 @@ Three levels, as in the other guards:
 3. **Known false negatives/positives.**
 
    * False negatives: aliases of bound methods (``w = path.write_text``), ``getattr``,
-     star imports, paths handed to libraries not in the tables.
+     star imports, paths handed to libraries not in the tables, ``Path.open``/
+     ``Path.read_text`` with mode or encoding in a variable (a positional first argument
+     must be a string literal to count, so a port's ``read_text(path)`` is no finding).
    * False positives: domain objects with ``pathlib``-like method names and matching
      arity (``plan.rename(name)``), ``.save(data)`` of an own store in a module that also
      imports Pillow, and a memory stream reached through something other than a plain
@@ -105,6 +107,12 @@ def _is_own_or_module(receiver: ast.AST, aliases: dict[str, str], asset_names: f
     )
 
 
+_LITERAL_FIRST_ARGUMENT = frozenset({"open", "read_text"})
+"""``Path.open(mode)``/``Path.read_text(encoding)``: a positional first argument is a string
+literal in practice; anything else (``port.read_text(path)``, ``dialog.open(window)``) is an
+app's own method with the same name, e.g. Blattwerk's core port ``core_files().read_text``."""
+
+
 def _path_method_category(
     call: ast.Call, aliases: dict[str, str], asset_names: frozenset[str] = frozenset()
 ) -> str | None:
@@ -117,7 +125,7 @@ def _path_method_category(
     category, lowest, highest = rules.PATH_METHODS[func.attr]
     if not lowest <= len(call.args) <= highest:
         return None
-    if func.attr == "open" and call.args:
+    if func.attr in _LITERAL_FIRST_ARGUMENT and call.args:
         mode = call.args[0]
         if not (isinstance(mode, ast.Constant) and isinstance(mode.value, str)):
             return None

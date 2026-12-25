@@ -18,6 +18,7 @@ def _categories(source: str, *, core: bool = False) -> list[str]:
     [
         ("open('a.txt')", ["handles"]),
         ("from pathlib import Path\nPath('a').read_text(encoding='utf-8')", ["handles"]),
+        ("from pathlib import Path\nPath('a').read_text('utf-8')", ["handles"]),
         ("p.open('rb')", ["handles"]),
         ("import logging.handlers\nlogging.handlers.RotatingFileHandler('x.log')", ["handles"]),
         ("p.write_text('x')", ["mutation"]),
@@ -62,6 +63,7 @@ def test_each_category_is_detected(source, expected):
         "cls.open()",
         "import webbrowser\nwebbrowser.get()",  # imported module, not in the tables
         "dialog.open(window)",  # open with a non-literal argument
+        "core_files().read_text(source_path)",  # an app port, not Path.read_text(encoding)
         "store.save(data)",  # no writer library imported
         "import json\njson.dumps(x)",
         "import dataclasses\ndataclasses.replace(obj, a=1)",
