@@ -99,8 +99,25 @@ column_lzk_bg  = tinted_color("success_soft", degree=0.72, base_token="panel_str
 ```
 
 The seed colour (`"#7C3AED"`) is domain knowledge owned by the consumer; the
-colour math stays in bw-gui.  This pattern works automatically across all 15
+colour math stays in bw-gui. Domain buttons use `configure_tinted_button_style` with the same arguments ("Buttons").  This pattern works automatically across all 15
 registered themes, including dark themes, with no branching in consumer code.
+
+## Buttons
+
+One family in every program (`theming/_button_styles.py`, user decisions 2026-12-25):
+
+| Style | Use |
+|---|---|
+| `TButton` | default: compact `(4, 2)`, neutral (`secondary_soft`), so rows of buttons do not stand out |
+| `Action.Tinted.TButton` | opt-in tint (soft accent, accent text) for buttons that open something or lead somewhere |
+| `Action.Primary/Warn/Danger/Success.TButton` | emphasis and warning colours |
+| `Dialog.TButton`, `Dialog.Action.<Intent>.TButton` | closing buttons of a dialog (OK, Abbrechen, Speichern): only the padding `(12, 5)` |
+| `SelectedTile.TButton` | the selected one of several image buttons |
+
+- Every style except `TButton` sets colours only; padding, relief and border width come from `TButton` through ttk's style chain (`Dialog.Action.Primary.TButton` → `Action.Primary.TButton` → `TButton`).
+- Each intent maps `disabled` itself: ttk does not fall back to the parent's map for an option the child maps.
+- A program's own button with a colour that carries meaning uses `configure_tinted_button_style(root, name, mix_color=…, degree=…, base_token=…, foreground=…)` under its own name ("Domain Colours", "Style ownership").
+- BAUSTELLE(knopf-familie): `PrimaryAction`, `SecondaryAction`, `UtilityAction`, `NavAction` and `Action.Secondary` remain until no program uses them.
 
 ## Style ownership
 

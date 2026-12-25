@@ -275,7 +275,7 @@ class _FormDialog(_tk_simpledialog.Dialog):
                 entry.configure(show=field.show)
             entry.pack(side="left", fill="x", expand=True, ipady=4)
             if field.browse is not None:
-                button = ttk.Button(line, text=BROWSE_BUTTON_TEXT, style="SecondaryAction.TButton", command=lambda key=field.key: self.browse(key))
+                button = ttk.Button(line, text=BROWSE_BUTTON_TEXT, command=lambda key=field.key: self.browse(key))
                 button.pack(side="left", padx=(8, 0))
                 self.browse_buttons[field.key] = button
             error = FieldErrorLabel(cell, wraplength=_PROMPT_WIDTH - 36, pady=(6, 0))
@@ -305,8 +305,8 @@ class _FormDialog(_tk_simpledialog.Dialog):
         """OK (primary) and Abbrechen right-aligned; Enter/Escape on the window binder."""
         self._body_frame.pack_configure(fill="both", expand=True, padx=0, pady=0)
         box = widgets.Frame(self, padding=(18, 10, 18, 16))
-        ttk.Button(box, text="Abbrechen", command=self.cancel, style="SecondaryAction.TButton").pack(side="right")
-        ttk.Button(box, text="OK", command=self.ok, style="PrimaryAction.TButton").pack(side="right", padx=(0, 8))
+        ttk.Button(box, text="Abbrechen", command=self.cancel, style="Dialog.TButton").pack(side="right")
+        ttk.Button(box, text="OK", command=self.ok, style="Dialog.Action.Primary.TButton").pack(side="right", padx=(0, 8))
         box.pack(fill="x")
         _bind_dialog_keys(self, on_enter=self.ok, on_escape=self.cancel)
         self.resizable(True, False)

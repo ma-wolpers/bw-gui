@@ -21,7 +21,7 @@ Contract (modelled on `docs/TOGGLE_CONTRACT.md`, Switch = immediate effect):
 * ``labelwidget`` and ``text`` belong to the widget: passing them to the
   constructor, ``configure``/``config`` or ``widget[key] = ...`` raises
   ``TypeError``.
-* Appearance comes exclusively from bw-gui styles (``SecondaryAction.TButton``
+* Appearance comes exclusively from bw-gui styles (``TButton``
   for the arrow, a drawn chevron icon - ``docs/ICON_CONTRACT.md``); consumers do
   no colour work.
 """
@@ -93,7 +93,6 @@ class CollapsibleSection(widgets.LabelFrame):
         self._arrow = widgets.Button(
             header,
             text="Einklappen",
-            style="SecondaryAction.TButton",
             command=self.toggle,
         )
         self._arrow.pack(side="left")

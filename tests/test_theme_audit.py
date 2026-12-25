@@ -36,6 +36,7 @@ BUTTON_STYLES = ("TButton", "PrimaryAction.TButton", "SecondaryAction.TButton", 
                  "NavAction.TButton",
                  "UtilityAction.TButton", "Action.Primary.TButton", "Action.Secondary.TButton",
                  "Action.Warn.TButton", "Action.Danger.TButton", "Action.Success.TButton",
+                 "Action.Tinted.TButton", "Dialog.TButton", "Dialog.Action.Primary.TButton",
                  "Segmented.TButton", "SegmentedActive.TButton")
 FRAME_STYLES = ("TFrame", "Surface.TFrame", "Panel.TFrame", "Toolbar.TFrame", "ControlStrip.TFrame",
                 "Settings.Panel.TFrame", "Settings.Sidebar.TFrame")

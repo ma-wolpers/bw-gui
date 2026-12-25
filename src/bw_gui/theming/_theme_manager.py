@@ -435,4 +435,5 @@ def apply_window_theme(window: tk.Misc, theme_key: str | None = None) -> None:
 
 # Re-export (at the end: _ttk_theme imports get_theme/_set_current_theme from here;
 # the theming package __init__ always imports this module first).
-from ._ttk_theme import configure_tinted_button_style, configure_ttk_theme  # noqa: E402,F401
+from ._button_styles import configure_tinted_button_style  # noqa: E402,F401
+from ._ttk_theme import configure_ttk_theme  # noqa: E402,F401

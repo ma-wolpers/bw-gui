@@ -168,7 +168,8 @@ re-exports the moved names, so import paths stay stable:
 |---|---|
 | `theming/_theme_manager.py` | theme registry, intensity, current (ambient) theme, tinting; re-exports the two below |
 | `theming/_color_math.py` | pure color math (`_mix`, luminance, contrast) |
-| `theming/_ttk_theme.py` | `configure_ttk_theme` / `configure_tinted_button_style` (ttk style catalog) |
+| `theming/_ttk_theme.py` | `configure_ttk_theme` (ttk style catalog) |
+| `theming/_button_styles.py` | button family (`TButton` neutral, `Action.Tinted`, intents with disabled state, `Dialog.*` size step, `SelectedTile`, old names until migrated) and `configure_tinted_button_style` on `tinted_color` |
 | `theming/_surfaces.py` | surfaces: surface colours, transparent content styles, `surface_of`, derived styles per interpreter (`THEME_CONTRACT.md`, "Surfaces") |
 | `runtime/_surface_widgets.py` | the surface-aware primitives `Label`, `Checkbutton`, `Radiobutton`, `Frame`, `Labelframe` of `bw_gui.runtime.widgets` |
 | `theming/_icons.py` | drawn icons on ttk buttons: masks from `assets/icons`, coloured per style state, recoloured on theme switch (`ICON_CONTRACT.md`) |

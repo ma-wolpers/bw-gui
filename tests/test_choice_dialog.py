@@ -202,5 +202,5 @@ def test_emphasized_option_gets_primary_style_and_initial_focus(root):
         dialog.cancel()
 
     _ask_options(root, options, _inspect)
-    assert seen == ["PrimaryAction.TButton", "", True]
+    assert seen == ["Dialog.Action.Primary.TButton", "Dialog.TButton", True]
 

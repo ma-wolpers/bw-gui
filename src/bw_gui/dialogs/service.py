@@ -173,7 +173,8 @@ class _ChoiceDialog(_tk_simpledialog.Dialog):
     breaks widget construction (``TypeError: 'list' object is not callable``).
 
     Disabled options are greyed out (ttk ``disabled`` state) and skipped by the
-    initial focus; the emphasized option uses ``PrimaryAction.TButton``.
+    initial focus; all buttons use the dialog size step (``Dialog.TButton``), the
+    emphasized option ``Dialog.Action.Primary.TButton``.
 
     Keyboard: initial focus is on the emphasized option, otherwise on the first
     enabled one; Enter activates the
@@ -217,9 +218,11 @@ class _ChoiceDialog(_tk_simpledialog.Dialog):
         box = widgets.Frame(self, padding=(10, 4, 10, 10))
         initial: ttk.Button | None = None
         for option in self._choice_options:
-            button = ttk.Button(box, text=option.label, command=lambda key=option.key: self._choose(key))
+            button = ttk.Button(
+                box, text=option.label, style="Dialog.TButton", command=lambda key=option.key: self._choose(key)
+            )
             if option.emphasized:
-                button.configure(style="PrimaryAction.TButton")
+                button.configure(style="Dialog.Action.Primary.TButton")
             if not option.enabled:
                 button.state(["disabled"])
             elif option.emphasized or initial is None:
@@ -231,7 +234,7 @@ class _ChoiceDialog(_tk_simpledialog.Dialog):
                 widgets.Label(box, text=option.description, justify="left", wraplength=400).pack(
                     anchor="w", padx=(4, 0), pady=(2, 4)
                 )
-        cancel_button = ttk.Button(box, text=self._choice_cancel_label, command=self.cancel)
+        cancel_button = ttk.Button(box, text=self._choice_cancel_label, style="Dialog.TButton", command=self.cancel)
         cancel_button.pack(fill="x", pady=(12, 0))
         self._bind_return_to_invoke(cancel_button)
         box.pack(fill="both", expand=True)
