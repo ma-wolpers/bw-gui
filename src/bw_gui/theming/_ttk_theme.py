@@ -15,7 +15,7 @@ from ._classic_widgets import apply_classic_widget_theme
 from ._color_math import _mix
 from ._theme_manager import _set_current_theme, get_theme
 from ._surfaces import configure_surfaces, refresh_derived, strip_colour
-from ._ttk_baseline import configure_baseline
+from ._ttk_baseline import SEMIBOLD_SMALL_FONT, configure_baseline
 
 
 # ── TTK baseline (GRENZE(dateigroesse): long by necessity) ───────────────────
@@ -123,7 +123,7 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
         "ControlStripLabel.TLabel",
         background=strip_bg,
         foreground=theme["fg_primary"],
-        font=("Segoe UI Semibold", 9),
+        font=SEMIBOLD_SMALL_FONT,
     )
     style.configure("ControlStrip.TSeparator", background=strip_border)
 
@@ -154,7 +154,7 @@ def _configure_styles(root: tk.Misc, theme_key: str | None) -> None:
         darkcolor=theme["accent"],
         padding=(12, 5),
         relief="flat",
-        font=("Segoe UI Semibold", 9),
+        font=SEMIBOLD_SMALL_FONT,
     )
     style.map(
         "SegmentedActive.TButton",

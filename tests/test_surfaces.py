@@ -105,6 +105,18 @@ def test_labelframe_and_its_label_take_the_surface(top):
     assert _tk_style(section._title) == "Surface.TLabel"
 
 
+def test_group_titles_are_semibold_and_muted_on_every_surface(top):
+    """``TLabelframe.Label`` is semibold + ``fg_muted``; surface variants inherit both (user decision 2026-12-25)."""
+    from bw_gui.theming._ttk_baseline import SEMIBOLD_SMALL_FONT
+
+    style = widgets.Style(top)
+    muted = get_theme("midnight_cyan")["fg_muted"].lower()
+    for name in ("TLabelframe.Label", "Surface.TLabelframe.Label"):
+        assert str(style.lookup(name, "foreground")).lower() == muted
+        family, size = top.tk.splitlist(style.lookup(name, "font"))
+        assert (family, int(size)) == SEMIBOLD_SMALL_FONT
+
+
 def test_scrollable_frame_passes_the_surface_through_its_canvas(top):
     scroll = ScrollableFrame(widgets.Frame(top, style="Surface.TFrame"))
     label = widgets.Label(scroll.content, text="x")

@@ -33,7 +33,11 @@ from typing import Mapping
 
 from ._color_math import _mix
 
-__all__ = ["CLAM_STYLE_NAMES", "ROOT_COLOURS", "configure_baseline", "trough_color"]
+__all__ = ["CLAM_STYLE_NAMES", "ROOT_COLOURS", "SEMIBOLD_SMALL_FONT", "configure_baseline", "trough_color"]
+
+SEMIBOLD_SMALL_FONT: tuple[str, int] = ("Segoe UI Semibold", 9)
+"""The one small emphasis font of bw-gui styles: group titles (``TLabelframe.Label``),
+control-strip labels and the active segment."""
 
 CLAM_STYLE_NAMES: tuple[str, ...] = (
     ".", "TButton", "Toolbutton", "TCheckbutton", "TRadiobutton", "TMenubutton", "TEntry", "TCombobox",
@@ -128,7 +132,10 @@ def _class_styles(theme: Mapping[str, str]) -> dict[str, dict[str, object]]:
     button = {"background": theme["secondary_soft"], "foreground": theme["fg_primary"]}
     return {
         "TLabelframe": {"background": theme["bg_main"], "relief": "solid", "borderwidth": 1},
-        "TLabelframe.Label": {"background": theme["bg_main"], "foreground": theme["fg_primary"]},
+        # Group titles: semibold and muted, so the content reads first (user decision 2026-12-25,
+        # taken over from Blattwerk as the standard for every program).
+        "TLabelframe.Label": {"background": theme["bg_main"], "foreground": theme["fg_muted"],
+                              "font": SEMIBOLD_SMALL_FONT},
         "TCheckbutton": {"background": theme["bg_main"], "indicatorbackground": theme["bg_surface"]},
         "TRadiobutton": {"background": theme["bg_main"], "indicatorbackground": theme["bg_surface"]},
         "TPanedwindow": {"background": theme["bg_main"]},
