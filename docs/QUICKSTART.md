@@ -41,10 +41,16 @@ your tests that the installation really points to the sibling checkout.
 **Why not a path bootstrap?** Programs used to copy a `bw_libs/` folder whose
 `ensure_bw_gui_on_path()` put `../bw-gui/src` on `sys.path`. When a hub shows
 several programs in one process (Schulpilot), identically named copies shadow
-each other, so the installed package is the only source. Korrektor and
-Kartograph have switched; programs that still carry `bw_libs/` keep working
-until they switch too (its copies must stay identical, see
-`tests/test_consumer_bw_libs_in_sync.py`).
+each other, so the installed package is the only source. Blattwerk, Korrektor,
+Kursplaner and Kartograph have switched; Bildschnitt, Mappenblick, Namenfit and
+Merkweiser still carry `bw_libs/` and keep working until they switch too (its
+copies must stay identical, see `tests/test_consumer_bw_libs_in_sync.py`). Both
+ways load only the sibling checkout, never a `bw-gui/` copy inside the program
+folder (a leftover of the old submodule setup).
+
+One file context per process: `bw_gui.files.configure_app` is process-wide, a
+host switches it per module (`docs/FILE_SERVICE_CONTRACT.md`, single-process
+assumption; `docs/MODULE_HOST_CONTRACT.md`).
 
 ---
 
