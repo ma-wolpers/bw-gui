@@ -11,6 +11,10 @@ at its start never sees half of a change. The app's own settings store stays the
 source of the raw values; nothing here persists anything.
 
 GRENZE: One context per process (single-process assumption, as in every bw-gui app).
+Several apps in one process (``bw_gui.hosting.ModuleHost``) share it by turns: the host
+saves the context of the module it hides (:func:`context_state`) and restores the one
+of the module it shows (:func:`restore_context_state`), so the context follows the
+active module (``MODULE_HOST_CONTRACT.md``, invariant 4).
 """
 
 from __future__ import annotations
@@ -25,12 +29,15 @@ from .export_settings import ExportSettings, export_settings_from
 
 __all__ = [
     "AppContext",
+    "ContextState",
     "ExternalOpener",
     "app_context",
     "apply_export_settings",
     "configure_app",
+    "context_state",
     "current_export_settings",
     "reset_app_context",
+    "restore_context_state",
 ]
 
 
@@ -119,6 +126,35 @@ def apply_export_settings(raw: Mapping[str, object] | None) -> ExportSettings:
 def current_export_settings() -> ExportSettings:
     """The current snapshot (defaults until :func:`apply_export_settings` ran)."""
     return _settings
+
+
+@dataclass(frozen=True)
+class ContextState:
+    """Saved app context plus export settings snapshot (see :func:`context_state`).
+
+    Attributes:
+        app: The configured context, ``None`` if ``configure_app`` was not called.
+        settings: The export settings snapshot at the time of saving.
+    """
+
+    app: AppContext | None
+    settings: ExportSettings
+
+
+def context_state() -> ContextState:
+    """Save the current context and settings as one value (for a host switching modules)."""
+    with _LOCK:
+        return ContextState(_context, _settings)
+
+
+def restore_context_state(state: ContextState) -> None:
+    """Make *state* current again, context and settings in one step (counterpart of :func:`context_state`).
+
+    An export that already read its snapshot keeps it; only later reads see *state*.
+    """
+    global _context, _settings
+    with _LOCK:
+        _context, _settings = state.app, state.settings
 
 
 def reset_app_context() -> None:

@@ -12,6 +12,8 @@ import pytest
 
 from bw_gui.contracts import EventResult, KeySpec
 from bw_gui.dialogs import ScrollablePopupWindow
+from bw_gui.files import app_context, apply_export_settings, configure_app, current_export_settings
+from bw_gui.files.context import reset_app_context
 from bw_gui.hosting import ModuleHost
 from bw_gui.menu import CustomMenuBar, MenuItem, section_spec
 from bw_gui.runtime import ApplicationShortcutBinder, BwBaseWindow, WindowShortcutBinder, blocking, ui
@@ -298,3 +300,50 @@ def test_theme_error_in_one_module_still_themes_the_others(host, monkeypatch):
     with pytest.raises(RuntimeError, match="Umfärben kaputt"):
         host.set_theme(target)
     assert host.theme_key == target and b.themes[-1] == target
+
+
+@pytest.fixture
+def clean_files_context():
+    reset_app_context()
+    yield
+    reset_app_context()
+
+
+def _configuring(name: str, kinds: tuple[str, ...], open_after: bool, **app_kwargs):
+    """Factory that configures the files context like an app's composition root, then builds."""
+    def factory():
+        configure_app(name, kinds)
+        apply_export_settings({"export_open_after": open_after})
+        return NotesApp(name, **app_kwargs)
+
+    return factory
+
+
+def test_files_context_follows_the_active_module(clean_files_context):
+    host = _new_host(("k", "Korrektor", _configuring("Korrektor", ("pdf", "csv"), True)),
+                     ("b", "Blattwerk", _configuring("Blattwerk", ("pdf",), False)))
+    try:
+        host.show("k")
+        assert app_context().app_id == "Korrektor" and current_export_settings().open_after_export is True
+        host.show("b")
+        assert app_context().app_id == "Blattwerk" and current_export_settings().open_after_export is False
+        host.show("k")
+        assert app_context().export_kinds == {"pdf", "csv"} and current_export_settings().open_after_export is True
+        apply_export_settings({"export_open_after": False})  # Korrektor's settings dialog saved
+        host.show("b")
+        host.show("k")
+        assert current_export_settings().open_after_export is False  # the change stayed Korrektor's
+    finally:
+        host.tk_root.destroy()
+
+
+def test_failed_build_leaves_no_half_configured_files_context(clean_files_context):
+    host = _new_host(("k", "Korrektor", _configuring("Korrektor", ("pdf",), True)),
+                     ("x", "Kaputt", _configuring("Kaputt", ("png",), False, fail_after_binding=True)))
+    try:
+        host.show("k")
+        host.show("x")
+        assert host.slots["x"].state == SLOT_FAILED
+        assert app_context().app_id == "Korrektor"
+    finally:
+        host.tk_root.destroy()

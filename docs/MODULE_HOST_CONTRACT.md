@@ -38,10 +38,18 @@ answers one of them.
    embedded. Embedded, it builds through the existing hooks only: `build_content(frame)`
    into the host's frame, `build_menu()` into the host's menu bar. It never creates a
    root, never sets the window title, geometry or close protocol itself.
-4. **Process-wide setup belongs to the host.** Logging, `faulthandler`, `atexit` and
-   `bw_gui.files.configure_app` run once, in the host. An embedded module does none of
-   it. (Today Kartograph's `app.main` sets up `faulthandler`; that moves to its
-   standalone entry.)
+4. **Process-wide setup belongs to the host.** Logging, `faulthandler` and `atexit` run
+   once, in the host. An embedded module does none of it. (Today Kartograph's
+   `app.main` sets up `faulthandler`; that moves to its standalone entry.)
+   **Exception: the `bw_gui.files` app context follows the active module.** App id,
+   export kinds and export settings differ per app, and each app keeps storing its own
+   export settings (invariant 6). So a module calls `configure_app` and
+   `apply_export_settings` while it is built, exactly as standalone; the host saves
+   that context (`files.context.context_state`) before it hides the module and
+   restores it (`restore_context_state`) when it shows the module again. A failed build
+   restores the context from before the build. An export reads its settings at its
+   start and keeps them. GRENZE: work a *hidden* module starts in the background that
+   reads the context later (none today) would see the active module's context.
 5. **Theme.** One window has one theme. The host decides it and applies it to every
    built module; an embedded module does not store its own theme choice. Standalone,
    everything stays as today.

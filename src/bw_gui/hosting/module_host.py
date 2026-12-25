@@ -17,6 +17,9 @@ Invariants (numbers as in the contract):
 1. A module is built on first show and stays alive across switches.
 2. A failing build is isolated: traceback logged, German message in the module's
    area, every shortcut binder of the half-built module disposed.
+4. The ``bw_gui.files`` app context (app id, export kinds, export settings) follows
+   the active module: each module configures it while it is built, as standalone;
+   the host saves it when the module is hidden and restores it when it is shown.
 5. One theme for the window; ``set_theme`` themes root, menu bar and every built module.
 7. ``close`` asks every built module's ``on_close`` in module order; the first "no"
    cancels and nothing is destroyed.
@@ -35,6 +38,7 @@ import logging
 from typing import Any, Callable
 
 from bw_gui.contracts import EventResult, KeySpec
+from bw_gui.files.context import context_state, restore_context_state
 from bw_gui.menu import CustomMenuBar, MenuItem, section_spec
 from bw_gui.menu.standard_menu import build_standard_menu_definitions
 from bw_gui.runtime import AppShellConfig, TkinterAppShell, WindowShortcutBinder, blocking, widgets
@@ -162,10 +166,15 @@ class ModuleHost(TkRootHost):
         """
         self._refuse_during_build("show")
         slot = self.slots[key]
+        current = self.slots[self.active_key] if self.active_key not in (None, key) else None
+        if current is not None:
+            current.files_state = context_state()  # before a new module configures its own
         if slot.state == SLOT_NEW:
             self._build(slot)
-        if self.active_key is not None and self.active_key != key:
-            self._hide(self.slots[self.active_key])
+        if current is not None:
+            self._hide(current)
+        if slot.files_state is not None:
+            restore_context_state(slot.files_state)
         slot.frame.pack(fill="both", expand=True)
         self.active_key = key
         self.module_bar.set_selected(key)
@@ -252,6 +261,7 @@ class ModuleHost(TkRootHost):
     def _build(self, slot: ModuleSlot) -> None:
         """Build one module; a failure is isolated and its leftovers removed (invariant 2)."""
         slot.frame = widgets.Frame(self._container)
+        before = context_state()
         self._building = slot
         try:
             with building(slot):
@@ -260,10 +270,12 @@ class ModuleHost(TkRootHost):
                 raise RuntimeError("Die Modul-Fabrik hat kein BwBaseWindow gebaut.")
         except Exception as error:  # noqa: BLE001 - isolating a failing module is the point
             LOG.exception("Modul %s konnte nicht aufgebaut werden", slot.key)
+            restore_context_state(before)  # a half-configured files context does not stay
             self._discard(slot, error)
             return
         finally:
             self._building = None
+        slot.files_state = context_state()
         slot.state = SLOT_BUILT
 
     def _discard(self, slot: ModuleSlot, error: Exception) -> None:

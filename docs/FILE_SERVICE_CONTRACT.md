@@ -288,7 +288,11 @@ Bootstrap error logs in entry scripts and `bw_libs` stay outside (exception clas
   `current_export_settings()` returns the snapshot. An export reads it once at its
   start, so a change during an export never takes half effect.
 - **GRENZE:** one context per process (single-process assumption).
-  `reset_app_context()` exists for test isolation only.
+  `reset_app_context()` exists for test isolation only. Several apps in one process
+  (`bw_gui.hosting.ModuleHost`) share it by turns: `context_state()` saves context and
+  settings as one `ContextState`, `restore_context_state(state)` makes it current again
+  in one step; the host calls them on every module switch (`MODULE_HOST_CONTRACT.md`,
+  invariant 4).
 
 ## Child processes (`files.process`)
 

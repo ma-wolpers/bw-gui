@@ -70,6 +70,9 @@ class ModuleSlot:
         binders: Every shortcut binder that belongs to the module, disposed if the
             build fails (contract invariant 2).
         last_focus: Widget that had the focus when the module was hidden.
+        files_state: The module's ``bw_gui.files`` app context and export settings
+            (``files.context.ContextState``), saved when it is hidden and restored
+            when it is shown (contract invariant 4); ``None`` until built.
     """
 
     host: ModuleHostLike
@@ -83,6 +86,7 @@ class ModuleSlot:
     on_close: Callable[[], bool | None] | None = None
     binders: list[Any] = field(default_factory=list)
     last_focus: Any = None
+    files_state: Any = None
 
     def is_active(self) -> bool:
         """True while this module is the one shown in the host window."""
