@@ -66,9 +66,10 @@ answers one of them.
    that configured them with its own values recoloured every other module (Kartograph
    did until 2026-12-25; it now has the guard `tests/test_no_own_ttk_styles.py`). Apps
    pick a surface by name and let content styles derive from it.
-   GRENZE: Kursplaner's `ui_theme` still configures `Panel.TFrame`, `Toolbar.TFrame` and
-   `TLabelframe` itself, with bw-gui's values (plus a `TLabelframe` border colour), so
-   embedded it changes nothing visible.
+   GRENZE: Kursplaner's `ui_theme` still configures `TButton` (padding `4 2`, own
+   colours and hover map) and gives `TLabelframe` a border colour, which embedded
+   changes the buttons of every module once Kursplaner is built; found by its
+   invariant-11 guard, decision pending.
 6. **Settings.** Each app keeps its own settings files and dialogs, without the
    window-wide fields of invariant 5 when embedded.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in
@@ -97,8 +98,12 @@ answers one of them.
     popup, whose widgets do not carry the window tag), exactly as standalone; binders do
     not block `GLOBAL` definitions themselves. Application shortcuts therefore still run
     inside a popup (today's semantics), limited to the active module.
-11. **Enforcement comes last.** Guards (e.g. "no `tk_root.title` in app code") are added
-    only after all four apps have been migrated, so no app is blocked midway.
+11. **Enforcement comes last.** Guards are added only after all four apps have been
+    migrated, so no app is blocked midway. The guard is behavioural, not a source scan
+    (apps may set window-wide state standalone, behind `is_embedded`, which a scan cannot
+    tell apart): each app's `gui_module` test takes `bw_gui.testing.window_state`
+    `window_wide_state(root)` before and after building and showing its module in a
+    `ModuleHost` and asserts `changed_window_wide_state` is empty (invariants 4 and 5).
 12. **Focus follows the active module.** `pack_forget` does not move Tk's focus, so the
     host remembers each module's last focused widget (`focus_lastfor`) when hiding it and
     restores it when showing it again (else the module frame). Tk ignores `focus_set` on

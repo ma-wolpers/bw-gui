@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **`testing.window_state`** for the guard "building a module leaves the window alone" (`MODULE_HOST_CONTRACT.md`, invariant 11): `window_wide_state(root)` takes everything Tk keeps once per interpreter (ttk theme, options and maps of the base ttk styles and bw-gui's surfaces, `tk scaling`, the shared text font, the root's close and callback error handlers, its icon) as comparable Tcl strings; `changed_window_wide_state(before, after)` lists every key that differs. Each app's `gui_module` test compares both sides of building its module in a `ModuleHost`.
 - **`release_focus_after_list(combobox)`** gives the keyboard focus back to the window whenever the combobox's list closes, also when the same entry or none was picked. For comboboxes that only navigate; without the call nothing changes (`docs/WIDGET_EVENTS_CONTRACT.md`, "Focus after a combobox list").
 
 ### Fixed
