@@ -406,3 +406,20 @@ def test_is_embedded_tells_module_from_standalone(host):
         assert app.is_embedded is False
     finally:
         app.tk_root.destroy()
+
+
+def test_text_font_settings_apply_standalone_only(host):
+    from bw_gui.theming._text_font import ensure_text_font
+
+    a, = _shown(host, "a")
+    before = ensure_text_font(host.tk_root).cget("size")
+    other_size = 14 if int(before) != 14 else 12
+    assert a.apply_text_font_settings({"text_font_size": other_size})[1] == int(before)  # embedded: unchanged
+    assert int(ensure_text_font(host.tk_root).cget("size")) == int(before)
+
+    app = create_tk_root(lambda: NotesApp("Allein"))
+    try:
+        assert app.apply_text_font_settings({"text_font_size": other_size})[1] == other_size
+        assert int(ensure_text_font(app.tk_root).cget("size")) == other_size
+    finally:
+        app.tk_root.destroy()

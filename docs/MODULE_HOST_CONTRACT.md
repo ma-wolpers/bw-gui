@@ -55,7 +55,16 @@ answers one of them.
    the window's theme: `ModuleHost(theme_key=…)` is the stored one, and
    `on_theme_changed(key)` reports every `set_theme` once all modules are themed (also if a
    module failed); the host itself stores nothing. Standalone, everything stays as today.
-6. **Settings.** Each app keeps its own settings files and dialogs.
+   The same holds for everything else Tk keeps once per interpreter, i.e. for the whole
+   window: Tk scaling, the shared text field font (`BwTextFont`) and options of the base
+   ttk styles (`TButton` padding and the like). Embedded, an app neither applies its own
+   values for them nor shows their fields in its settings dialog (`is_embedded`); for the
+   text font it calls `BwBaseWindow.apply_text_font_settings`, which does nothing embedded.
+   BAUSTELLE: the hub has no settings for scaling and text font yet (bw-gui defaults).
+   GRENZE: apps that restyle base ttk styles with the theme (Kartograph, Korrektor) still
+   do it embedded; the last module themed wins.
+6. **Settings.** Each app keeps its own settings files and dialogs, without the
+   window-wide fields of invariant 5 when embedded.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in
    module order. The first "no" cancels the whole close; nothing is destroyed before
    all modules agreed.

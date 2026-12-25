@@ -220,8 +220,10 @@ class BwBaseWindow(TkRootHost):
         """True when this window is a module of a ``ModuleHost`` (``MODULE_HOST_CONTRACT.md``).
 
         For the few things that belong to the host window, so an app skips them when
-        embedded: the window icon, its first placement on the screen and storing a
-        theme choice as the app's own (invariant 5). Geometry has its own methods
+        embedded: the window icon, its first placement on the screen and the
+        window-wide appearance (invariant 5): storing a theme choice as the app's own,
+        Tk scaling, base ttk style options and the shared text font
+        (``apply_text_font_settings``), whose settings fields the app also hides. Geometry has its own methods
         (``window_geometry``/``restore_window_geometry``); process-wide setup belongs
         in the app's standalone entry, not behind this check (invariant 4).
         """
@@ -236,6 +238,30 @@ class BwBaseWindow(TkRootHost):
         if self._module_slot is not None:
             return None
         return str(self.tk_root.geometry())
+
+    def apply_text_font_settings(self, raw) -> tuple[str, int]:
+        """Apply the app's stored or dialog text field font (``BwTextFont``) to the window.
+
+        Use this instead of ``dialogs.apply_text_font_settings(root, …)``. Standalone it
+        is exactly that. Embedded in a ``ModuleHost`` nothing changes: the named font is
+        one per Tk interpreter, so it belongs to the whole window and the hub decides it,
+        like the theme (``MODULE_HOST_CONTRACT.md``, invariant 5). The app then also
+        leaves its text font fields out of its settings dialog (``is_embedded``).
+
+        Args:
+            raw: Mapping with ``text_font_family``/``text_font_size`` (stored raw values
+                or dialog values; see ``dialogs.normalize_text_font_settings``).
+
+        Returns:
+            ``(family, size)`` in effect afterwards.
+        """
+        from bw_gui.dialogs.text_font_settings import apply_text_font_settings
+        from bw_gui.theming._text_font import ensure_text_font
+
+        if self._module_slot is None:
+            return apply_text_font_settings(self.tk_root, raw)
+        font = ensure_text_font(self.tk_root)
+        return str(font.cget("family")), int(font.cget("size"))
 
     def restore_window_geometry(self, geometry: str) -> bool:
         """Restore a remembered geometry; ``True`` if it was applied.
