@@ -11,7 +11,13 @@ import pytest
 from bw_gui.hosting import ModuleHost
 from bw_gui.runtime import BwBaseWindow, ui, widgets
 from bw_gui.testing.tk_root import create_tk_root, default_root
-from bw_gui.testing.window_state import SHARED_STYLE_NAMES, changed_window_wide_state, window_wide_state
+from bw_gui.testing.window_state import (
+    bw_gui_style_names,
+    bw_gui_style_overrides,
+    changed_window_wide_state,
+    window_wide_state,
+)
+from bw_gui.theming import configure_ttk_theme
 
 
 class _App(BwBaseWindow):
@@ -60,6 +66,8 @@ def test_a_well_behaved_module_changes_nothing(host):
     (lambda app: widgets.Style(app.tk_root).configure("TButton", padding=(10, 6)), "style TButton"),
     (lambda app: widgets.Style(app.tk_root).map("Treeview", foreground=[("selected", "#000000")]), "style Treeview"),
     (lambda app: widgets.Style(app.tk_root).configure("Panel.TFrame", background="#123456"), "style Panel.TFrame"),
+    (lambda app: widgets.Style(app.tk_root).configure("Action.Primary.TButton", background="#123456"),
+     "style Action.Primary.TButton"),
     (lambda app: widgets.Style(app.tk_root).theme_use("default"), "ttk theme"),
     (lambda app: app.tk_root.tk.call("tk", "scaling", 2.5), "tk scaling"),
     (lambda app: app.tk_root.tk.call("font", "configure", "BwTextFont", "-size", 19), "text font"),
@@ -74,6 +82,46 @@ def test_each_window_wide_change_is_reported(host, misbehaviour, key):
         assert keys == [key]
 
 
-def test_shared_styles_cover_bw_gui_surfaces_and_tree_heading():
-    assert {"TButton", "Treeview", "Treeview.Heading", "Panel.TFrame", "Toolbar.TFrame"} <= set(SHARED_STYLE_NAMES)
-    assert len(SHARED_STYLE_NAMES) == len(set(SHARED_STYLE_NAMES))
+def test_bw_gui_style_names_are_recorded_from_bw_gui_itself():
+    names = bw_gui_style_names()
+    assert {".", "TButton", "Treeview", "Treeview.Heading", "Panel.TFrame", "Toolbar.TFrame",
+            "Action.Primary.TButton", "Segmented.TButton", "Checkbox.TCheckbutton"} <= set(names)
+    assert len(names) == len(set(names))
+
+
+def test_recording_the_names_leaves_the_callers_interpreter_alone(host):
+    """The names come from a hidden interpreter: the caller's styles stay untouched."""
+    style = widgets.Style(host.tk_root)
+    style.configure("Own.TButton", background="#123456")
+    bw_gui_style_names.cache_clear()
+    bw_gui_style_names()
+    assert str(style.lookup("Own.TButton", "background")) == "#123456"
+
+
+def _own_theme(root, theme_key):
+    """A well-behaved app theme: bw-gui first, then a style under its own name."""
+    configure_ttk_theme(root, theme_key)
+    widgets.Style(root).configure("Lesson.Own.TButton", background="#7C3AED")
+
+
+def test_an_app_theme_with_own_names_overrides_nothing(host):
+    assert bw_gui_style_overrides(host.tk_root, _own_theme, "mono_night") == []
+
+
+@pytest.mark.parametrize("name", ["Action.Primary.TButton", "TButton", "Panel.TFrame", "."])
+def test_an_app_theme_that_changes_a_bw_gui_style_is_reported(host, name):
+    def theme(root, theme_key):
+        _own_theme(root, theme_key)
+        widgets.Style(root).configure(name, padding=(17, 9))
+
+    changes = bw_gui_style_overrides(host.tk_root, theme, "mono_night")
+    assert [line.split(":", 1)[0] for line in changes] == [f"style {name}"]
+
+
+def test_a_changed_state_map_is_reported(host):
+    def theme(root, theme_key):
+        _own_theme(root, theme_key)
+        widgets.Style(root).map("Action.Danger.TButton", background=[("active", "#000000")])
+
+    changes = bw_gui_style_overrides(host.tk_root, theme, "mono_night")
+    assert [line.split(":", 1)[0] for line in changes] == ["style Action.Danger.TButton"]

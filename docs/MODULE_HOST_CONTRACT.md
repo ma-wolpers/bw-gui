@@ -61,12 +61,13 @@ answers one of them.
    values for them nor shows their fields in its settings dialog (`is_embedded`); for the
    text font it calls `BwBaseWindow.apply_text_font_settings`, which does nothing embedded.
    BAUSTELLE: the hub has no settings for scaling and text font yet (bw-gui defaults).
-   Colours of the base ttk styles and of bw-gui's surfaces (`Panel.TFrame`,
-   `Toolbar.TFrame` …) come from `configure_ttk_theme` only, also standalone: an app
-   that configured them with its own values recoloured every other module (Kartograph's
-   surfaces and Kursplaner's `TButton` did until 2026-12-25; Kursplaner's compact, tinted
-   buttons became bw-gui's standard instead). Apps pick a surface by name and let content
-   styles derive from it; the invariant-11 guard catches every own value.
+   Every style bw-gui defines (base styles, surfaces such as `Panel.TFrame`, named
+   styles such as `Action.Primary.TButton`) comes from `configure_ttk_theme` only, also
+   standalone (`THEME_CONTRACT.md`, "Style ownership"): an app that configured them with
+   its own values recoloured every other module (Kartograph's surfaces and Kursplaner's
+   `TButton` did until 2026-12-25). Apps pick a surface by name and let content styles
+   derive from it; the invariant-11 guard catches every own value embedded,
+   `bw_gui_style_overrides` standalone.
 6. **Settings.** Each app keeps its own settings files and dialogs, without the
    window-wide fields of invariant 5 when embedded.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in

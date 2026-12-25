@@ -102,12 +102,20 @@ The seed colour (`"#7C3AED"`) is domain knowledge owned by the consumer; the
 colour math stays in bw-gui.  This pattern works automatically across all 15
 registered themes, including dark themes, with no branching in consumer code.
 
+## Style ownership
+
+**Every style bw-gui's theme defines belongs to bw-gui, in every program, standalone and embedded:** the root style `.`, the base styles (`TButton`, `TCombobox` …), the surfaces (`Panel.TFrame` …) and the named styles (`Action.Primary.TButton`, `Segmented.TButton` …). The complete list is recorded from bw-gui's own code: `bw_gui.testing.window_state.bw_gui_style_names()`.
+
+- A program adds styles only under **its own names**, for appearance that carries meaning (domain colours such as Kursplaner's lesson types), and never configures or maps one of bw-gui's.
+- A wish for how a bw-gui style looks is a change to bw-gui, for all programs.
+- **Guard:** each program's tests assert `bw_gui_style_overrides(root, apply_theme, theme_key) == []` with its theme function; embedded, the `ModuleHost` guard (`MODULE_HOST_CONTRACT.md`, invariant 11) covers the same names.
+
 ## ttk baseline
 
 **No ttk style keeps a colour of Tk's `clam` theme - in no state and no element option.** bw-gui runs on `clam`, which greys things on three levels; `theming/_ttk_baseline.py` replaces all three on every theme switch, *before* the specific bw-gui styles:
 
 - **Root style `.`:** every colour option an element of clam reads (`ROOT_COLOURS`: background, field, border, light/dark bevel, trough, selection, insert cursor, arrow, focus, indicator and its upper/lower border, grip) gets a theme colour. A style that sets nothing itself is therefore themed, including future ones.
-- **State maps:** ttk checks the maps of the *whole* style chain before any configured default, so clam's `. background {active #eeebe7}` would beat a `TLabel` background. For each style clam knows (`CLAM_STYLE_NAMES`), every colour map clam defines is replaced by bw-gui's map or emptied. Which maps exist is read at run time (`style.map(name)`). Consumer maps on these base style names (`TButton`, `TCombobox` …) are replaced at the next switch: style them in the theme hook after `configure_ttk_theme`.
+- **State maps:** ttk checks the maps of the *whole* style chain before any configured default, so clam's `. background {active #eeebe7}` would beat a `TLabel` background. For each style clam knows (`CLAM_STYLE_NAMES`), every colour map clam defines is replaced by bw-gui's map or emptied. Which maps exist is read at run time (`style.map(name)`). A program never configures or maps these base styles itself ("Style ownership").
 - **Base styles bw-gui did not define before:** `TLabelframe` (+ `.Label`, flat 1-px border), `TPanedwindow`, `Sash`, `TCheckbutton`/`TRadiobutton` (indicator), `TSeparator`, `TNotebook`/`.Tab`, `TScale`, `TProgressbar`, `TSpinbox`, `TMenubutton`, `Toolbutton`, `TSizegrip`, `Heading`.
 - `trough_color(theme)` is the one trough colour (root style, scrollbars).
 - **Guard:** `bw_gui.testing.theme_audit.audit_theme(root, theme_values)` walks a widget tree and looks every colour option of every element up in every state of `STATES`. It reports a clam colour (read from clam's own script, `$ttk::library/clamTheme.tcl`) or a `System…` colour, an option no style sets (the element's compiled-in default would show) and classic widgets with such colours. `tests/test_theme_audit.py` runs it over a showcase of every bw-gui widget and style in every theme, and checks `CLAM_STYLE_NAMES` against clam's script.
