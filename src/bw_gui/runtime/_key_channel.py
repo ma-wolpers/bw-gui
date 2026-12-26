@@ -10,7 +10,9 @@ which shortcut applies: every matching decision is made by
 Handlers are ordered by ``(phase, registration order)``. Observer phases always run
 and cannot consume; for all other phases the first ``HANDLED`` ends processing.
 Before any phase, an active gesture (e.g. a drag with ``cancel_on_escape``) gets the
-chance to consume an exact Escape (drag contract).
+chance to consume an exact Escape, and a drag whose release is still held back
+(``bind_drag(resume_within=...)``) is ended by any key but a modifier, so the key
+acts on the finished drag (drag contract).
 
 Keys typed in the **open list of a combobox** belong to that list: only observers see
 them, no shortcut and no menu mnemonic (``KeyDispatch.from_combobox_list``).
@@ -34,6 +36,10 @@ from ._tk_identity import runtime_for
 
 _ESCAPE = KeySpec(Key.ESCAPE)
 _COMBOBOX_LIST_TAG = "ComboboxListbox"  # Tk's bindtag of a ttk combobox's popdown listbox
+_MODIFIER_KEYSYMS = frozenset({
+    "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Meta_L", "Meta_R",
+    "Super_L", "Super_R", "Win_L", "Win_R", "ISO_Level3_Shift", "Caps_Lock", "Num_Lock",
+})  # held modifiers repeat as key presses; they say nothing about the drag being over
 _counter = itertools.count(1)
 _KEYBOARD_SEQUENCE = re.compile(r"^<(?:[A-Za-z0-9]+-)*(?:Key|KeyPress)(?:-[^>]+)?>$")
 
@@ -76,17 +82,27 @@ PHASE_OBSERVER = 0
 
 
 class _GestureSlot:
-    """Interpreter-wide stack of active gestures that consume an exact Escape."""
+    """Interpreter-wide: active gestures that consume an exact Escape, and drags waiting for their release to count."""
 
     def __init__(self) -> None:
         self.cancelers: list[Callable[[], None]] = []
+        self.waiting: list[Callable[[], None]] = []
 
     def push(self, cancel: Callable[[], None]) -> Subscription:
-        self.cancelers.append(cancel)
+        """Let an exact Escape call *cancel* until the subscription is removed."""
+        return self._add(self.cancelers, cancel)
+
+    def finish_on_key(self, finish: Callable[[], None]) -> Subscription:
+        """Call *finish* before the next key press (modifiers aside) is dispatched; the key itself is not consumed."""
+        return self._add(self.waiting, finish)
+
+    @staticmethod
+    def _add(entries: list[Callable[[], None]], entry: Callable[[], None]) -> Subscription:
+        entries.append(entry)
 
         def _remove() -> None:
-            if cancel in self.cancelers:
-                self.cancelers.remove(cancel)
+            if entry in entries:
+                entries.remove(entry)
 
         return Subscription(_remove)
 
@@ -173,6 +189,10 @@ class KeyChannel:
             numeric_state: object = int(state)
         except (TypeError, ValueError):
             numeric_state = state
+        slot = runtime_for(self.root).peek("gestures")
+        if slot is not None and keysym not in _MODIFIER_KEYSYMS:
+            for finish in list(slot.waiting):
+                finish()
         widget = self._widget(path)
         event, identity = classify_key(RawKey(keysym, char, numeric_state), self.backend, widget)
         item = KeyDispatch(event, identity, widget, self.tag, widget is None and self._is_combobox_list(path))

@@ -48,7 +48,7 @@ Lifetime: without `owner` the subscription lives as long as the interpreter (the
 
 ## Drag
 
-`bind_drag(widget, *, on_start, on_move, on_end, on_cancel, button, threshold=0, cancel_on_escape=False, consume_when=None)`:
+`bind_drag(widget, *, on_start, on_move, on_end, on_cancel, button, threshold=0, cancel_on_escape=False, consume_when=None, resume_within=0)`:
 
 - **Press:** creates a candidate. `on_start` fires at press (threshold 0) or when the threshold is first exceeded.
 - **Grab:** Tk's implicit grab delivers motion and release across widget and window borders. bw-gui never calls `grab_set`.
@@ -59,6 +59,12 @@ Lifetime: without `owner` the subscription lives as long as the interpreter (the
   - Focus loss of the toplevel gives `on_cancel(FOCUS_LOST)`.
   - With `cancel_on_escape`, a temporary gesture subscription exists while the drag is active. Every bw-gui key dispatcher (`bwkeys:*`, toplevel, `all`) checks it before all roles, so an exact Escape cancels regardless of focus within the toplevel. The subscription is removed on end, cancel, exception and destroy, and it never appears in shortcut conflict analysis.
   - Limit: a native class binding that consumes Escape earlier would win.
+- **Dropouts:** `resume_within` (ms; `contracts.pointer.DRAG_RESUME_MS` = 250 is the recommended value, 0 = off) bridges a button that drops out for a moment (wireless mouse, worn switch), which otherwise splits one drag into several.
+  - The release of a started drag that went at least 5 px from its start is held back that long. Clicks never wait.
+  - A press on the widget meanwhile continues the same drag: `on_move`, no second `on_start`; start and `start_modifiers` stay. The time is taken from the event timestamps, so a busy program does not join a later, deliberate drag.
+  - Otherwise `on_end` follows with the event of the release. It comes at once if a key is pressed (modifiers aside; the key then acts on the finished drag and is not consumed), the toplevel loses the focus, or a later press begins.
+  - Limit: a press on **another** widget within the time is handled before `on_end`.
+  - Limit: a longer gap (reconnecting) ends the drag; 250 ms is an estimate, not a measurement.
 - **Destroy:** the widget being destroyed silently discards the state.
 - **Exceptions:** an exception in a callback resets the drag (reported by Tk); no further callback of that drag runs.
 - **Re-entrancy:** callbacks may destroy the widget but must not start a new drag.

@@ -217,8 +217,15 @@ def on_global_click(
     return subscription
 
 
+_CLICK_SLOP = 5  # pixels; a press that never got this far from its start is a click, its release is never held back
+
+
 class _DragSession:
-    """State of one press-drag-release on a widget (see ``bind_drag``)."""
+    """State of one press-drag-release on a widget (see ``bind_drag``).
+
+    ``held`` is the release being held back (``resume_within``), with the Tk
+    time it came at, the running timer and the key subscription ending the wait.
+    """
 
     def __init__(self, widget: Any, event: Any, backend) -> None:
         self.widget = widget
@@ -227,6 +234,33 @@ class _DragSession:
         self.start_modifiers = modifiers_from_event(event, backend)
         self.started = False
         self.escape: Subscription | None = None
+        self.dragged = False
+        self.held: DragEvent | None = None
+        self.held_at = 0
+        self.timer: str | None = None
+        self.key: Subscription | None = None
+
+    def track(self, event: Any) -> None:
+        """Remember whether the pointer ever left the click radius."""
+        dx, dy = int(event.x_root) - self.start[0], int(event.y_root) - self.start[1]
+        self.dragged = self.dragged or max(abs(dx), abs(dy)) >= _CLICK_SLOP
+
+    def hold(self, event: Any, delay: int, finish: Callable[[], None]) -> None:
+        """Hold back the release *event*; *finish* runs after *delay* ms or before the next key press."""
+        self.held, self.held_at = self.make(event), int(event.time)
+        self.timer = self.widget.after(delay, finish)
+        self.key = gesture_slot(self.widget).finish_on_key(finish)
+
+    def unhold(self) -> None:
+        """Stop waiting (the drag goes on, ends or is dropped); no-op without a held release."""
+        if self.held is None:
+            return
+        self.held = None
+        self.key.remove()
+        try:
+            self.widget.after_cancel(self.timer)
+        except Exception:
+            pass  # the widget is gone, its timer finds no drag any more
 
     def make(self, event: Any) -> DragEvent:
         return DragEvent(
@@ -253,6 +287,7 @@ def bind_drag(
     threshold: int = 0,
     cancel_on_escape: bool = False,
     consume_when: Callable[[KeyModifiers | UnknownModifiers], bool] | None = None,
+    resume_within: int = 0,
 ) -> Subscription:
     """Press-drag-release lifecycle on *widget* (``POINTER_CONTRACT.md``).
 
@@ -270,6 +305,12 @@ def bind_drag(
       press; if it is true, press, motion and release stop the Tk event, so the widget's
       class bindings (e.g. a ``Text`` starting its own selection) never see the gesture.
       If it is false there is no drag at all and the press stays native.
+    * ``resume_within`` (ms, usually ``DRAG_RESUME_MS``; 0 = off) bridges a button that
+      drops out for a moment (wireless mouse, worn switch): the release of a drag that
+      left the click radius is held back that long. A press meanwhile goes on with the
+      same drag (``on_move``, no ``on_start``); otherwise ``on_end`` follows with the
+      event of the release. A key press, focus loss of the toplevel or a later press
+      ends the wait at once with ``on_end``.
     """
     backend = detect_backend(widget)
     state: dict[str, _DragSession | None] = {"session": None}
@@ -277,8 +318,20 @@ def bind_drag(
     def _finish() -> None:
         session = state["session"]
         state["session"] = None
-        if session is not None and session.escape is not None:
-            session.escape.remove()
+        if session is not None:
+            session.unhold()
+            if session.escape is not None:
+                session.escape.remove()
+
+    def _end(session: _DragSession, drag_event: DragEvent) -> None:
+        _finish()
+        if session.started:
+            _call(on_end, drag_event)
+
+    def _end_held() -> None:
+        session = state["session"]
+        if session is not None and session.held is not None:
+            _end(session, session.held)
 
     def _call(callback: Callable[..., object] | None, *args: Any) -> None:
         if callback is None:
@@ -304,6 +357,14 @@ def bind_drag(
     stop = "break" if consume_when is not None else None
 
     def _press(event: Any) -> str | None:
+        waiting = state["session"]
+        if waiting is not None and waiting.held is not None:
+            # By event time, not by the timer: a busy program delivers a much later press before the timer runs.
+            if 0 <= int(event.time) - waiting.held_at <= resume_within:
+                waiting.unhold()
+                _call(on_move, waiting.make(event))
+                return stop
+            _end_held()
         if consume_when is not None and not consume_when(modifiers_from_event(event, backend)):
             return None
         session = state["session"] = _DragSession(widget, event, backend)
@@ -315,6 +376,7 @@ def bind_drag(
         session = state["session"]
         if session is None:
             return None
+        session.track(event)
         if not session.started:
             dx, dy = int(event.x_root) - session.start[0], int(event.y_root) - session.start[1]
             if max(abs(dx), abs(dy)) < threshold:
@@ -328,16 +390,20 @@ def bind_drag(
         session = state["session"]
         if session is None:
             return None
-        started = session.started
-        drag_event = session.make(event)
-        _finish()
-        if started:
-            _call(on_end, drag_event)
+        session.track(event)
+        if resume_within > 0 and session.started and session.dragged:
+            session.hold(event, resume_within, _end_held)
+        else:
+            _end(session, session.make(event))
         return stop
 
     def _focus_out(event: Any) -> None:
-        if state["session"] is not None and event.widget is widget.winfo_toplevel():
-            _cancel(CancelReason.FOCUS_LOST)
+        session = state["session"]
+        if session is not None and event.widget is widget.winfo_toplevel():
+            if session.held is not None:
+                _end_held()  # the button is up already: finished, not aborted
+            else:
+                _cancel(CancelReason.FOCUS_LOST)
 
     number = int(button)
     parts = [
@@ -357,11 +423,9 @@ def bind_drag(
 
     def _on_destroy(event: Any) -> None:
         if event.widget is widget:
-            session = state["session"]
-            state["session"] = None
-            if session is not None and session.escape is not None:
-                session.escape.remove()
+            _finish()
 
     widget.bind("<Destroy>", _on_destroy, add="+")
     parts.append(Subscription(_unbind_focus))
+    parts.append(Subscription(_finish))  # a held release of a removed subscription must not call back
     return _track(widget, CompositeSubscription(parts))

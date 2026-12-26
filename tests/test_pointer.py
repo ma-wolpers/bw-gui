@@ -142,6 +142,88 @@ def test_drag_focus_loss_cancels(canvas):
     assert router_for(canvas).channel._dispatch_from_tcl(str(canvas), "Escape", "\x1b", "0") == ""
 
 
+def _resumable(canvas, **options):
+    """``bind_drag`` with ``resume_within=150`` recording ``(kind, x)``; returns the records and a pointer helper."""
+    events = []
+    bind_drag(
+        canvas,
+        on_start=lambda e: events.append(("start", e.x)),
+        on_move=lambda e: events.append(("move", e.x)),
+        on_end=lambda e: events.append(("end", e.x)),
+        on_cancel=events.append,
+        resume_within=150,
+        **options,
+    )
+
+    def pointer(sequence, x, time):
+        canvas.event_generate(sequence, x=x, y=1, rootx=x, rooty=1, state=0x100 if "Motion" in sequence else 0, time=time)
+
+    return events, pointer
+
+
+def _wait(canvas, ms):
+    done = ui.BooleanVar(canvas, False)
+    canvas.after(ms, lambda: done.set(True))
+    canvas.wait_variable(done)
+
+
+def test_a_short_dropout_continues_the_same_drag(canvas):
+    events, pointer = _resumable(canvas)
+    pointer("<ButtonPress-1>", 10, 1000)
+    pointer("<B1-Motion>", 40, 1010)
+    pointer("<ButtonRelease-1>", 40, 1020)
+    pointer("<ButtonPress-1>", 45, 1100)
+    pointer("<B1-Motion>", 90, 1110)
+    pointer("<ButtonRelease-1>", 90, 1120)
+    assert events == [("start", 10), ("move", 40), ("move", 45), ("move", 90)]
+    _wait(canvas, 220)
+    assert events[4:] == [("end", 90)]
+
+
+def test_a_later_press_is_a_new_drag_even_before_the_timer_ran(canvas):
+    events, pointer = _resumable(canvas)
+    pointer("<ButtonPress-1>", 10, 1000)
+    pointer("<ButtonRelease-1>", 40, 1020)
+    pointer("<ButtonPress-1>", 60, 1300)  # 280 ms later by event time, the timer had no chance yet
+    assert events == [("start", 10), ("end", 40), ("start", 60)]
+
+
+def test_a_click_never_waits(canvas):
+    events, pointer = _resumable(canvas)
+    pointer("<ButtonPress-1>", 10, 1000)
+    pointer("<ButtonRelease-1>", 12, 1020)
+    assert events == [("start", 10), ("end", 12)]
+
+
+def test_a_key_or_focus_loss_ends_the_wait_with_on_end(canvas):
+    events, pointer = _resumable(canvas, cancel_on_escape=True)
+    dispatch = router_for(canvas).channel._dispatch_from_tcl
+    pointer("<ButtonPress-1>", 10, 1000)
+    pointer("<ButtonRelease-1>", 40, 1020)
+    dispatch(str(canvas), "Alt_L", "", "0")  # a held modifier repeats
+    assert events == [("start", 10)]
+    assert dispatch(str(canvas), "Escape", "\x1b", "0") == ""  # finished before, so nothing left to cancel
+    assert events == [("start", 10), ("end", 40)]
+
+    events.clear()
+    pointer("<ButtonPress-1>", 10, 2000)
+    pointer("<ButtonRelease-1>", 40, 2020)
+    canvas.winfo_toplevel().event_generate("<FocusOut>")
+    assert events == [("start", 10), ("end", 40)]
+    _wait(canvas, 200)
+    assert len(events) == 2
+
+
+def test_removing_the_subscription_drops_a_held_release(canvas):
+    ended = []
+    sub = bind_drag(canvas, on_end=ended.append, resume_within=50)
+    canvas.event_generate("<ButtonPress-1>", x=1, y=1, rootx=1, rooty=1)
+    canvas.event_generate("<ButtonRelease-1>", x=40, y=1, rootx=40, rooty=1)
+    sub.remove()
+    _wait(canvas, 100)
+    assert ended == []
+
+
 def test_drag_exception_resets_and_stops_callbacks(canvas, _shared_tk_root):
     events = []
     reported = []

@@ -110,6 +110,13 @@ class ClickEvent:
     widget: object = None
 
 
+DRAG_RESUME_MS = 250
+"""Recommended ``resume_within`` of ``bind_drag``: a press this soon after a release goes on with the same drag.
+
+Longer than a bouncing switch or a short radio gap of a wireless mouse, shorter than letting go, aiming and
+pressing again on purpose. An estimate, not a measurement."""
+
+
 class CancelReason(str, Enum):
     """Why a drag ended without ``on_end``."""
 
