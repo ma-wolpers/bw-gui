@@ -41,6 +41,7 @@ from .widget_events import (
 from .combobox import release_focus_after_list
 from .widget_keys import WidgetShortcutBinder, on_key
 from .user_idle import user_idle_ms
+from .idle_preload import IDLE_AFTER_MS, pending_preloads, preload_when_idle
 
 __all__ = [
     "bind_canvas_item",
@@ -94,4 +95,7 @@ __all__ = [
     "PointerGroup",
     "create_root",
     "user_idle_ms",
+    "IDLE_AFTER_MS",
+    "pending_preloads",
+    "preload_when_idle",
 ]
