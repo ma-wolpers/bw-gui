@@ -133,6 +133,51 @@ class SettingsDialogSpec:
                     )
 
 
+_TYPE_HINTS = {"int": "Ganzzahl", "float": "Dezimalzahl"}
+
+
+def _format_bound(value: float) -> str:
+    """Show a bound without a trailing ``.0`` and with a German decimal comma."""
+    number = float(value)
+    if number.is_integer():
+        return str(int(number))
+    return str(number).replace(".", ",")
+
+
+def field_hint_text(field: SettingsFieldSpec) -> str:
+    """Return the hint the settings dialog shows below an entry field.
+
+    It is the one place that turns a field's type and bounds into visible text,
+    so apps pass only their own extra explanation in ``SettingsFieldSpec.hint``
+    and never repeat type or range there. Parts, joined by ``" | "``:
+
+    * the number type: ``"Ganzzahl"`` (``int``) or ``"Dezimalzahl"`` (``float``);
+    * the range: ``"8 bis 20"``, ``"ab 8"`` or ``"bis 20"`` (bounds without
+      ``.0``, decimals with a comma); left out when the field is unbounded;
+    * the field's own ``hint``.
+
+    Type and range form one part (``"Ganzzahl, 8 bis 20"``). An empty string
+    means "no hint line".
+
+    Args:
+        field: The field to describe.
+
+    Returns:
+        The hint text, possibly empty.
+    """
+    low, high = field.min_value, field.max_value
+    if low is not None and high is not None:
+        bounds = f"{_format_bound(low)} bis {_format_bound(high)}"
+    elif low is not None:
+        bounds = f"ab {_format_bound(low)}"
+    elif high is not None:
+        bounds = f"bis {_format_bound(high)}"
+    else:
+        bounds = ""
+    kind = ", ".join(part for part in (_TYPE_HINTS.get(field.field_type, ""), bounds) if part)
+    return " | ".join(part for part in (kind, field.hint) if part)
+
+
 def _parse_bool(value: object) -> bool:
     """Return the boolean interpretation of a stored settings value."""
     if isinstance(value, bool):

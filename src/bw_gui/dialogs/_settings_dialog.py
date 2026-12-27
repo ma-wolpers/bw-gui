@@ -16,7 +16,7 @@ from bw_gui.theming._theme_manager import get_theme
 from bw_gui.widgets.toggles import Checkbox, Switch
 
 from ._settings_enum import render_enum_field
-from ._settings_spec import SettingsDialogSpec, SettingsFieldSpec, coerce_settings_payload
+from ._settings_spec import SettingsDialogSpec, SettingsFieldSpec, coerce_settings_payload, field_hint_text
 
 
 class TabbedSettingsDialog:
@@ -312,20 +312,11 @@ class TabbedSettingsDialog:
 
         widgets.Entry(self.content_frame, textvariable=var, width=40).grid(row=row_index, column=1, sticky="w", pady=5)
 
-        hints: list[str] = []
-        if field.field_type == "int":
-            hints.append("integer")
-        if field.field_type == "float":
-            hints.append("decimal")
-        if field.min_value is not None or field.max_value is not None:
-            hints.append(f"min={field.min_value} max={field.max_value}")
-        if field.hint:
-            hints.append(field.hint)
-
-        if hints:
+        hint = field_hint_text(field)
+        if hint:
             widgets.Label(
                 self.content_frame,
-                text=" | ".join(hints),
+                text=hint,
                 style="SettingsHint.TLabel",
             ).grid(row=row_index + 1, column=1, sticky="w", pady=(0, 6))
             return row_index + 2
