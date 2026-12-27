@@ -56,11 +56,15 @@ answers one of them.
    `on_theme_changed(key)` reports every `set_theme` once all modules are themed (also if a
    module failed); the host itself stores nothing. Standalone, everything stays as today.
    The same holds for everything else Tk keeps once per interpreter, i.e. for the whole
-   window: Tk scaling, the shared text field font (`BwTextFont`) and options of the base
-   ttk styles (`TButton` padding and the like). Embedded, an app neither applies its own
-   values for them nor shows their fields in its settings dialog (`is_embedded`); for the
-   text font it calls `BwBaseWindow.apply_text_font_settings`, which does nothing embedded.
-   BAUSTELLE: the hub has no settings for scaling and text font yet (bw-gui defaults).
+   window: Tk scaling, theme intensity, reduce motion, the shared text field font
+   (`BwTextFont`), the window geometry and options of the base ttk styles (`TButton`
+   padding and the like). They form the one section „Darstellung“
+   (`APPEARANCE_SETTINGS_CONTRACT.md`): embedded, `appearance_settings_section(embedded=True)`
+   gives no fields, `BwBaseWindow.apply_appearance_settings`/`apply_text_font_settings` do
+   nothing and `geometry_memory` is `None`. The hub shows the section in its own settings
+   dialog (`ModuleHost(appearance=…, on_open_settings=…)`, Datei menu
+   `<product>-Einstellungen` next to the module's „Einstellungen“) and applies it with
+   `ModuleHost.apply_appearance_settings` to every module at once.
    Every style bw-gui defines (base styles, surfaces such as `Panel.TFrame`, named
    styles such as `Action.Primary.TButton`) comes from `configure_ttk_theme` only, also
    standalone (`THEME_CONTRACT.md`, "Style ownership"): an app that configured them with

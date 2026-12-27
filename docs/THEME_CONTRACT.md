@@ -178,6 +178,7 @@ One family in every program (`theming/_button_styles.py`, user decisions 2026-12
   - pass `normalize_text_font_settings(stored)` as `initial_values` (pure, no Tk: unknown family -> default, size clamped; the same rules as `normalize_text_font_choice`);
   - call `apply_text_font_settings(root, values)` at start, in `on_live_apply` and after the commit;
   - persist the font in `on_commit`: Cancel keeps a live choice and reports it there (`TOGGLE_CONTRACT.md`).
+- The two fields are part of the section „Darstellung“ (`APPEARANCE_SETTINGS_CONTRACT.md`): apps show them through `appearance_settings_section`, which also hides them embedded.
 - The font is created through Tk's `font create`, not `tkinter.font.Font(name=...)`: such a font is deleted when its Python object is garbage-collected.
 - GRENZE: named fonts live per Tk interpreter; `set_text_font` changes only the interpreter of the widget passed in.
 - Guard: `tests/test_text_font.py`, `tests/test_text_font_settings.py`.

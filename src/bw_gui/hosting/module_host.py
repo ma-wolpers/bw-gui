@@ -35,6 +35,7 @@ during a build is refused the same way.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any, Callable
 
 from bw_gui.contracts import EventResult, KeySpec
@@ -91,6 +92,8 @@ class ModuleHost(TkRootHost):
         theme_key: str = DEFAULT_THEME,
         start_maximized: bool = True,
         on_theme_changed: Callable[[str], None] | None = None,
+        appearance: Mapping[str, object] | None = None,
+        on_open_settings: Callable[[], None] | None = None,
     ) -> None:
         """Create the root, shell, menu bar, module bar, module area and the host's switch keys.
 
@@ -104,8 +107,23 @@ class ModuleHost(TkRootHost):
             on_theme_changed: Called with the new key after every ``set_theme`` (menu, a module's
                              ``apply_theme``), once all modules are themed, so the hub can store its
                              one theme; the host itself stores nothing. It must not call ``set_theme``.
+            appearance:      The hub's stored appearance values (``bw_gui.dialogs.appearance_settings``),
+                             applied before the theme creates the first style: scaling, intensity,
+                             text font, reduce motion (``APPEARANCE_SETTINGS_CONTRACT.md``).
+            on_open_settings: Opens the hub's own settings dialog; the Datei menu then offers
+                             "<product>-Einstellungen" next to the active module's "Einstellungen".
         """
         super().__init__()
+        self._on_open_settings = on_open_settings
+        if appearance is not None:
+            from bw_gui.dialogs.appearance_settings import (
+                apply_appearance_values,
+                apply_startup_scaling,
+                normalize_appearance_settings,
+            )
+
+            apply_startup_scaling(self.tk_root, appearance)
+            apply_appearance_values(self.tk_root, normalize_appearance_settings(appearance))
         self.product = product
         self.active_key: str | None = None
         self.slots: dict[str, ModuleSlot] = {}
@@ -138,6 +156,52 @@ class ModuleHost(TkRootHost):
     def theme_key(self) -> str:
         """The window's one theme."""
         return self._shell.current_theme_key or DEFAULT_THEME
+
+    def apply_appearance_settings(self, raw: Mapping[str, object] | None) -> dict[str, object]:
+        """Apply the hub's section „Darstellung“ to the whole window and every module.
+
+        Intensity, text font and reduce motion act per interpreter, so on every module at
+        once; the theme goes through ``set_theme`` (modules recolour, ``on_theme_changed``
+        reports it) when *raw* names another valid theme or the intensity changed.
+        Scaling waits for the next start. Never raises for bad values, idempotent
+        (``APPEARANCE_SETTINGS_CONTRACT.md``, invariants 3 and 4).
+
+        Args:
+            raw: Stored or dialog values; a missing ``theme`` never switches the theme.
+
+        Returns:
+            The normalised values.
+        """
+        from bw_gui.dialogs.appearance_settings import (
+            THEME_KEY,
+            apply_appearance_values,
+            normalize_appearance_settings,
+        )
+        from bw_gui.theming import THEME_ORDER
+
+        values = normalize_appearance_settings(raw, default_theme=self.theme_key)
+        intensity_changed = apply_appearance_values(self.tk_root, values)
+        requested = (raw or {}).get(THEME_KEY)
+        target = requested if requested in THEME_ORDER else self.theme_key
+        if target != self.theme_key or intensity_changed:
+            self.set_theme(target)
+        return values
+
+    def geometry_memory(self, *, load, save, enabled):
+        """A ``WindowGeometryMemory`` for the host window (see ``bw_gui.runtime.window_geometry_memory``)."""
+        from bw_gui.runtime.window_geometry_memory import WindowGeometryMemory
+
+        return WindowGeometryMemory(self.tk_root, load=load, save=save, enabled=enabled)
+
+    def settings_menu_items(self) -> tuple[MenuItem, ...]:
+        """The hub's own settings entry for the Datei menu (empty without ``on_open_settings``).
+
+        ``BwBaseWindow`` puts it right after the active module's "Einstellungen"; the name
+        says whose settings they are, so the two entries cannot be confused.
+        """
+        if self._on_open_settings is None:
+            return ()
+        return (MenuItem(type="command", label=f"{self.product}-Einstellungen", command=self._on_open_settings),)
 
     def add_module(self, key: str, label: str, factory: Callable[[], Any]) -> ModuleSlot:
         """Register a module; it is built the first time it is shown (invariant 1).
@@ -253,10 +317,10 @@ class ModuleHost(TkRootHost):
         return EventResult.HANDLED
 
     def _host_definitions(self) -> tuple:
-        """Menus while no module offers its own: Datei with "Beenden", Ansicht with the theme radios."""
+        """Menus while no module offers its own: Datei with the hub settings and "Beenden", Ansicht with the themes."""
         quit_item = MenuItem(type="command", label="Beenden", command=self.close)
         return build_standard_menu_definitions(
-            file_section=section_spec("file", lambda: [quit_item]),
+            file_section=section_spec("file", lambda: [*self.settings_menu_items(), quit_item]),
             view_section=section_spec("view", lambda: theme_menu_items(self.theme_key, self.set_theme)),
         )
 

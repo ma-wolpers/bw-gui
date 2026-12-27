@@ -178,19 +178,32 @@ class TabbedSettingsDialog:
         self.content_frame.pack(fill="both", expand=True)
 
     def _build_buttons(self, root) -> None:
-        """Build the Cancel / Apply / Save button row at the bottom of the dialog."""
+        """Build the button row: reset buttons on the left, Abbrechen / Anwenden / Speichern on the right.
+
+        „Tab-Standard“ (only with more than one section) and „Alle Standard“ reset to the
+        spec defaults (``reset_section_defaults``/``reset_all_defaults``); live fields
+        report the reset through their traces like any other change. The one button row
+        of every settings dialog (``APPEARANCE_SETTINGS_CONTRACT.md``): programs do not
+        override this method.
+        """
         buttons = widgets.Frame(root)
         buttons.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
-        buttons.columnconfigure(0, weight=1)
+        buttons.columnconfigure(2, weight=1)
 
-        widgets.Button(buttons, text="Cancel", style="Dialog.TButton", command=self._on_cancel).grid(
-            row=0, column=1, sticky="e",
+        if len(self.spec.sections) > 1:
+            widgets.Button(buttons, text="Tab-Standard", style="Dialog.TButton",
+                           command=self.reset_section_defaults).grid(row=0, column=0, sticky="w", padx=(0, 8))
+        widgets.Button(buttons, text="Alle Standard", style="Dialog.TButton", command=self.reset_all_defaults).grid(
+            row=0, column=1, sticky="w",
         )
-        widgets.Button(buttons, text="Apply", style="Dialog.TButton", command=self._on_apply).grid(
-            row=0, column=2, sticky="e", padx=(8, 0),
+        widgets.Button(buttons, text="Abbrechen", style="Dialog.TButton", command=self._on_cancel).grid(
+            row=0, column=3, sticky="e",
         )
-        widgets.Button(buttons, text="Save", style="Dialog.Action.Primary.TButton", command=self._on_save).grid(
-            row=0, column=3, sticky="e", padx=(8, 0),
+        widgets.Button(buttons, text="Anwenden", style="Dialog.TButton", command=self._on_apply).grid(
+            row=0, column=4, sticky="e", padx=(8, 0),
+        )
+        widgets.Button(buttons, text="Speichern", style="Dialog.Action.Primary.TButton", command=self._on_save).grid(
+            row=0, column=5, sticky="e", padx=(8, 0),
         )
 
     def _initialize_fields(self, values: dict[str, object]) -> None:

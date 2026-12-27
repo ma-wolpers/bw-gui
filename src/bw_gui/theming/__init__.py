@@ -40,6 +40,7 @@ path ``from bw_gui.theming._theme_manager import get_theme``.
 from ._theme_manager import (
     DEFAULT_THEME,
     DEFAULT_THEME_INTENSITY,
+    THEME_INTENSITY_LEVELS,
     THEME_ORDER,
     apply_window_theme,
     configure_tinted_button_style,
@@ -54,6 +55,7 @@ from ._theme_manager import (
 )
 from ._icons import ICON_NAMES, button_icon, refresh_button_icon, set_button_icon
 from ._theme_listeners import ThemeChange, register_theme_listener
+from ._motion import reduce_motion, set_reduce_motion
 from ._text_font import (
     DEFAULT_TEXT_FONT_FAMILY,
     DEFAULT_TEXT_FONT_SIZE,
@@ -98,6 +100,8 @@ __all__ = [
     "normalize_theme_key",
     "set_theme_intensity",
     "get_theme_intensity",
+    "reduce_motion",
+    "set_reduce_motion",
     "theme_contract_keys",
     # Color intent utilities (for theming-configuration code only)
     "tinted_color",
@@ -142,5 +146,6 @@ __all__ = [
     # Constants
     "DEFAULT_THEME",
     "DEFAULT_THEME_INTENSITY",
+    "THEME_INTENSITY_LEVELS",
     "THEME_ORDER",
 ]

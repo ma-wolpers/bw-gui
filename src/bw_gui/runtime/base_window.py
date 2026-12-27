@@ -33,6 +33,7 @@ one theme). App constructors stay unchanged.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Callable
 
 from bw_gui.menu import CustomMenuBar, MenuItem, section_spec
@@ -73,6 +74,7 @@ class BwBaseWindow(TkRootHost):
         theme_key: str = DEFAULT_THEME,
         on_close: Callable[[], bool | None] | None = None,
         start_maximized: bool = True,
+        appearance: Mapping[str, object] | None = None,
     ) -> None:
         """Initialise the window, menu bar, and content frame.
 
@@ -98,10 +100,25 @@ class BwBaseWindow(TkRootHost):
             start_maximized: Open the main window maximized (default).
                 ``geometry`` remains the size used after un-maximizing.
                 Pass ``False`` for a window that must open at ``geometry``.
+            appearance: The app's stored appearance values (``bw_gui.dialogs.appearance_settings``;
+                raw, normalised here). Standalone they act before the theme creates the
+                first ttk style: ``tk scaling`` (which can only act at the start,
+                ``APPEARANCE_SETTINGS_CONTRACT.md``), theme intensity, text font and
+                reduce motion. The theme itself comes from ``theme_key``. Ignored embedded
+                (the host decides them).
         """
         slot = building_slot()
         if slot is None:
             super().__init__()
+            if appearance is not None:
+                from bw_gui.dialogs.appearance_settings import (
+                    apply_appearance_values,
+                    apply_startup_scaling,
+                    normalize_appearance_settings,
+                )
+
+                apply_startup_scaling(self.tk_root, appearance)
+                apply_appearance_values(self.tk_root, normalize_appearance_settings(appearance))
             self._shell = TkinterAppShell(
                 self.tk_root,
                 AppShellConfig(
@@ -260,6 +277,51 @@ class BwBaseWindow(TkRootHost):
         font = ensure_text_font(self.tk_root)
         return str(font.cget("family")), int(font.cget("size"))
 
+    def apply_appearance_settings(self, raw: Mapping[str, object] | None) -> dict[str, object]:
+        """Apply the section „Darstellung“ to the running window (``on_live_apply``/``on_commit``).
+
+        Standalone: theme intensity, text font and reduce motion, then the theme through
+        ``apply_theme`` (the Ansicht menu's path, so the app stores it as usual) when
+        *raw* names another valid theme or the intensity changed. Scaling waits for the
+        next start (``APPEARANCE_SETTINGS_CONTRACT.md``). Never raises for bad values,
+        idempotent, writes no dialog variable (invariants 3 and 4). Embedded nothing
+        changes: the host decides all of it (invariant 5).
+
+        Args:
+            raw: Stored or dialog values; missing keys keep the window as it is
+                (a missing ``theme`` never switches the theme).
+
+        Returns:
+            The normalised values (``normalize_appearance_settings``).
+        """
+        from bw_gui.dialogs.appearance_settings import (
+            THEME_KEY,
+            apply_appearance_values,
+            normalize_appearance_settings,
+        )
+
+        values = normalize_appearance_settings(raw, default_theme=self.theme_key)
+        if self._module_slot is not None:
+            return values
+        intensity_changed = apply_appearance_values(self.tk_root, values)
+        requested = (raw or {}).get(THEME_KEY)
+        target = requested if requested in THEME_ORDER else self.theme_key
+        if target != self.theme_key or intensity_changed:
+            self.apply_theme(target)
+        return values
+
+    def geometry_memory(self, *, load, save, enabled):
+        """A ``WindowGeometryMemory`` for this window, or ``None`` when embedded (the host's window).
+
+        Args:
+            load, save, enabled: See ``bw_gui.runtime.window_geometry_memory.WindowGeometryMemory``.
+        """
+        if self._module_slot is not None:
+            return None
+        from .window_geometry_memory import WindowGeometryMemory
+
+        return WindowGeometryMemory(self.tk_root, load=load, save=save, enabled=enabled)
+
     def restore_window_geometry(self, geometry: str) -> bool:
         """Restore a remembered geometry; ``True`` if it was applied.
 
@@ -293,6 +355,8 @@ class BwBaseWindow(TkRootHost):
         If the subclass supplied ``file`` section items they appear first,
         followed by a separator, the settings entry and the quit entry -- in
         this order, so ``Beenden`` is always the last item of the Datei menu.
+        Embedded, the host's own settings entry (``ModuleHost.settings_menu_items``)
+        follows the module's ``Einstellungen``.
         ``Beenden`` runs ``close()``: the same path as the window's close
         button, so an ``on_close`` check (e.g. unsaved changes) also applies.
         Programs must not add their own ``Beenden``.
@@ -300,8 +364,11 @@ class BwBaseWindow(TkRootHost):
         def items():
             """Yield the merged file-section menu items."""
             user_items = list(user_provider()) if user_provider is not None else []
+            slot = getattr(self, "_module_slot", None)
+            host_items = slot.host.settings_menu_items() if slot is not None else ()
             closing_items = [
                 MenuItem(type="command", label="Einstellungen", command=self.open_settings),
+                *host_items,  # embedded: the hub's own settings ("Schulpilot-Einstellungen")
                 MenuItem(type="command", label="Beenden", command=self.close),
             ]
             if user_items:

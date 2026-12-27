@@ -189,6 +189,7 @@ re-exports the moved names, so import paths stay stable:
 | `contracts/multicursor.py`, `multicursor_history.py`; `runtime/multicursor.py`, `multicursor_text.py`, `multicursor_view.py` | several cursors in a `Text`: pure model and cursor history, then Tk adapter, drawing and controller (`MULTICURSOR_CONTRACT.md`) |
 | `runtime/_win_monitors.py` | the only Win32 monitor-geometry adapter |
 | `runtime/clipboard.py` | the only clipboard adapter: `TextClipboard` protocol, `TkTextClipboard` (system clipboard), `MemoryTextClipboard` (tests never touch the real clipboard) |
+| `runtime/window_geometry_memory.py` | „Fenstergröße merken“: `WindowGeometryMemory` (restore only a geometry visible on a monitor, debounced tracking, `flush`), `geometry_is_visible`; see `APPEARANCE_SETTINGS_CONTRACT.md` |
 | `runtime/screen_placement.py` | Tk side of placement (`get_monitor_info`, `new_overlay_window` = hidden-until-placed overlays, `place_overlay_now`); see `SCREEN_PLACEMENT_CONTRACT.md` |
 | `testing/line_limits.py` | 300-executable-line check shared by all repos (counting rule, data-only marker, exception section) |
 | `runtime/idle_render.py` | `IdleRenderScheduler`: change-driven rendering, one render per idle cycle, cancelled with its owner |
@@ -219,6 +220,7 @@ re-exports the moved names, so import paths stay stable:
 | `files/process.py` | the one place apps run a program and wait for its output (`run_program`: timeout required, no console window, raw bytes, `ProgramTimeoutError`/`ExternalProgramError`) |
 | `testing/external_open.py` | `RecordingOpener` and the autouse safety net `block_real_external_open` (tests never open a real viewer or Explorer; opt-in `live_open`) |
 | `dialogs/_settings_enum.py` | enum fields of the settings dialog: combobox showing `enum_labels`, below it only the chosen option's `enum_hints` entry (full width); raw value and label kept in step both ways, trace removed with the widget |
+| `dialogs/appearance_settings.py` | the one section „Darstellung“ of every program and hub (theme, intensity, scaling, text font, reduce motion, window geometry): fields, keys, defaults, `normalize_appearance_settings`, `apply_startup_scaling`; `theming/_motion.py` holds the process-wide reduce-motion flag (`APPEARANCE_SETTINGS_CONTRACT.md`) |
 | `dialogs/export_settings.py`, `export_feedback.py` | built-in export settings fields (labels and option texts only; keys/values/defaults from `files/export_settings.py`) and the pure UI texts around an export |
 | `testing/export_settings_check.py` | `check_export_settings_offered`: a PDF app offers both export settings keys |
 | `files/export.py`, `_export_model.py` | `ExportService`: one pipeline per item (lock check before rendering, hidden temp, publish with retry, "Name (neu)" only under `alternate_name`), batches with name/duplicate/preflight rules, post-export action only after a committed PDF; frozen result model with the binding `status` table |
