@@ -50,6 +50,7 @@ from tkinter import ttk
 from typing import Callable
 
 from ._classic_widgets import classic_widget_colors
+from ._icon_recolor import recolored_copy, shared_recolored
 from ._theme_manager import _is_dark, get_theme, tinted_color, tinted_foreground
 
 __all__ = [
@@ -433,10 +434,10 @@ def canvas_domain_outline(
 def _recolor_photo(base: tk.PhotoImage, fg_hex: str) -> tk.PhotoImage:
     """Return a copy of *base* with all opaque pixels set to *fg_hex*.
 
-    Creates a new ``tk.PhotoImage`` filled with *fg_hex*, then restores the
-    original transparency mask pixel by pixel so icon shapes are preserved.
-    Used internally by ``icon_button`` and ``_reapply_icon_button``; not part
-    of the public API.
+    The copy belongs to the caller. The alpha mask of *base* is read only once
+    and painted run by run (``_icon_recolor``), so icon shapes are preserved.
+    Used internally by the public ``recolor_photo*`` functions; not part of the
+    public API. Icon buttons use the shared copies of ``_icon_recolor`` instead.
 
     Args:
         base:   Source ``tk.PhotoImage`` (typically a monochrome toolbar icon).
@@ -446,20 +447,7 @@ def _recolor_photo(base: tk.PhotoImage, fg_hex: str) -> tk.PhotoImage:
         New ``tk.PhotoImage`` with the same dimensions and alpha mask as *base*
         but with all opaque pixels replaced by *fg_hex*.
     """
-    width = int(base.width())
-    height = int(base.height())
-    recolored = tk.PhotoImage(width=width, height=height)
-    recolored.put(fg_hex, to=(0, 0, width, height))
-    if not (hasattr(base, "transparency_get") and hasattr(recolored, "transparency_set")):
-        return recolored
-    for y in range(height):
-        for x in range(width):
-            try:
-                if bool(base.transparency_get(x, y)):
-                    recolored.transparency_set(x, y, True)
-            except tk.TclError:
-                continue
-    return recolored
+    return recolored_copy(base, fg_hex)
 
 
 def _reapply_icon_button(button: ttk.Button) -> None:
@@ -487,15 +475,18 @@ def _apply_icon_images(button: ttk.Button, entry: dict, fg: str) -> None:
 
     ttk shows the second image while the button is ``disabled``, so a greyed-out
     icon button looks greyed out (with one image only it would look clickable).
-    Both images are kept in *entry* -- ttk stores only their Tcl names.
+    Both images are kept in *entry* -- ttk stores only their Tcl names. They are
+    the shared copies of ``_icon_recolor.shared_recolored``: buttons with the same
+    icon and color show the same image, built once (also after a theme change
+    back to a theme seen before).
 
     Args:
         button: The icon button.
         entry: Its ``_icon_button_registry`` entry (``base_photo`` is read).
         fg: Foreground color for the normal state.
     """
-    entry["current_photo"] = _recolor_photo(entry["base_photo"], fg)
-    entry["disabled_photo"] = _recolor_photo(entry["base_photo"], get_theme()["fg_muted"])
+    entry["current_photo"] = shared_recolored(entry["base_photo"], fg)
+    entry["disabled_photo"] = shared_recolored(entry["base_photo"], get_theme()["fg_muted"])
     button.configure(image=(entry["current_photo"], "disabled", entry["disabled_photo"]))
 
 
