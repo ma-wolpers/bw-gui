@@ -30,6 +30,18 @@ def test_module_loading_tk_is_reported(tmp_path):
         hub_guards.assert_import_loads_no_tk("demo.gui", cwd=tmp_path)
 
 
+def test_a_library_loaded_only_later_is_not_reported(tmp_path):
+    """``assert_import_loads_none``: a lazy import inside a function stays out; a top-level one is named."""
+    _write(tmp_path / "demo" / "__init__.py", "")
+    _write(tmp_path / "demo" / "light.py", "def draw():\n    import json\n    return json\n")
+    _write(tmp_path / "demo" / "heavy.py", "import json.decoder\n")
+
+    assert hub_guards.loaded_modules("demo.light", ("demo", "csv"), cwd=tmp_path) == ["demo", "demo.light"]
+    hub_guards.assert_import_loads_none("demo.light", ("csv",), cwd=tmp_path, reason="erst beim Zeichnen")
+    with pytest.raises(AssertionError, match="demo.heavy lädt json: erst beim Zeichnen"):
+        hub_guards.assert_import_loads_none("demo.heavy", ("json",), cwd=tmp_path, reason="erst beim Zeichnen")
+
+
 def test_import_failure_is_not_silently_tk_free(tmp_path):
     with pytest.raises(Exception):
         hub_guards.loaded_tk_modules("does_not_exist_anywhere", cwd=tmp_path)
