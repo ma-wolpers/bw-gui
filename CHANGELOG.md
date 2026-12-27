@@ -178,6 +178,7 @@ All notable changes to this project will be documented in this file.
 - `WrappedTextField.load(value)`: loads the initial content of an editing session. It replaces the text, then clears the undo/redo stacks, resets the modified flag (this can fire `<<Modified>>` if the flag was set) and puts the cursor at the start. Ctrl+Z right after opening no longer empties the field. `set()` is unchanged and stays undoable, for replacements during editing.
 
 ### Removed
+- **`BwBaseWindow.window_geometry()` and `restore_window_geometry(text)`.** Every program remembers its window size through `geometry_memory(load=, save=, enabled=)` (restores only a geometry visible on a monitor, tracks, `flush` on close); the old pair had no user left and applied any geometry, also one on a monitor that is gone.
 - `bw_gui.theming.theme_scrollbar`: scrollbars colour themselves now (no consumer used it).
 
 ### Fixed

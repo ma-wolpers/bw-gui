@@ -402,21 +402,20 @@ def test_failed_build_leaves_no_half_configured_files_context(clean_files_contex
 
 
 def test_window_geometry_belongs_to_the_host_when_embedded(host):
+    """Embedded, ``geometry_memory`` is ``None``: a module never remembers the host window's size."""
     (a,) = _shown(host, "a")
-    before = host.tk_root.geometry()
-    assert a.window_geometry() is None
-    assert a.restore_window_geometry("640x480+10+10") is False
-    host.tk_root.update_idletasks()
-    assert host.tk_root.geometry() == before
+    assert a.geometry_memory(load=lambda: "640x480+10+10", save=lambda _g: None, enabled=lambda: True) is None
 
 
 def test_window_geometry_standalone_is_remembered_and_restored():
+    """Standalone, ``geometry_memory`` restores a visible geometry and leaves the maximized state."""
     app = create_tk_root(lambda: NotesApp("Allein"))
     try:
-        assert app.restore_window_geometry("640x480+30+40") is True
+        memory = app.geometry_memory(load=lambda: "640x480+30+40", save=lambda _g: None, enabled=lambda: True)
+        memory.restore()
         app.tk_root.update_idletasks()
         assert app.tk_root.state() == "normal"
-        assert app.window_geometry().startswith("640x480")
+        assert app.tk_root.geometry().startswith("640x480")
     finally:
         app.tk_root.destroy()
 

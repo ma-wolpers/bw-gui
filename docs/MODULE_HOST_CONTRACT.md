@@ -136,9 +136,9 @@ answers one of them.
   App constructors keep their signatures. `apply_theme` with a key other than the
   host's switches the host; `run` raises.
 - Window API for the app migration (step 1.2, so apps stop touching the root):
-  `window_geometry()` (`None` embedded) and `restore_window_geometry(text)` (no-op
-  returning `False` embedded; standalone it leaves the maximized state first) for
-  "remember the window size". `is_embedded` for the few other things the host owns:
+  `geometry_memory(load=, save=, enabled=)` (`None` embedded; standalone a
+  `WindowGeometryMemory`, see `APPEARANCE_SETTINGS_CONTRACT.md`) for "remember the
+  window size". `is_embedded` for the few other things the host owns:
   the window icon, the first placement on the screen and storing a theme choice as
   the app's own. Process-wide setup (e.g. the Windows AppUserModelID) moves into the
   app's standalone entry instead of being skipped behind this check (invariant 4).

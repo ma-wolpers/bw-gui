@@ -237,21 +237,11 @@ class BwBaseWindow(TkRootHost):
         embedded: the window icon, its first placement on the screen and the
         window-wide appearance (invariant 5): storing a theme choice as the app's own,
         Tk scaling, base ttk style options and the shared text font
-        (``apply_text_font_settings``), whose settings fields the app also hides. Geometry has its own methods
-        (``window_geometry``/``restore_window_geometry``); process-wide setup belongs
+        (``apply_text_font_settings``), whose settings fields the app also hides. Geometry has its own method
+        (``geometry_memory``, ``None`` embedded); process-wide setup belongs
         in the app's standalone entry, not behind this check (invariant 4).
         """
         return self._module_slot is not None
-
-    def window_geometry(self) -> str | None:
-        """The window's current Tk geometry (``"1200x800+40+30"``) for "remember the window size".
-
-        Returns ``None`` when embedded in a ``ModuleHost``: the host owns the window's
-        size and position, so a module never stores them as its own.
-        """
-        if self._module_slot is not None:
-            return None
-        return str(self.tk_root.geometry())
 
     def apply_text_font_settings(self, raw) -> tuple[str, int]:
         """Apply the app's stored or dialog text field font (``BwTextFont``) to the window.
@@ -313,6 +303,11 @@ class BwBaseWindow(TkRootHost):
     def geometry_memory(self, *, load, save, enabled):
         """A ``WindowGeometryMemory`` for this window, or ``None`` when embedded (the host's window).
 
+        The one way an app remembers its window size and position („Fenstergröße
+        merken“): restore only a geometry visible on a monitor, track while resizing,
+        ``flush`` on close. Embedded the host owns the window (invariant 3), so a module
+        never stores the size as its own.
+
         Args:
             load, save, enabled: See ``bw_gui.runtime.window_geometry_memory.WindowGeometryMemory``.
         """
@@ -321,23 +316,6 @@ class BwBaseWindow(TkRootHost):
         from .window_geometry_memory import WindowGeometryMemory
 
         return WindowGeometryMemory(self.tk_root, load=load, save=save, enabled=enabled)
-
-    def restore_window_geometry(self, geometry: str) -> bool:
-        """Restore a remembered geometry; ``True`` if it was applied.
-
-        Standalone, the window leaves the maximized state first (``BwBaseWindow`` opens
-        maximized, and a geometry only wins over that in the normal state), then takes
-        *geometry*. Embedded in a ``ModuleHost`` nothing happens and ``False`` is
-        returned: the host owns the window (``MODULE_HOST_CONTRACT.md``, invariant 3).
-
-        Raises:
-            tkinter.TclError: *geometry* is not a valid Tk geometry string (standalone).
-        """
-        if self._module_slot is not None:
-            return False
-        self.tk_root.state("normal")
-        self.tk_root.geometry(geometry)
-        return True
 
     def close(self) -> None:
         """Close the window, running through the WM_DELETE_WINDOW handler.
