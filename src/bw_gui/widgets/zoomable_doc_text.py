@@ -16,7 +16,10 @@ pixels (``Text.count(..., "update", "ypixels")``), so widgets embedded with
 ``window_create`` and wrapped lines count with their real height. It is
 re-measured after every width change and after ``render``; a consumer that
 writes into ``.text`` itself (``insert_runs``) calls ``fit_height()`` afterwards.
-GRENZE: no Ctrl+wheel zoom in this variant (a wheel subscription would keep the
+
+Pictures in the lines (``ImageRun``) follow font size, theme and width by themselves.
+
+GRENZE: no Ctrl+wheel zoom in the ``fit_content`` variant (a wheel subscription would keep the
 wheel from the panel); ``set_base_size`` still works and re-measures.
 """
 
@@ -27,12 +30,14 @@ from collections.abc import Callable
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.key_modifiers import KeyModifiers
 from bw_gui.contracts.pointer import WheelEvent
+from bw_gui.contracts.widget_events import ResizeEvent
 from bw_gui.runtime import TkTextClipboard, ui, widgets
 from bw_gui.runtime.pointer import bind_wheel
 from bw_gui.runtime.widget_events import on_resize
 from bw_gui.theming._theme_listeners import ThemeChange, register_theme_listener
 from bw_gui.theming._widget_utils import theme_text
 
+from .doc_inline_images import refresh_inline_images
 from .doc_text_events import DocEvent
 from .doc_text_view import DEFAULT_DOC_BASE_SIZE, configure_doc_text_theme, render_events_into_text
 
@@ -81,12 +86,13 @@ class ZoomableDocText(widgets.Frame):
         if fit_content:
             self.text.configure(height=1)
             self.grid_propagate(False)  # the frame's pixel height (fit_height) decides, not the Text's line count
-            on_resize(self.text, lambda _event: self.fit_height())
         else:
             self._scrollbar = widgets.Scrollbar(self, orient="vertical", command=self.text.yview)
             self.text.configure(yscrollcommand=self._scrollbar.set)
             self._scrollbar.grid(row=0, column=1, sticky="ns")
             bind_wheel(self.text, self._on_wheel)
+        self._laid_out_width = 0
+        on_resize(self.text, self._on_resize)
         register_theme_listener(self._on_theme_changed, owner=self)
         self._apply_style()
 
@@ -144,6 +150,13 @@ class ZoomableDocText(widgets.Frame):
         if event.whole_steps:
             self.set_base_size(self._base_size - int(event.whole_steps))
         return EventResult.HANDLED
+
+    def _on_resize(self, event: ResizeEvent) -> None:
+        """New width: fit pictures into the lines again; ``fit_content`` also re-measures the height."""
+        if event.width != self._laid_out_width:
+            self._laid_out_width = event.width
+            refresh_inline_images(self.text)
+        self.fit_height()
 
     def _apply_style(self) -> None:
         theme_text(self.text)

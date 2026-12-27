@@ -9,12 +9,13 @@ covered by plain unit tests instead.
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from tkinter import ttk
 
 from bw_gui.theming._color_math import mix_hex
 from bw_gui.theming._theme_manager import get_theme
 
+from .doc_inline_images import ImageRun, insert_inline_image, refresh_inline_images
 from .doc_text_events import CodeBlockEvent, DocEvent, HeadingEvent, ListItemEvent, ParagraphEvent, TextRun
 
 _HEADING_SIZE_DELTA = {1: 8, 2: 5, 3: 2}
@@ -59,7 +60,8 @@ def configure_doc_text_tags(text: tk.Text, style: dict) -> None:
 
     Required ``style`` keys: ``fg_primary``, ``bg_surface``, ``bg_code``,
     ``font_family``, ``mono_font_family``, ``base_size``. Callers own theme
-    lookup -- this module has no theme/color knowledge of its own.
+    lookup -- this module has no theme/color knowledge of its own. Pictures
+    already in ``text`` (``ImageRun``) are drawn again in the new font and colour.
     """
     base_family = style["font_family"]
     mono_family = style["mono_font_family"]
@@ -95,6 +97,7 @@ def configure_doc_text_tags(text: tk.Text, style: dict) -> None:
         spacing1=4,
         spacing3=4,
     )
+    refresh_inline_images(text)
 
 
 def render_events_into_text(
@@ -137,7 +140,7 @@ def _emphasis_tag(run: TextRun) -> str | None:
     return None
 
 
-def insert_runs(text: tk.Text, runs: tuple[TextRun, ...] | list[TextRun], *, block_tag: str = "body") -> None:
+def insert_runs(text: tk.Text, runs: Sequence[TextRun | ImageRun], *, block_tag: str = "body") -> None:
     """Inserts ``runs`` at the end of ``text`` with the doc tags, without any line break of its own.
 
     For views that build their own lines (a heading row, a list item with an
@@ -146,10 +149,16 @@ def insert_runs(text: tk.Text, runs: tuple[TextRun, ...] | list[TextRun], *, blo
     headings even with an empty line). ``block_tag`` is one of the block tags
     of `configure_doc_text_tags` (``"body"``, ``"list_item"`` with a hanging
     indent, ``"h1"``-``"h3"``); bold, italic and inline code come from the
-    runs, exactly as in `render_events_into_text`. The caller inserts the
+    runs, exactly as in `render_events_into_text`. An ``ImageRun`` (a set
+    formula) becomes a picture on the text's baseline, or its ``alt`` text if
+    it cannot be drawn (`doc_inline_images`). The caller inserts the
     line breaks and must have configured the tags (`configure_doc_text_theme`).
     """
     for run in runs:
+        if isinstance(run, ImageRun):
+            if insert_inline_image(text, run, (block_tag,)):
+                continue
+            run = TextRun(run.alt)
         tags = [block_tag]
         emphasis = _emphasis_tag(run)
         if emphasis is not None:

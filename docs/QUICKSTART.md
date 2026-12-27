@@ -336,4 +336,7 @@ See also:
   `ResizableSideOverlay`: right-edge panel `place()`d over its parent (title, close "×", drag grip for the
   width); `ZoomableDocText`: read-only themed doc view with Ctrl+wheel zoom; `configure_doc_text_theme`:
   the one theme-to-doc-style mapping (no hex values in consumers).
+  `ImageRun(alt, render)`: a picture in a text line for `insert_runs`, e.g. a formula. `render(em_px, color_hex)`
+  returns an `InlineImage` (PNG, size, depth below the baseline) or `None` and should cache, because it runs
+  again after theme, size and width changes.
 - Laufkern (shortcut reachability verification): docstrings in `src/bw_gui/laufkern/`

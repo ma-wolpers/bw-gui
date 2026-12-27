@@ -194,6 +194,7 @@ re-exports the moved names, so import paths stay stable:
 | `runtime/screen_placement.py` | Tk side of placement (`get_monitor_info`, `new_overlay_window` = hidden-until-placed overlays, `place_overlay_now`); see `SCREEN_PLACEMENT_CONTRACT.md` |
 | `testing/line_limits.py` | 300-executable-line check shared by all repos (counting rule, data-only marker, exception section) |
 | `runtime/idle_render.py` | `IdleRenderScheduler`: change-driven rendering, one render per idle cycle, cancelled with its owner |
+| `widgets/doc_inline_images.py` | pictures in doc text lines (`ImageRun`): baseline alignment, redraw on theme/size/width; the app draws, bw-gui places |
 | `widgets/canvas_item_pool.py` | `CanvasItemPool`: reusable canvas items that send Tk only differences |
 | `widgets/canvas_shapes.py` | rounded rectangles (`rounded_rect_points`, `create_rounded_rectangle`) |
 | `widgets/card_board/` | `CardBoard` (`_board.py`), Tk-free model/layout/navigation (`_model.py`, `_layout.py`, `_navigation.py`), renderer and inline text editor; see `CARD_BOARD_CONTRACT.md` |

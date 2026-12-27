@@ -3,6 +3,7 @@
 from .check_list import CheckList
 from .collapsible_section import CollapsibleSection
 from .count_box import CountBox
+from .doc_inline_images import ImageRun, InlineImage
 from .doc_text_events import CodeBlockEvent, DocEvent, HeadingEvent, ListItemEvent, ParagraphEvent, TextRun, html_to_events
 from .doc_text_view import configure_doc_text_tags, configure_doc_text_theme, insert_runs, render_events_into_text
 from .flow_frame import FlowFrame, compute_flow_layout
@@ -33,6 +34,8 @@ __all__ = [
     "GridSpanSegment",
     "HeadingEvent",
     "HoverTooltip",
+    "ImageRun",
+    "InlineImage",
     "LAYOUT_COLUMNS",
     "LAYOUT_STACK",
     "LAYOUT_TABS",
