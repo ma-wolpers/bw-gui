@@ -217,6 +217,29 @@ def test_close_asks_every_built_module_and_a_no_keeps_everything():
             host.tk_root.destroy()
 
 
+def test_the_hub_closes_last_and_can_keep_the_window_open():
+    """``ModuleHost(on_close=...)`` runs after every module agreed; ``False`` keeps the window (invariant 7)."""
+    asked: list[str] = []
+    answer = {"value": False}
+
+    def hub_close():
+        asked.append("hub")
+        return answer["value"]
+
+    host = _new_host(("a", "Modul A", lambda: NotesApp("A")), on_close=hub_close)
+    try:
+        (a,) = _shown(host, "a")
+        a.veto_close = True
+        assert host.close() is False and asked == []  # a module said no: the hub is not asked
+        a.veto_close = False
+        assert host.close() is False and asked == ["hub"]  # the hub said no
+        answer["value"] = None
+        assert host.close() is True and asked == ["hub", "hub"]
+    finally:
+        if _alive(host.tk_root):
+            host.tk_root.destroy()
+
+
 def test_first_no_stops_asking(host):
     a, b = _shown(host, "a", "b")
     a.veto_close = True

@@ -94,6 +94,7 @@ class ModuleHost(TkRootHost):
         on_theme_changed: Callable[[str], None] | None = None,
         appearance: Mapping[str, object] | None = None,
         on_open_settings: Callable[[], None] | None = None,
+        on_close: Callable[[], bool | None] | None = None,
     ) -> None:
         """Create the root, shell, menu bar, module bar, module area and the host's switch keys.
 
@@ -112,9 +113,14 @@ class ModuleHost(TkRootHost):
                              text font, reduce motion (``APPEARANCE_SETTINGS_CONTRACT.md``).
             on_open_settings: Opens the hub's own settings dialog; the Datei menu then offers
                              "<product>-Einstellungen" next to the active module's "Einstellungen".
+            on_close:        The hub's own close step, like ``BwBaseWindow(on_close=...)``: called
+                             once every built module agreed (invariant 7), before the window is
+                             destroyed, e.g. to ``flush`` its ``geometry_memory``. ``False`` keeps
+                             the window open; an exception aborts the close like a module's.
         """
         super().__init__()
         self._on_open_settings = on_open_settings
+        self._on_hub_close = on_close
         if appearance is not None:
             from bw_gui.dialogs.appearance_settings import (
                 apply_appearance_values,
@@ -364,8 +370,8 @@ class ModuleHost(TkRootHost):
         slot.state = SLOT_FAILED
 
     def _modules_agree_to_close(self) -> bool:
-        """Ask every built module in order; the first "no" cancels the close (invariant 7)."""
+        """Ask every built module in order, then the hub; the first "no" cancels the close (invariant 7)."""
         for slot in self.slots.values():
             if slot.state == SLOT_BUILT and slot.on_close is not None and slot.on_close() is False:
                 return False
-        return True
+        return self._on_hub_close is None or self._on_hub_close() is not False

@@ -30,7 +30,6 @@ from bw_gui.theming._theme_manager import get_theme
 
 from ._settings_spec import SettingsFieldSpec, SettingsSectionSpec
 from .text_font_settings import (
-    DEFAULT_TEXT_FONT_FAMILY_LABEL,
     TEXT_FONT_FAMILY_KEY,
     TEXT_FONT_SIZE_KEY,
     apply_text_font_settings,
@@ -85,22 +84,20 @@ def _theme_label(key: str) -> str:
 def appearance_settings_fields(
     *,
     default_theme: str = DEFAULT_THEME,
-    font_family_label: str = DEFAULT_TEXT_FONT_FAMILY_LABEL,
 ) -> tuple[SettingsFieldSpec, ...]:
     """The fields of the section in their fixed order (theme, intensity, scaling, font, motion, geometry).
 
     Args:
         default_theme: The app's own start theme (Blattwerk: ``slate_indigo``); used as
             the field default, so „Alle Standard“ returns to it. Unknown keys mean
-            bw-gui's ``DEFAULT_THEME``.
-        font_family_label: Label of the text font family field (an app may name it after
-            its main text field, e.g. „Editor-Schrift“).
+            bw-gui's ``DEFAULT_THEME``. The only thing an app chooses: labels and
+            choices are the same in every program (one section everywhere).
 
     Returns:
         The seven ``SettingsFieldSpec`` objects; keys see :data:`APPEARANCE_KEYS`.
     """
     theme_default = default_theme if default_theme in THEME_ORDER else DEFAULT_THEME
-    family_field, size_field = text_font_settings_fields(family_label=font_family_label)
+    family_field, size_field = text_font_settings_fields()
     return (
         SettingsFieldSpec(
             key=THEME_KEY, label="Theme", field_type="enum", default=theme_default,
@@ -132,7 +129,6 @@ def appearance_settings_section(
     *,
     embedded: bool,
     default_theme: str = DEFAULT_THEME,
-    font_family_label: str = DEFAULT_TEXT_FONT_FAMILY_LABEL,
 ) -> SettingsSectionSpec | None:
     """The section „Darstellung“ for a settings dialog, or ``None`` when embedded.
 
@@ -141,14 +137,13 @@ def appearance_settings_section(
             here belongs to the whole window and the host decides it
             (``MODULE_HOST_CONTRACT.md``, invariant 5), so the app shows no section.
         default_theme: See :func:`appearance_settings_fields`.
-        font_family_label: See :func:`appearance_settings_fields`.
     """
     if embedded:
         return None
     return SettingsSectionSpec(
         key=APPEARANCE_SECTION_KEY,
         label=APPEARANCE_SECTION_LABEL,
-        fields=appearance_settings_fields(default_theme=default_theme, font_family_label=font_family_label),
+        fields=appearance_settings_fields(default_theme=default_theme),
     )
 
 

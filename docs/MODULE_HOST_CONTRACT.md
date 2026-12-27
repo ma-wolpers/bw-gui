@@ -75,8 +75,9 @@ answers one of them.
 6. **Settings.** Each app keeps its own settings files and dialogs, without the
    window-wide fields of invariant 5 when embedded.
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in
-   module order. The first "no" cancels the whole close; nothing is destroyed before
-   all modules agreed.
+   module order, then the hub's own `ModuleHost(on_close=...)` (e.g. to store the window
+   size). The first "no" cancels the whole close; nothing is destroyed before all of
+   them agreed.
 8. **Menus.** The menu bar shows the active module's sections plus the host's shared
    entries (Datei: "Einstellungen" of the active module, "Beenden" of the host; Ansicht:
    theme radios of the host). The title is "Schulpilot – <Modul>".

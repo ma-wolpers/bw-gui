@@ -73,7 +73,7 @@ The flow:
   is enabled and visible.
 - `start_tracking()` stores the geometry after resizing or moving the window, debounced to
   450 ms.
-- `flush()` stores it right away, for the app's `on_close`.
+- `flush()` stores it right away, for the app's `on_close` (a hub: `ModuleHost(on_close=...)`).
 - When the setting is off, the stored geometry is forgotten.
 
 `BwBaseWindow.geometry_memory(...)` and `ModuleHost.geometry_memory(...)` create the
