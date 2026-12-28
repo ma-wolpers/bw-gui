@@ -41,6 +41,18 @@ from .appearance_settings import (
 	appearance_settings_section,
 	normalize_appearance_settings,
 )
+from .retention_dialog import RetentionDecision, RetentionDialogService, RetentionItem
+from .retention_settings import (
+	RETENTION_GRACE_WEEKS_KEY,
+	RETENTION_KEYS,
+	RETENTION_NOTICE_DAYS_KEY,
+	RETENTION_REMAINDER_KEY,
+	RETENTION_REMAINDERS,
+	RETENTION_SECTION_KEY,
+	RETENTION_SECTION_LABEL,
+	RETENTION_YEAR_END_KEY,
+	retention_settings_section,
+)
 from .text_font_settings import (
 	DEFAULT_TEXT_FONT_FAMILY_LABEL,
 	DEFAULT_TEXT_FONT_SIZE_LABEL,
@@ -81,6 +93,18 @@ __all__ = [
 	"appearance_settings_fields",
 	"appearance_settings_section",
 	"normalize_appearance_settings",
+	"RETENTION_GRACE_WEEKS_KEY",
+	"RETENTION_KEYS",
+	"RETENTION_NOTICE_DAYS_KEY",
+	"RETENTION_REMAINDER_KEY",
+	"RETENTION_REMAINDERS",
+	"RETENTION_SECTION_KEY",
+	"RETENTION_SECTION_LABEL",
+	"RETENTION_YEAR_END_KEY",
+	"RetentionDecision",
+	"RetentionDialogService",
+	"RetentionItem",
+	"retention_settings_section",
 	"DEFAULT_TEXT_FONT_FAMILY_LABEL",
 	"DEFAULT_TEXT_FONT_SIZE_LABEL",
 	"TEXT_FONT_FAMILY_KEY",

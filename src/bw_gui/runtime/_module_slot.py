@@ -20,7 +20,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator, Protocol
+from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
 
 from ._tk_identity import existing_runtime
 
@@ -40,6 +40,7 @@ class ModuleHostLike(Protocol):
     tk_root: Any
     active_key: str | None
     theme_key: str
+    retention_settings: Callable[[], Mapping[str, object]] | None
 
     def close(self) -> bool:
         """Close the whole window after asking every built module."""

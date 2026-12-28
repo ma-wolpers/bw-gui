@@ -95,6 +95,7 @@ class ModuleHost(TkRootHost):
         appearance: Mapping[str, object] | None = None,
         on_open_settings: Callable[[], None] | None = None,
         on_close: Callable[[], bool | None] | None = None,
+        retention_settings: Callable[[], Mapping[str, object]] | None = None,
     ) -> None:
         """Create the root, shell, menu bar, module bar, module area and the host's switch keys.
 
@@ -117,10 +118,14 @@ class ModuleHost(TkRootHost):
                              once every built module agreed (invariant 7), before the window is
                              destroyed, e.g. to ``flush`` its ``geometry_memory``. ``False`` keeps
                              the window open; an exception aborts the close like a module's.
+            retention_settings: Returns the hub's stored values of the section „Löschfristen“; they
+                             then count for every module (``RETENTION_CONTRACT.md``, invariant 6).
+                             ``None`` leaves the setting to the modules.
         """
         super().__init__()
         self._on_open_settings = on_open_settings
         self._on_hub_close = on_close
+        self.retention_settings = retention_settings
         if appearance is not None:
             from bw_gui.dialogs.appearance_settings import (
                 apply_appearance_values,

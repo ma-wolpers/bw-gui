@@ -243,6 +243,22 @@ class BwBaseWindow(TkRootHost):
         """
         return self._module_slot is not None
 
+    @property
+    def owns_retention_settings(self) -> bool:
+        """Whether this window shows the section „Löschfristen“ itself (``RETENTION_CONTRACT.md``).
+
+        False only inside a ``ModuleHost`` that decides it for all modules.
+        """
+        return self._module_slot is None or self._module_slot.host.retention_settings is None
+
+    def effective_retention_settings(self, own: Mapping[str, object]) -> Mapping[str, object]:
+        """The values that count now: the hub's where it decides, otherwise the app's *own*.
+
+        Args:
+            own: The app's stored raw values.
+        """
+        return own if self.owns_retention_settings else self._module_slot.host.retention_settings()
+
     def apply_text_font_settings(self, raw) -> tuple[str, int]:
         """Apply the app's stored or dialog text field font (``BwTextFont``) to the window.
 

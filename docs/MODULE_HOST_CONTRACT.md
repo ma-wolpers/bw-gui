@@ -73,7 +73,9 @@ answers one of them.
    derive from it; the invariant-11 guard catches every own value embedded,
    `bw_gui_style_overrides` standalone.
 6. **Settings.** Each app keeps its own settings files and dialogs, without the
-   window-wide fields of invariant 5 when embedded.
+   window-wide fields of invariant 5 when embedded. The section „Löschfristen“ moves to
+   the hub as soon as it passes `ModuleHost(retention_settings=…)`
+   (`RETENTION_CONTRACT.md`, invariant 6).
 7. **Closing.** On window close the host asks every *built* module's `on_close`, in
    module order, then the hub's own `ModuleHost(on_close=...)` (e.g. to store the window
    size). The first "no" cancels the whole close; nothing is destroyed before all of
