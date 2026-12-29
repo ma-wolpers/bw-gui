@@ -40,6 +40,33 @@ bar.refresh()
 - `on_menu(slot_key, point)` is the right click, `None` as key beside the tiles.
 - `side` turns the bar into a column or a row, the program packs it. Without room for all tiles it wraps (`FlowFrame`).
 
+## Drawers
+
+```python
+bar = ToolBar(page, model, face=picture_of, on_use=use_tool,
+              fill=fill_drawer, pin_area=area_below_page, on_pin=lambda _slot: store(model.memory))
+```
+
+**Opening.** A click on a slot whose face is a `CHOICE` uses it and opens the drawer; if the drawer was open already it closes, because the user has just picked the face. A click on a slot without items only opens or closes. A slot whose face is a command (undo) only acts; its drawer opens by hovering or by `open_drawer(slot_key)`, e.g. for a right click. Hovering opens when the pointer has rested for 250 ms: crossing the bar opens nothing. Hovering is never the only way.
+
+**Closing.** At most one floating drawer is open. It closes
+
+- when a `CHOICE` in it is used, before `on_use` runs. Commands and ticks leave it open: "larger" is clicked several times;
+- on Escape through `close_topmost` (it is a `NON_MODAL_POPUP`, so shortcuts keep working while it is open: `blocking(include_menus=True)` does not count it);
+- on a click elsewhere. A click the page uses up (`HANDLED`) never reaches the bar, so the page calls `close_drawer()` there;
+- when the pointer was inside and has been away for about a third of a second;
+- when the window is left or minimised, when its slot goes, and with the bar.
+
+After it closed under a resting pointer, hovering opens it again only once the pointer has left the tile.
+
+**Focus.** The drawer never takes the keyboard focus. Only a click into a field of the program's content does; then leaving with the pointer closes nothing, and closing gives the focus back to where it was.
+
+**Names.** A line below the tiles (pinned: beside them) says what the pointer is on, with its key. No tooltips: they would cover the neighbours.
+
+**Own content.** `fill(slot_key, area, pinned)` puts widgets into an empty frame, for slots with `own_content`. It runs at each opening and at `refill(slot_key)`, which the program calls when the content changed. The widgets act for themselves; the bar reports nothing for them.
+
+**Pinned.** The needle moves the drawer into `pin_area`, an empty frame of the program, usually below the page; pinning another one replaces it. It is no overlay: Escape, a chosen tool and another window leave it open. `on_pin(slot_key | None)` says that `model.memory` has changed. Without `pin_area` there is no needle.
+
 ## Guard
 
-`tests/test_tool_bar_model.py` (model), `tests/test_tool_bar_tk.py` (bar).
+`tests/test_tool_bar_model.py` (model), `tests/test_tool_bar_tk.py` (bar), `tests/test_tool_bar_drawers_tk.py` (drawers).

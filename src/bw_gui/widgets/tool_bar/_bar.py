@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import tkinter as tk
 from collections.abc import Callable
 from typing import Any, Literal, get_args
 
 from bw_gui.contracts.events import EventResult
 from bw_gui.contracts.pointer import Button, ClickEvent
-from bw_gui.contracts.screen_geometry import Point
+from bw_gui.contracts.screen_geometry import Point, Side
 from bw_gui.contracts.tool_bar import ToolBarModel, ToolSlot
 from bw_gui.runtime import widgets
 from bw_gui.runtime.pointer import bind_click
@@ -16,14 +15,22 @@ from bw_gui.theming._theme_listeners import register_theme_listener
 
 from ..flow_frame import FlowFrame
 from ..hover_tooltip import HoverTooltip
+from ._drawer_body import Fill
+from ._drawers import Drawers
 from ._tile import Tile, TileFace
-from ._tools import Tools, item_label
+from ._tools import Tools, is_alive, item_label
 
 __all__ = ["BarSide", "ToolBar"]
 
 BarSide = Literal["right", "left", "bottom"]
 """Which edge of the page the bar stands at; the program packs it there."""
 
+_DRAWER_SIDES: dict[str, tuple[Side, ...]] = {
+    "right": (Side.LEFT, Side.RIGHT),
+    "left": (Side.RIGHT, Side.LEFT),
+    "bottom": (Side.ABOVE, Side.BELOW),
+}
+"""A drawer opens away from the edge its bar stands at, over the page."""
 _GAP_PX = 2
 _LINE_ROOM_PX = 7
 
@@ -42,6 +49,9 @@ class ToolBar(widgets.Frame):
         face: Callable[[str], TileFace],
         on_use: Callable[[str], object],
         on_menu: Callable[[str | None, Point], object] | None = None,
+        fill: Fill | None = None,
+        pin_area: Any | None = None,
+        on_pin: Callable[[str | None], object] | None = None,
         side: BarSide = "right",
         face_size: tuple[int, int] | None = None,
         **frame_kwargs: Any,
@@ -59,6 +69,12 @@ class ToolBar(widgets.Frame):
                 previous choice comes back and the exception goes to Tk.
             on_menu: Right click: the slot's key (``None`` beside the tiles) and the place on the
                 screen. ``None``: a right click does nothing.
+            fill: ``fill(slot_key, area, pinned)`` puts the program's own widgets into the empty
+                ``area`` of a drawer, for slots with ``own_content``. Asked at each opening and by
+                :meth:`refill`. The widgets act for themselves; :meth:`close_drawer` closes it.
+            pin_area: An empty ``Frame`` of the program, usually below the page, for the drawer the
+                user pins. It takes no height while nothing is pinned. ``None``: no needle.
+            on_pin: The user pinned the drawer of this slot, or let it go (``None``).
             side: Edge of the page the bar stands at: a column at the right or left, a row at the bottom.
             face_size: Area of a tile's picture in pixels; ``None`` = 30 x 22 at 96 DPI.
             **frame_kwargs: Further ``ttk.Frame`` options (``style``, ``padding``...).
@@ -70,6 +86,9 @@ class ToolBar(widgets.Frame):
         self._built: tuple[BarSide, tuple[ToolSlot, ...]] | None = None
         self._flow: FlowFrame | None = None
         self._tiles: dict[str, Tile] = {}
+        self._drawers = Drawers(
+            self, self._tools, fill=fill, pin_area=pin_area, on_pin=on_pin, sides=lambda: _DRAWER_SIDES[self._side]
+        )
         self._watch_menu(self, None)
         register_theme_listener(self._on_theme, owner=self)
         self.refresh()
@@ -97,9 +116,34 @@ class ToolBar(widgets.Frame):
         """The tile of a slot that is shown (for tests, and to open something beside it)."""
         return self._tiles[slot_key]
 
+    @property
+    def open_drawer_slot(self) -> str | None:
+        """Slot whose floating drawer is open, or ``None``. The pinned one is ``model.pinned``."""
+        return self._drawers.open_slot
+
+    def open_drawer(self, slot_key: str) -> None:
+        """Open the drawer of a slot, e.g. for a right click on a command that has one.
+
+        Does nothing if it is pinned.
+
+        Raises:
+            KeyError: The slot is not on the bar.
+            ValueError: It has no drawer.
+        """
+        self._drawers.open(slot_key)
+
+    def close_drawer(self) -> None:
+        """Close the floating drawer, if one is open. Call it where the page uses up a click
+        (``HANDLED``): the bar never sees such a click."""
+        self._drawers.close()
+
+    def refill(self, slot_key: str) -> None:
+        """The program's own content of this drawer changed: ask ``fill`` again, if the drawer is open."""
+        self._drawers.refill(slot_key)
+
     def refresh(self) -> None:
-        """Show the model as it is now. Calls nothing back; only what differs is drawn again."""
-        if not _is_alive(self):  # the program closed the bar while using a tool
+        """Show the model as it is now, also in the drawers. Calls nothing back; only what differs is drawn again."""
+        if not is_alive(self):  # the program closed the bar while using a tool
             return
         wanted = (self._side, self.model.slots)
         if wanted != self._built:
@@ -107,9 +151,11 @@ class ToolBar(widgets.Frame):
             self._built = wanted
         for slot_key, tile in self._tiles.items():
             self._tools.paint_slot(tile, slot_key)
+        self._drawers.refresh()
 
     def _build(self, slots: tuple[ToolSlot, ...]) -> None:
         """New tiles in the order of the slots, with a line before each one that starts a group."""
+        self._drawers.close()  # it stands beside a tile that goes
         if self._flow is not None:
             self._flow.destroy()
         vertical = self._side != "bottom"
@@ -125,14 +171,18 @@ class ToolBar(widgets.Frame):
             self._flow.add(tile)
             self._tiles[slot.key] = tile
             self._watch_menu(tile, slot.key)
-            if not slot.has_drawer:
+            if slot.has_drawer:
+                self._drawers.watch(tile, slot.key)
+            else:
                 HoverTooltip(tile, "", text_provider=lambda key=slot.key: self._tip(key))
 
     def _on_click(self, slot_key: str) -> None:
-        """A click on a slot uses what it shows."""
-        item = self.model.face(slot_key)
-        if item is not None:
-            self._tools.use(item.key)
+        """A click on a slot uses what it shows, and may open its drawer."""
+        slot = self.model.slot(slot_key)
+        if slot.has_drawer:
+            self._drawers.click(slot_key)
+        elif slot.items:
+            self._tools.use(slot.items[0].key)
 
     def _tip(self, slot_key: str) -> str:
         """Name and key of the slot's only item."""
@@ -155,6 +205,7 @@ class ToolBar(widgets.Frame):
         """Draw every tile in the colours of the new theme."""
         for tile in self._tiles.values():
             tile.repaint()
+        self._drawers.repaint()
         self.refresh()
 
 
@@ -163,14 +214,6 @@ def _checked(side: BarSide) -> BarSide:
     if side not in get_args(BarSide):
         raise ValueError(f"no side of a tool bar: {side!r}")
     return side
-
-
-def _is_alive(widget: Any) -> bool:
-    """Whether the widget still exists; its whole interpreter may be gone as well."""
-    try:
-        return bool(widget.winfo_exists())
-    except tk.TclError:
-        return False
 
 
 def _line(flow: FlowFrame, tile: Tile, vertical: bool) -> widgets.Frame:

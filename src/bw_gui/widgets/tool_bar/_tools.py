@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tkinter as tk
 from collections.abc import Callable
 from contextlib import suppress
 from typing import Any
@@ -11,7 +12,7 @@ from bw_gui.theming._icons import density_for_widget
 
 from ._tile import DRAWER_MARK, Tile, TileFace
 
-__all__ = ["Tools", "item_label"]
+__all__ = ["Tools", "is_alive", "item_label"]
 
 FACE_SIZE = (30, 22)
 """Area of a tile's picture at 96 DPI."""
@@ -20,6 +21,14 @@ FACE_SIZE = (30, 22)
 def item_label(item: ToolItem) -> str:
     """Name and key as the user reads them, e.g. "Falsch (f)"."""
     return f"{item.name} ({item.shortcut})" if item.shortcut else item.name
+
+
+def is_alive(widget: Any) -> bool:
+    """Whether the widget still exists; its whole interpreter may be gone as well."""
+    try:
+        return bool(widget.winfo_exists())
+    except tk.TclError:
+        return False
 
 
 class Tools:
