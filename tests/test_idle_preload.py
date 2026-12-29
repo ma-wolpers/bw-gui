@@ -11,6 +11,7 @@ import pytest
 
 from bw_gui.runtime import idle_preload, pending_preloads, preload_when_idle
 from bw_gui.runtime._tk_identity import existing_runtime
+from bw_gui.testing.tk_root import create_tk_root
 
 _KEYS = count()
 
@@ -111,7 +112,7 @@ def test_unknown_idle_time_falls_back_to_a_plain_delay(_shared_tk_root, idle, mo
 
 
 def test_destroying_the_root_drops_queue_and_timer(idle):
-    root = tk.Tk()
+    root = create_tk_root()
     root.withdraw()
     idle["ms"] = 0  # never idle: the task stays queued
     preload_when_idle(root, "stays", lambda: None)
