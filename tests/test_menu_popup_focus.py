@@ -45,7 +45,7 @@ def test_popup_with_only_disabled_rows_takes_focus(bar):
         menu.open_popup(anchor, (MenuItem(type="disabled", label="Nur ein Hinweis"),), 0, "extras")
         popup = menu.open_popups[0]
         assert focused[-1] is popup
-        assert menu._is_menu_managed(focused[-1])  # the watchdog would keep it open
+        assert menu._popups.contains(focused[-1])  # the watchdog would keep it open
 
 
 def test_escape_from_outside_goes_one_level_back_like_escape_inside(bar):

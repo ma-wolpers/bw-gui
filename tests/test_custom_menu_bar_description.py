@@ -1,5 +1,5 @@
 from bw_gui.menu import MenuItem
-from bw_gui.menu.custom_menu_bar import _is_description_slot_replaceable
+from bw_gui.menu._menu_popups import _is_description_slot_replaceable
 
 
 class _FakeDescriptionFlyout:

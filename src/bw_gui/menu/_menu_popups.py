@@ -1,26 +1,24 @@
-"""Popup building and keyboard navigation for ``CustomMenuBar`` (private mixin).
+"""``MenuPopupStack``: the open popups of one menu, what their rows do and their keyboard.
 
-Split out of ``custom_menu_bar`` (file-size rule); method bodies are unchanged. The
-mixin relies on the state that ``CustomMenuBar.__init__`` sets up (``root``,
-``theme_key``, ``_popup_stack``, ...).
+Private to bw-gui. ``CustomMenuBar`` owns one; it knows neither strip nor buttons nor Alt
+letters, only the popups themselves. Closing on a click or focus elsewhere is
+``MenuFocusWatch``, which each stack owns in turn; what rows look like is ``_menu_rows``.
 """
 
 from __future__ import annotations
 
 from typing import Callable
 import tkinter as tk
-from tkinter import font as tkfont
 
 from bw_gui.contracts.screen_geometry import Side, Size
 from bw_gui.runtime.screen_placement import new_overlay_window, place_overlay_now, widget_rect
 from bw_gui.theming._theme_manager import get_theme
 
-from ._menu_mnemonics import collect_mnemonics, mnemonic_row_texts
-from ._toggle_glyphs import glyph_image, glyph_row_pady, is_binary, menu_item_command, text_prefix
+from ._menu_focus import MenuFocusWatch
+from ._menu_mnemonics import collect_mnemonics
+from ._menu_rows import build_rows, highlight_row, recolor_rows
+from ._toggle_glyphs import menu_item_command
 from .menu_types import MenuItem
-
-_ROW_FONT = ("Segoe UI", 9)
-"""Font of every popup row; also measured for the mnemonic column, so both stay in sync."""
 
 
 def _is_description_slot_replaceable(popup_stack: list, target_level: int) -> bool:
@@ -36,15 +34,129 @@ def _is_description_slot_replaceable(popup_stack: list, target_level: int) -> bo
     return bool(getattr(popup_stack[target_level], "_bw_menu_description_flyout", False))
 
 
-class _MenuPopupsMixin:
-    """Popups, rows, description flyouts and keyboard navigation of the menu bar."""
+class MenuPopupStack:
+    """The popups of one menu: level 0, submenus and description flyouts, in opening order.
 
-    def open_popup(
+    The index in the stack is the level. Everything that moves the focus between popups runs
+    with ``watch`` suspended, so the menu never takes its own steps for a click elsewhere.
+    """
+
+    def __init__(
+        self,
+        root: tk.Misc,
+        *,
+        theme_key: Callable[[], str],
+        area: Callable[[], tk.Misc | None] = lambda: None,
+        on_all_closed: Callable[[], None] = lambda: None,
+    ) -> None:
+        """Create an empty stack; ``watch.start()`` begins to watch for clicks elsewhere.
+
+        Args:
+            root: The window the popups belong to.
+            theme_key: Asked whenever something is coloured, so the owner's key stays the only one.
+            area: A widget outside the popups that still counts as the menu (the bar's strip).
+            on_all_closed: Called after :meth:`close_all`, also if nothing was open.
+        """
+        self.root = root
+        self._theme_key = theme_key
+        self._area = area
+        self._on_all_closed = on_all_closed
+        self._popups: list[tk.Toplevel] = []
+        self.watch = MenuFocusWatch(
+            root, is_open=lambda: bool(self._popups), contains=self.contains, close=self.close_all
+        )
+
+    @property
+    def popups(self) -> tuple[tk.Toplevel, ...]:
+        """The open popups from the outermost to the deepest level (a copy)."""
+        return tuple(self._popups)
+
+    def contains(self, widget: tk.Misc | None) -> bool:
+        """Return whether *widget* lies in an open popup or in the owner's ``area``.
+
+        Walks the widget hierarchy upwards; ``None`` and unknown widgets are outside.
+        """
+        if widget is None:
+            return False
+        area = self._area()
+        roots = [area] if area is not None and area.winfo_exists() else []
+        roots.extend(popup for popup in self._popups if popup.winfo_exists())
+        current = widget
+        while current is not None:
+            if any(current == root for root in roots):
+                return True
+            parent_name = current.winfo_parent()
+            if not parent_name:
+                break
+            try:
+                current = current._nametowidget(parent_name)
+            except Exception:
+                break
+        return False
+
+    def close_all(self) -> None:
+        """Close every popup and tell the owner."""
+        self.close_from(0)
+        self._on_all_closed()
+
+    def close_from(self, level: int) -> None:
+        """Close all submenus deeper than ``level``.
+
+        Level 0 means the top-level popup from a strip button. Level 1 is the
+        first submenu, and so on. Closing level N destroys levels N, N+1, ...
+
+        If anything will actually be destroyed, keyboard focus is reclaimed
+        for ``root`` *first*: whichever popup here currently holds keyboard
+        focus (see ``open``'s ``focus_set()``) is destroyed below, and
+        destroying a Toplevel that still holds keyboard focus is unsafe on
+        Windows -- it can leave the *whole application's* keyboard input
+        stuck (no editor cursor, no typing anywhere) until the user switches
+        window focus away and back. This single chokepoint covers every
+        caller (mouse-click submenu replacement, `_on_menu_back_key`,
+        `close_all`, a hovered description flyout replacing a sibling)
+        without each needing to reason about it separately. A caller that
+        wants focus to land somewhere more specific afterward (the parent
+        popup on Left/Escape, a freshly built popup at the end of
+        `open`) sets that itself right after calling this.
+
+        Args:
+            level: The popup depth to close from (inclusive). Popups below this
+                level are preserved.
+        """
+        stack = list(self._popups)
+        if len(stack) > level:
+            try:
+                self.root.focus_set()
+            except tk.TclError:
+                pass
+        while len(stack) > level:
+            popup = stack.pop()
+            try:
+                if popup.winfo_exists():
+                    popup.destroy()
+            except tk.TclError:
+                pass
+        self._popups = stack
+
+    def refresh_theme(self) -> None:
+        """Re-color all open popup frames without closing or rebuilding them."""
+        theme = get_theme(self._theme_key())
+        for popup in list(self._popups):
+            try:
+                if not popup.winfo_exists():
+                    continue
+                popup.configure(bg=theme["border"])
+                body = getattr(popup, "_bw_menu_body", None)
+                if body is not None and body.winfo_exists():
+                    recolor_rows(body, theme)
+            except tk.TclError:
+                continue
+
+    def open(
         self,
         anchor_widget: tk.Widget,
         items: tuple[MenuItem, ...],
-        level: int,
-        top_key: str,
+        level: int = 0,
         *,
         description_flyout: bool = False,
     ) -> None:
@@ -63,7 +175,7 @@ class _MenuPopupsMixin:
         opening. Only a description flyout (``description_flyout=True``, see
         ``_show_item_description``) is non-interactive and never takes focus.
 
-        Runs under ``_focus_watchdog_suspended`` — see its docstring: closing a
+        Runs with ``watch`` suspended (``MenuFocusWatch.suspended``): closing a
         previous popup here to make room, then focusing the new one, is exactly
         the kind of internal focus juggling the click-away watchdog must not
         mistake for the user clicking elsewhere.
@@ -72,26 +184,23 @@ class _MenuPopupsMixin:
             anchor_widget: Widget to anchor the popup position to.
             items: The items to render in this popup.
             level: Depth in the popup stack (0 = top-level from strip button).
-            top_key: The ``definition.key`` of the originating strip button.
-                Used to keep the correct strip button highlighted.
             description_flyout: True only for the hover description flyout; tags
                 the popup (``_bw_menu_description_flyout``) and keeps it focus-free.
         """
-        with self._focus_watchdog_suspended():
-            self._open_popup_impl(anchor_widget, items, level, top_key, description_flyout)
+        with self.watch.suspended():
+            self._open(anchor_widget, items, level, description_flyout)
 
-    def _open_popup_impl(
+    def _open(
         self,
         anchor_widget: tk.Widget,
         items: tuple[MenuItem, ...],
         level: int,
-        top_key: str,
         description_flyout: bool,
     ) -> None:
-        """The actual body of ``open_popup``, run inside its watchdog-suspended block."""
-        self.close_popups_from_level(level)
+        """The actual body of :meth:`open`, run while ``watch`` is suspended."""
+        self.close_from(level)
 
-        theme = get_theme(self.theme_key)
+        theme = get_theme(self._theme_key())
         popup = new_overlay_window(self.root)
         setattr(popup, "_bw_menu_popup", True)
         setattr(popup, "_bw_menu_description_flyout", description_flyout)
@@ -113,121 +222,51 @@ class _MenuPopupsMixin:
         setattr(popup, "_bw_menu_body", body)
         setattr(popup, "_bw_menu_scroll_host", scroll_host)
 
-        navigable_rows: list[tuple[tk.Widget, MenuItem]] = []
         # Validates the whole subtree (duplicates, invalid letters) before any row exists.
         mnemonics = collect_mnemonics(items)
-        text_rows: list[tuple[tk.Label, str, str | None, int]] = []
+        navigable_rows = build_rows(body, items, theme)
+        for index, (row, item) in enumerate(navigable_rows):
+            self._bind_row(popup, row, item, index, level)
 
-        for item in items:
-            if item.type == "separator":
-                separator = tk.Frame(body, height=1, bg=theme["border"], bd=0, highlightthickness=0)
-                setattr(separator, "_bw_menu_separator", True)
-                separator.pack(fill="x", padx=8, pady=4)
-                continue
-
-            if item.type == "description":
-                description_label = tk.Label(
-                    body,
-                    text=item.label,
-                    anchor="w",
-                    justify="left",
-                    bg=theme["bg_surface"],
-                    fg=theme["fg_muted"],
-                    padx=10,
-                    pady=6,
-                    wraplength=280,
-                    font=_ROW_FONT,
-                )
-                setattr(description_label, "_bw_menu_row", True)
-                setattr(description_label, "_bw_menu_base_fg", theme["fg_muted"])
-                description_label.pack(fill="x")
-                continue
-
-            fg = theme["fg_muted"] if item.type == "disabled" else theme["fg_primary"]
-            prefix = ""
-            suffix = ""
-            if item.type == "radio":
-                prefix = "● " if item.checked else "○ "
-            glyph = glyph_image(body, item.type, item.checked, item.mixed) if is_binary(item) else None
-            prefix = text_prefix(item.type, item.checked, item.mixed) if is_binary(item) and glyph is None else prefix
-            if item.type == "submenu":
-                suffix = "   ›"  # "▸" is missing from Segoe UI (tiny fallback font); "›" is not
-
-            row = tk.Label(
-                body,
-                text=f"{prefix}{item.label}{suffix}",
-                image=glyph or "", compound="left", anchor="w",
-                justify="left",
-                bg=theme["bg_surface"],
-                fg=fg,
-                padx=10,
-                pady=glyph_row_pady(body, glyph, base_pady=6, font=_ROW_FONT),
-                font=_ROW_FONT,
-            )
-            setattr(row, "_bw_menu_row", True)
-            setattr(row, "_bw_menu_base_fg", fg)
-            row.pack(fill="x")
-            text_rows.append((row, f"{prefix}{item.label}{suffix}", item.mnemonic, glyph.width() if glyph else 0))
-
-            if item.type == "disabled":
-                continue
-
-            row_index = len(navigable_rows)
-            navigable_rows.append((row, item))
-
-            def _hover_on(_event, widget=row, popup_ref=popup, idx=row_index):
-                widget.configure(bg=theme["accent_soft"], fg=theme["fg_primary"])
-                setattr(popup_ref, "_bw_menu_active_index", idx)
-
-            def _hover_off(_event, widget=row, base_fg=fg):
-                widget.configure(bg=theme["bg_surface"], fg=base_fg)
-
-            row.bind("<Enter>", _hover_on)
-            row.bind("<Leave>", _hover_off)
-
-            if item.description:
-                row.bind(
-                    "<Enter>",
-                    lambda _event, r=row, desc=item.description, lvl=level, tk_=top_key: (
-                        self._show_item_description(r, desc, lvl, tk_)
-                    ),
-                    add="+",
-                )
-
-            if item.type == "submenu":
-                submenu_items = item.items
-                row.bind(
-                    "<Button-1>",
-                    lambda _event, parent=row, children=submenu_items: self.open_popup(parent, children, level + 1, top_key),
-                )
-            else:
-                row.bind("<Button-1>", lambda _event, cmd=menu_item_command(item): self._execute_menu_command(cmd))
-
-        self._apply_mnemonic_column(body, text_rows)
         setattr(popup, "_bw_menu_mnemonics", mnemonics)
         setattr(popup, "_bw_menu_navigable_rows", navigable_rows)
         setattr(popup, "_bw_menu_active_index", -1)
         setattr(popup, "_bw_menu_level", level)
-        setattr(popup, "_bw_menu_top_key", top_key)
 
-        # `popup` must already be on `_popup_stack` at its correct index before
         self._place_menu_popup(popup, anchor_widget, level)
 
+        # `popup` must already be in the stack at its correct index before
         # `_set_keyboard_active_index` runs below: highlighting row 0 may itself
         # trigger a description flyout (`_show_item_description`), which opens a
-        # *nested* popup one level deeper via a re-entrant `open_popup` call. That
-        # nested call relies on `_popup_stack[level]` already being this popup --
+        # *nested* popup one level deeper via a re-entrant `open` call. That
+        # nested call relies on `_popups[level]` already being this popup --
         # appending afterwards would let the deeper flyout land before it in the
         # stack, breaking the level == stack-index invariant every other method here
-        # (`close_popups_from_level`, `_is_menu_managed`, ...) relies on.
-        self._popup_stack.append(popup)
-        self._active_key = top_key
-        self._refresh_button_states()
+        # (`close_from`, `contains`, ...) relies on.
+        self._popups.append(popup)
 
         if not description_flyout:
             self._bind_popup_navigation(popup)
             popup.focus_set()
             self._set_keyboard_active_index(popup, 0)  # no-op without navigable rows
+
+    def _bind_row(self, popup: tk.Toplevel, row: tk.Widget, item: MenuItem, index: int, level: int) -> None:
+        """Let the mouse highlight, explain and run one pickable row of *popup*."""
+        theme = get_theme(self._theme_key())
+
+        def _hover_on(_event) -> None:
+            highlight_row(row, theme, True)
+            setattr(popup, "_bw_menu_active_index", index)
+
+        row.bind("<Enter>", _hover_on)
+        row.bind("<Leave>", lambda _event: highlight_row(row, theme, False))
+        if item.description:
+            row.bind("<Enter>", lambda _event: self._show_item_description(row, item.description, level), add="+")
+        if item.type == "submenu":
+            row.bind("<Button-1>", lambda _event: self.open(row, item.items, level + 1))
+        else:
+            command = menu_item_command(item)
+            row.bind("<Button-1>", lambda _event: self._execute_menu_command(command))
 
     def _bind_popup_navigation(self, popup: tk.Toplevel) -> None:
         """Bind the popup's keyboard navigation through a window binder on the popup.
@@ -286,16 +325,6 @@ class _MenuPopupsMixin:
                 allow_when_text_input=True,
             )
 
-    def _apply_mnemonic_column(self, body: tk.Widget, text_rows: list) -> None:
-        """Show each row's mnemonic right-aligned inside the row's own label (see ``mnemonic_row_texts``)."""
-        if not any(letter for _row, _text, letter, _extra in text_rows):
-            return
-        measure = tkfont.Font(root=body, font=_ROW_FONT).measure
-        texts = mnemonic_row_texts([(text, letter, extra) for _row, text, letter, extra in text_rows], measure)
-        for (row, _text, letter, _extra), text in zip(text_rows, texts):
-            if letter is not None:
-                row.configure(text=text)
-
     def _place_menu_popup(self, popup: tk.Toplevel, anchor_widget: tk.Widget, level: int) -> None:
         """Size the scroll host to its rows and position the popup on the anchor's monitor.
 
@@ -342,22 +371,18 @@ class _MenuPopupsMixin:
         if not rows:
             return
 
-        theme = get_theme(self.theme_key)
+        theme = get_theme(self._theme_key())
         previous_index = getattr(popup, "_bw_menu_active_index", -1)
         if 0 <= previous_index < len(rows):
-            previous_row, _previous_item = rows[previous_index]
-            base_fg = getattr(previous_row, "_bw_menu_base_fg", theme["fg_primary"])
-            previous_row.configure(bg=theme["bg_surface"], fg=base_fg)
+            highlight_row(rows[previous_index][0], theme, False)
 
         index = index % len(rows)
         row, item = rows[index]
-        row.configure(bg=theme["accent_soft"], fg=theme["fg_primary"])
+        highlight_row(row, theme, True)
         setattr(popup, "_bw_menu_active_index", index)
 
         if item.description:
-            level = getattr(popup, "_bw_menu_level", 0)
-            top_key = getattr(popup, "_bw_menu_top_key", "")
-            self._show_item_description(row, item.description, level, top_key)
+            self._show_item_description(row, item.description, getattr(popup, "_bw_menu_level", 0))
 
     def _move_keyboard_active_row(self, popup: tk.Toplevel, delta: int) -> None:
         """Moves the keyboard-highlighted row by ``delta`` (Up/Down), wrapping at the ends."""
@@ -377,9 +402,7 @@ class _MenuPopupsMixin:
             return
         row, item = rows[index]
         if item.type == "submenu":
-            level = getattr(popup, "_bw_menu_level", 0)
-            top_key = getattr(popup, "_bw_menu_top_key", "")
-            self.open_popup(row, item.items, level + 1, top_key)
+            self.open(row, item.items, getattr(popup, "_bw_menu_level", 0) + 1)
         else:
             self._execute_menu_command(menu_item_command(item))
 
@@ -394,21 +417,21 @@ class _MenuPopupsMixin:
         """Left/Escape closes back to the parent popup, or closes everything at the top level.
 
         ``popup`` currently holds keyboard focus (it just received the
-        Left/Escape key event); `close_popups_from_level` reclaims focus for
+        Left/Escape key event); `close_from` reclaims focus for
         `root` before destroying it (Windows destroy-while-focused hazard,
         see its docstring), so refocusing the parent popup afterward here is
         a normal, safe transfer between two still-live widgets. Runs under
-        `_focus_watchdog_suspended` for the same reason `open_popup` does.
+        `watch.suspended` for the same reason `open` does.
         """
-        with self._focus_watchdog_suspended():
+        with self.watch.suspended():
             level = getattr(popup, "_bw_menu_level", 0)
             if level <= 0:
-                self.close_all_popups()
+                self.close_all()
                 return
-            self.close_popups_from_level(level)
-            if self._popup_stack:
+            self.close_from(level)
+            if self._popups:
                 try:
-                    self._popup_stack[-1].focus_set()
+                    self._popups[-1].focus_set()
                 except tk.TclError:
                     pass
 
@@ -420,17 +443,15 @@ class _MenuPopupsMixin:
         """
         if getattr(popup, "_bw_menu_description_flyout", False):
             level = getattr(popup, "_bw_menu_level", 0)
-            popup = self._popup_stack[level - 1]
+            popup = self._popups[level - 1]
         self._on_menu_back_key(popup)
 
-    def _show_item_description(
-        self, anchor_row: tk.Widget, description: str, level: int, top_key: str
-    ) -> None:
+    def _show_item_description(self, anchor_row: tk.Widget, description: str, level: int) -> None:
         """Shows or replaces the non-interactive description flyout for a hovered row.
 
         Renders at ``level + 1`` — the same popup level a click-opened submenu of
         ``anchor_row`` would occupy — never as an extra level of its own. Reuses
-        ``open_popup`` itself (with a single synthetic ``type="description"`` item)
+        ``open`` itself (with a single synthetic ``type="description"`` item)
         so the flyout gets the exact same positioning, theming, and popup-stack
         lifecycle as every other popup level; ``description_flyout=True`` tags it
         (``_bw_menu_description_flyout``) at creation so later calls can tell it
@@ -439,46 +460,45 @@ class _MenuPopupsMixin:
         If a real submenu is already open at ``level + 1`` (the user clicked into
         it), this does nothing — hovering a sibling row must never close a submenu
         the user explicitly opened. If a description flyout is already open there
-        (from a previously hovered sibling), ``open_popup``'s own
-        ``close_popups_from_level`` call replaces it immediately in the same step —
+        (from a previously hovered sibling), ``open``'s own
+        ``close_from`` call replaces it immediately in the same step —
         no intermediate state where both are visible, no delay.
 
         Restores keyboard focus to the popup that contains ``anchor_row`` (at
-        ``level``) once the flyout is built: `open_popup`'s `close_popups_from_level`
+        ``level``) once the flyout is built: `open`'s `close_from`
         call reclaims focus for `root` before destroying the previous flyout (see its
         docstring), and a description flyout never claims focus back for itself since
         it must stay fully non-interactive — left alone, focus would stay stranded on
-        `root`, which the global click-outside watchdog (`_close_if_focus_outside_menu`)
+        `root`, which the global click-outside watchdog (`MenuFocusWatch`)
         would then misread as "clicked outside the menu" and close everything. This
         runs on every hover/keyboard move over a described row, so leaving it stranded
         would close the menu almost immediately after opening it. Runs under
-        `_focus_watchdog_suspended` (composes correctly with the nested call to
-        `open_popup`, itself also suspended — see that context manager's docstring)
+        `watch.suspended` (composes correctly with the nested call to
+        `open`, itself also suspended — see that context manager's docstring)
         so the watchdog only ever sees this operation's truly final focus state,
         never one of its internal hand-offs.
         """
-        with self._focus_watchdog_suspended():
+        with self.watch.suspended():
             target_level = level + 1
-            if not _is_description_slot_replaceable(self._popup_stack, target_level):
+            if not _is_description_slot_replaceable(self._popups, target_level):
                 return
 
-            self.open_popup(
+            self.open(
                 anchor_row,
                 (MenuItem(type="description", label=description),),
                 target_level,
-                top_key,
                 description_flyout=True,
             )
 
-            if 0 <= level < len(self._popup_stack):
+            if 0 <= level < len(self._popups):
                 try:
-                    self._popup_stack[level].focus_set()
+                    self._popups[level].focus_set()
                 except tk.TclError:
                     pass
 
     def _execute_menu_command(self, command: Callable[[], None] | None) -> None:
         """Close all popups, then invoke the command if it is callable."""
-        with self._focus_watchdog_suspended():
-            self.close_all_popups()
+        with self.watch.suspended():
+            self.close_all()
         if callable(command):
             command()

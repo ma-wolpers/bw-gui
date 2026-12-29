@@ -9,9 +9,8 @@ allows the menubar to be fully themed (colors, fonts, borders) using the same to
 system as the rest of the application.
 
 Any ``MenuItem`` may also carry a ``description`` — see ``MenuItem`` for the exact
-contract. On hover it opens a non-interactive, submenu-positioned flyout
-(``_show_item_description``), living in the same ``_popup_stack`` as every other
-popup level.
+contract. On hover it opens a non-interactive, submenu-positioned flyout that is a
+popup level like every other.
 
 Every popup with at least one navigable row is keyboard-operable once open: Up/Down
 move the highlighted row (wrapping), Enter/Return activates it (opens a submenu or
@@ -37,15 +36,19 @@ from contextlib import AbstractContextManager
 from typing import Iterable
 import tkinter as tk
 
+from bw_gui.contracts.events import EventResult
+from bw_gui.contracts.key_spec import Mod
+from bw_gui.contracts.subscription import Subscription
+from bw_gui.runtime._key_channel import KeyDispatch
+from bw_gui.runtime.key_router import ROLE_MENU_MNEMONIC, router_for
 from bw_gui.theming._theme_manager import get_theme
 
 from .menu_types import MenuDefinition, MenuItem  # noqa: F401 — re-exported for callers
-from ._menu_focus import _MenuFocusMixin
-from ._menu_mnemonics import check_unique_section_mnemonics
-from ._menu_popups import _MenuPopupsMixin, _is_description_slot_replaceable  # noqa: F401 - re-exported
+from ._menu_mnemonics import check_unique_section_mnemonics, normalize_mnemonic
+from ._menu_popups import MenuPopupStack
 
 
-class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
+class CustomMenuBar:
     """Themed menu strip widget with popup stack management and mnemonic access.
 
     Low-level API — not exported from ``bw_gui`` top-level. Use ``BwBaseWindow`` instead.
@@ -54,9 +57,8 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
     one ``tk.Button`` per registered menu definition. Clicking a button opens a
     styled ``tk.Toplevel`` popup. Submenus open recursively as additional Toplevels.
 
-    The popup stack is tracked explicitly so closing at one level destroys any
-    deeper levels first. A global click handler closes all popups when the user
-    clicks outside the menu.
+    The popups themselves, their keyboard and closing them on a click elsewhere belong to
+    the ``MenuPopupStack`` the bar owns; the bar adds strip, sections and Alt letters.
 
     Theme changes are applied via ``refresh_theme()`` which re-colors the strip,
     buttons, and any currently open popup frames without rebuilding the widget tree.
@@ -84,11 +86,11 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
         self.theme_key = theme_key
         self.strip: tk.Frame | None = None
         self._buttons: dict[str, tk.Button] = {}
-        self._popup_stack: list[tk.Toplevel] = []
         self._active_key: str | None = None
-        self._focus_check_after_id: str | None = None
-        self._focus_watchdog_suspend_depth = 0
-        self._bound = False
+        self._popups = MenuPopupStack(
+            root, theme_key=lambda: self.theme_key, area=lambda: self.strip, on_all_closed=self._on_all_closed
+        )
+        self._alt_letters: Subscription | None = None
 
     def set_definitions(self, definitions: Iterable[MenuDefinition]) -> None:
         """Replace the menu definitions and rebuild the strip if it already exists.
@@ -163,74 +165,54 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
         theme = get_theme(theme_key)
         self.strip.configure(bg=theme["bg_surface"], highlightbackground=theme["border"])
         self._refresh_button_states()
-        self._refresh_popup_theme()
+        self._popups.refresh_theme()
 
     def destroy(self) -> None:
         """Close all open popups and destroy the strip frame, resetting all state."""
-        self._cancel_focus_check()
+        self._popups.watch.cancel()
         self.close_all_popups()
         if self.strip is not None and self.strip.winfo_exists():
             self.strip.destroy()
         self.strip = None
         self._buttons = {}
 
-
     @property
     def open_popups(self) -> tuple[tk.Toplevel, ...]:
         """The open popups from the outermost to the deepest level, flyouts included (a copy)."""
-        return tuple(self._popup_stack)
+        return self._popups.popups
 
     def focus_watchdog_suspended(self) -> AbstractContextManager[None]:
         """Keep the popups open while the focus leaves the menu, e.g. for a test window.
 
         The check for "clicked elsewhere" is made up for when the block ends.
         """
-        return self._focus_watchdog_suspended()
+        return self._popups.watch.suspended()
 
     def close_all_popups(self) -> None:
         """Close every open menu popup and clear the active key highlight."""
-        self.close_popups_from_level(0)
+        self._popups.close_all()
+
+    def _on_all_closed(self) -> None:
+        """Take the highlight off the strip once no popup is open any more."""
         self._active_key = None
         self._refresh_button_states()
 
     def close_popups_from_level(self, level: int) -> None:
-        """Close all submenus deeper than ``level``.
+        """Close all popups from depth *level* on (0 = the one below a strip button)."""
+        self._popups.close_from(level)
 
-        Level 0 means the top-level popup from a strip button. Level 1 is the
-        first submenu, and so on. Closing level N destroys levels N, N+1, ...
-
-        If anything will actually be destroyed, keyboard focus is reclaimed
-        for ``root`` *first*: whichever popup here currently holds keyboard
-        focus (see ``open_popup``'s ``focus_set()``) is destroyed below, and
-        destroying a Toplevel that still holds keyboard focus is unsafe on
-        Windows -- it can leave the *whole application's* keyboard input
-        stuck (no editor cursor, no typing anywhere) until the user switches
-        window focus away and back. This single chokepoint covers every
-        caller (mouse-click submenu replacement, `_on_menu_back_key`,
-        `close_all_popups`, a hovered description flyout replacing a sibling)
-        without each needing to reason about it separately. A caller that
-        wants focus to land somewhere more specific afterward (the parent
-        popup on Left/Escape, a freshly built popup at the end of
-        `open_popup`) sets that itself right after calling this.
+    def open_popup(self, anchor_widget: tk.Widget, items: tuple[MenuItem, ...], level: int, top_key: str) -> None:
+        """Open *items* at *anchor_widget* and highlight the section they belong to.
 
         Args:
-            level: The popup depth to close from (inclusive). Popups below this
-                level are preserved.
+            anchor_widget: Level 0 opens below it, deeper levels to its right.
+            items: The rows of the popup.
+            level: Depth in the menu (0 = from a strip button); this and deeper levels close first.
+            top_key: ``MenuDefinition.key`` of the section, for its strip button.
         """
-        stack = list(self._popup_stack)
-        if len(stack) > level:
-            try:
-                self.root.focus_set()
-            except tk.TclError:
-                pass
-        while len(stack) > level:
-            popup = stack.pop()
-            try:
-                if popup.winfo_exists():
-                    popup.destroy()
-            except tk.TclError:
-                pass
-        self._popup_stack = stack
+        self._popups.open(anchor_widget, items, level)
+        self._active_key = top_key
+        self._refresh_button_states()
 
     def open_top_menu(self, definition: MenuDefinition) -> None:
         """Toggle the top-level popup for one strip button.
@@ -245,12 +227,40 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
         if button is None or not button.winfo_exists():
             return
 
-        if self._active_key == definition.key and self._popup_stack:
+        if self._active_key == definition.key and self.open_popups:
             self.close_all_popups()
             return
 
         self.open_popup(button, tuple(definition.items_provider()), 0, definition.key)
 
+    def _bind_handlers(self) -> None:
+        """Watch for clicks elsewhere and take Alt letters (once, also across a rebuild)."""
+        self._popups.watch.start()
+        if self._alt_letters is None:
+            self._alt_letters = router_for(self.root).register(ROLE_MENU_MNEMONIC, self._on_alt_keypress, owner=self)
+
+    def _on_alt_keypress(self, dispatch: KeyDispatch) -> EventResult:
+        """Open the section whose mnemonic matches an Alt+character press (router role).
+
+        Matches the logical character of the key (``KeyIdentity.character``), never
+        ``KeyEvent.text``, which is ``None`` for Alt+character. Case-insensitive like
+        before; additional modifiers (Shift, Ctrl) are tolerated as with the former
+        ``<Alt-KeyPress>`` binding.
+        """
+        identity = dispatch.identity
+        modifiers = identity.modifiers
+        if not isinstance(modifiers, frozenset) or Mod.ALT not in modifiers or not identity.character:
+            return EventResult.NOT_HANDLED
+        key = normalize_mnemonic(identity.character)
+        for definition in self.definitions:
+            if definition.alt and normalize_mnemonic(definition.alt) == key:
+                return self._on_mnemonic(definition)
+        return EventResult.NOT_HANDLED
+
+    def _on_mnemonic(self, definition: MenuDefinition) -> EventResult:
+        """Open the top menu for the matched definition; the key press is consumed."""
+        self.open_top_menu(definition)
+        return EventResult.HANDLED
 
     def _refresh_button_states(self) -> None:
         """Re-color all strip buttons to reflect which menu is currently open."""
@@ -260,36 +270,13 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
         for key, button in self._buttons.items():
             if not button.winfo_exists():
                 continue
-            active = key == self._active_key and bool(self._popup_stack)
+            active = key == self._active_key and bool(self.open_popups)
             button.configure(
                 bg=theme["accent_soft"] if active else theme["bg_surface"],
                 fg=theme["fg_primary"],
                 activebackground=theme["accent_soft"],
                 activeforeground=theme["fg_primary"],
             )
-
-    def _refresh_popup_theme(self) -> None:
-        """Re-color all open popup frames without closing or rebuilding them."""
-        theme = get_theme(self.theme_key)
-        for popup in list(self._popup_stack):
-            try:
-                if not popup.winfo_exists():
-                    continue
-                popup.configure(bg=theme["border"])
-                body = getattr(popup, "_bw_menu_body", None)
-                if body is not None and body.winfo_exists():
-                    body.configure(bg=theme["bg_surface"])
-                    for child in body.winfo_children():
-                        if getattr(child, "_bw_menu_separator", False):
-                            child.configure(bg=theme["border"])
-                            continue
-                        if not getattr(child, "_bw_menu_row", False):
-                            continue
-                        base_fg = getattr(child, "_bw_menu_base_fg", theme["fg_primary"])
-                        child.configure(bg=theme["bg_surface"], fg=base_fg)
-            except tk.TclError:
-                continue
-
 
     @staticmethod
     def _underline_index(label: str, mnemonic: str) -> int:
@@ -307,5 +294,3 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
         lowered = label.lower()
         target = mnemonic.lower()
         return lowered.find(target)
-
-
