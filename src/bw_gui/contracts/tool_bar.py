@@ -58,6 +58,10 @@ class ToolSlot:
         name: Name of the group, shown in its drawer.
         items: What it offers, in the order of the drawer. The first is its face until
             another one was used. Without items the slot only opens its drawer.
+        opens_only: A click only opens the drawer, although there are items, and the face is
+            a picture of the slot itself. For groups in which none is the obvious one
+            (commands for a selection), or where using the last one again would surprise (a
+            colour would be given to the selected objects before the user picks another).
         own_content: The program puts widgets of its own into the drawer, below the tiles.
         starts_group: A dividing line stands before this slot.
     """
@@ -67,11 +71,12 @@ class ToolSlot:
     items: tuple[ToolItem, ...] = ()
     own_content: bool = False
     starts_group: bool = False
+    opens_only: bool = False
 
     @property
     def has_drawer(self) -> bool:
         """Whether there is more to see than the face."""
-        return self.own_content or len(self.items) > 1
+        return self.own_content or self.opens_only or len(self.items) > 1
 
     @classmethod
     def single(cls, item: ToolItem, *, starts_group: bool = False) -> ToolSlot:
@@ -163,9 +168,12 @@ class ToolBarModel:
         return _by_key([item for slot in self._slots for item in slot.items], key)
 
     def face(self, slot_key: str) -> ToolItem | None:
-        """What the slot shows and what a click on it uses: the item used last, else its first; ``None`` without items."""
+        """What the slot shows and what a click on it uses: the item used last, else its first.
+
+        ``None`` if a click only opens the drawer (no items, or ``opens_only``).
+        """
         slot = self.slot(slot_key)
-        if not slot.items:
+        if slot.opens_only or not slot.items:
             return None
         return self.item(self._last_used.get(slot_key, slot.items[0].key))
 

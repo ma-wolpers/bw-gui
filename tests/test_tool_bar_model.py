@@ -39,6 +39,14 @@ def test_a_slot_shows_its_first_item_until_another_was_used(model):
     assert model.face("arrows") is CURVED and not model.is_marked("curved") and model.is_marked("right")
 
 
+def test_a_slot_that_only_opens_has_no_face_of_its_items_but_they_can_be_chosen(model):
+    colours = ToolSlot("colour", "Farbe", (RED, BLUE), opens_only=True)
+    model.set_slots([ToolSlot("one", "Eins", (UNDO,), opens_only=True), colours])
+    assert [slot.key for slot in model.slots if slot.has_drawer] == ["one", "colour"]
+    model.select("blue")
+    assert model.face("colour") is None and model.selected("colour") == "blue" and model.is_marked("blue")
+
+
 def test_two_selections_do_not_disturb_each_other(model):
     model.select("wrong")
     model.select("blue")

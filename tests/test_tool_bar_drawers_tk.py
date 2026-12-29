@@ -126,6 +126,17 @@ def test_a_command_on_the_bar_opens_nothing_but_its_drawer_can_be_opened(page) -
     assert page.told[-1] == ("fill", "undo", False)
 
 
+def test_a_slot_that_only_opens_uses_nothing_until_a_tile_is_clicked(page) -> None:
+    red, blue = (ToolItem(key, key, choice="colour") for key in ("red", "blue"))
+    page.model.set_slots([ToolSlot("colour", "Farbe", (red, blue), opens_only=True)])
+    page.bar.refresh()
+    page.bar.tile("colour").invoke()
+    assert page.told == [] and page.bar.open_drawer_slot == "colour"
+    page.body.tile("blue").invoke()
+    assert page.told == [("blue", None)] and page.model.selected("colour") == "blue"
+    assert "c" in page.bar.tile("colour").cget("text")  # still the picture of the slot
+
+
 def test_only_one_drawer_floats_and_slots_without_one_refuse(page) -> None:
     page.bar.open_drawer("lines")
     page.bar.open_drawer("font")

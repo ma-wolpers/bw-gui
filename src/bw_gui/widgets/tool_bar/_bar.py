@@ -61,8 +61,8 @@ class ToolBar(widgets.Frame):
         Args:
             parent: Parent widget.
             model: What is offered and chosen.
-            face: Gives the picture of an item by its key; for a slot without items it gets the
-                slot's key. Asked again at every refresh, so a picture in the current colour
+            face: Gives the picture of an item by its key; for a slot that only opens its
+                drawer it gets the slot's key. Asked again at every refresh, so a picture in the current colour
                 needs nothing else; keep the pictures instead of drawing them each time.
             on_use: Gets the key of the item the user clicked, exactly once per click and after
                 the model has changed. It may change the model or its slots. If it raises, the

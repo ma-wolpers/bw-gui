@@ -9,7 +9,7 @@ A narrow bar of tools beside a page. The most used tools have a fixed place each
 | Word | Meaning |
 |---|---|
 | `ToolItem` | One thing to click. `CHOICE` stays chosen until another of the same `choice` is used, `COMMAND` acts at once, `TICK` is a command that shows on or off. |
-| `ToolSlot` | One place on the bar. Its **face** is the item used last, before that its first one. It has a **drawer** if it offers more than one item or `own_content`. |
+| `ToolSlot` | One place on the bar. Its **face** is the item used last, before that its first one. It has a **drawer** if it offers more than one item, `own_content` or is `opens_only`: then the face is a picture of the slot itself, for groups in which none is the obvious one (commands for a selection), or where using the last one again would surprise (a colour). |
 | `choice` | Name of a selection. A bar can hold several, e.g. the tool (`""`) and the colour. |
 | `ToolBarMemory` | What the program stores: the last used item per slot and the pinned drawer. Entries that fit nothing any more are ignored. |
 
@@ -31,7 +31,7 @@ model.select("wrong")   # e.g. by a key
 bar.refresh()
 ```
 
-- `face(key) -> TileFace` gives a picture (`image`), a drawn icon (`icon`, `ICON_CONTRACT.md`) or a few characters (`text`); for a slot without items it gets the slot's key. It is asked at every refresh: return kept pictures. A picture is never changed in place, a new one is drawn instead.
+- `face(key) -> TileFace` gives a picture (`image`), a drawn icon (`icon`, `ICON_CONTRACT.md`) or a few characters (`text`); for a slot that only opens its drawer (no items, or `opens_only`) it gets the slot's key. It is asked at every refresh: return kept pictures. A picture is never changed in place, a new one is drawn instead.
 - **Every tile has the same size.** The picture is centred on 30 x 22 px (at 96 DPI, `face_size` changes it); a larger one raises `ValueError`. Beside it stands the key, or `›` where a drawer opens. A key of several characters ("Strg+Z") is only in the tooltip.
 - GRENZE: a disabled tile dims its text and icon, not a picture of the program: Tk cannot fade a picture.
 - `on_use(key)` runs exactly once per click, also on the item already chosen, after the model has changed. It may change the model, replace the slots or destroy the bar. If it raises, the previous choice comes back (unless the program chose something else itself) and the exception goes on.
@@ -47,7 +47,7 @@ bar = ToolBar(page, model, face=picture_of, on_use=use_tool,
               fill=fill_drawer, pin_area=area_below_page, on_pin=lambda _slot: store(model.memory))
 ```
 
-**Opening.** A click on a slot whose face is a `CHOICE` uses it and opens the drawer; if the drawer was open already it closes, because the user has just picked the face. A click on a slot without items only opens or closes. A slot whose face is a command (undo) only acts; its drawer opens by hovering or by `open_drawer(slot_key)`, e.g. for a right click. Hovering opens when the pointer has rested for 250 ms: crossing the bar opens nothing. Hovering is never the only way.
+**Opening.** A click on a slot whose face is a `CHOICE` uses it and opens the drawer; if the drawer was open already it closes, because the user has just picked the face. A click on a slot without items or with `opens_only` only opens or closes. A slot whose face is a command (undo) only acts; its drawer opens by hovering or by `open_drawer(slot_key)`, e.g. for a right click. Hovering opens when the pointer has rested for 250 ms: crossing the bar opens nothing. Hovering is never the only way.
 
 **Closing.** At most one floating drawer is open. It closes
 
