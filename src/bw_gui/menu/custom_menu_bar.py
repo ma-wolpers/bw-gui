@@ -33,6 +33,7 @@ Typical usage::
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from typing import Iterable
 import tkinter as tk
 
@@ -173,6 +174,18 @@ class CustomMenuBar(_MenuPopupsMixin, _MenuFocusMixin):
         self.strip = None
         self._buttons = {}
 
+
+    @property
+    def open_popups(self) -> tuple[tk.Toplevel, ...]:
+        """The open popups from the outermost to the deepest level, flyouts included (a copy)."""
+        return tuple(self._popup_stack)
+
+    def focus_watchdog_suspended(self) -> AbstractContextManager[None]:
+        """Keep the popups open while the focus leaves the menu, e.g. for a test window.
+
+        The check for "clicked elsewhere" is made up for when the block ends.
+        """
+        return self._focus_watchdog_suspended()
 
     def close_all_popups(self) -> None:
         """Close every open menu popup and clear the active key highlight."""
