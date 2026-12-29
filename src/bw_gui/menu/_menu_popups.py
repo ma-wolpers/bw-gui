@@ -1,8 +1,9 @@
 """``MenuPopupStack``: the open popups of one menu, what their rows do and their keyboard.
 
-Private to bw-gui. ``CustomMenuBar`` owns one; it knows neither strip nor buttons nor Alt
-letters, only the popups themselves. Closing on a click or focus elsewhere is
-``MenuFocusWatch``, which each stack owns in turn; what rows look like is ``_menu_rows``.
+Private to bw-gui. ``CustomMenuBar`` owns one, every ``ContextMenu`` another; the stack knows
+neither strip nor buttons nor Alt letters, only the popups themselves. Closing on a click or
+focus elsewhere is ``MenuFocusWatch``, which each stack owns in turn; what rows look like is
+``_menu_rows``. At most one stack per interpreter has open popups (``_OpenMenu``).
 """
 
 from __future__ import annotations
@@ -10,7 +11,8 @@ from __future__ import annotations
 from typing import Callable
 import tkinter as tk
 
-from bw_gui.contracts.screen_geometry import Side, Size
+from bw_gui.contracts.screen_geometry import Rect, Side, Size
+from bw_gui.runtime._tk_identity import runtime_for
 from bw_gui.runtime.screen_placement import new_overlay_window, place_overlay_now, widget_rect
 from bw_gui.theming._theme_manager import get_theme
 
@@ -34,6 +36,20 @@ def _is_description_slot_replaceable(popup_stack: list, target_level: int) -> bo
     return bool(getattr(popup_stack[target_level], "_bw_menu_description_flyout", False))
 
 
+class _OpenMenu:
+    """Which menu of the interpreter is open; opening another one closes it."""
+
+    def __init__(self) -> None:
+        """No menu has been opened yet."""
+        self._stack: MenuPopupStack | None = None
+
+    def take_over(self, stack: MenuPopupStack) -> None:
+        """Make *stack* the open menu and close the one that was open, if it is another."""
+        previous, self._stack = self._stack, stack
+        if previous is not None and previous is not stack and previous.popups:
+            previous.close_all()
+
+
 class MenuPopupStack:
     """The popups of one menu: level 0, submenus and description flyouts, in opening order.
 
@@ -45,22 +61,30 @@ class MenuPopupStack:
         self,
         root: tk.Misc,
         *,
-        theme_key: Callable[[], str],
+        theme_key: Callable[[], str | None],
         area: Callable[[], tk.Misc | None] = lambda: None,
         on_all_closed: Callable[[], None] = lambda: None,
+        gives_focus_back: bool = False,
     ) -> None:
         """Create an empty stack; ``watch.start()`` begins to watch for clicks elsewhere.
 
         Args:
             root: The window the popups belong to.
-            theme_key: Asked whenever something is coloured, so the owner's key stays the only one.
+            theme_key: Asked whenever something is coloured, so the owner's key stays the only one
+                (``None`` = the program's current theme).
             area: A widget outside the popups that still counts as the menu (the bar's strip).
             on_all_closed: Called after :meth:`close_all`, also if nothing was open.
+            gives_focus_back: The focus returns to the widget that had it, or stays where the
+                user clicked. Otherwise it goes to *root*.
+
+        BAUSTELLE(menue-fokus): the menu bar does not use ``gives_focus_back`` yet, so a click
+        into a text field while a menu is open closes the menu but takes the focus away again.
         """
         self.root = root
         self._theme_key = theme_key
         self._area = area
         self._on_all_closed = on_all_closed
+        self._gives_focus_back = gives_focus_back
         self._popups: list[tk.Toplevel] = []
         self.watch = MenuFocusWatch(
             root, is_open=lambda: bool(self._popups), contains=self.contains, close=self.close_all
@@ -106,7 +130,7 @@ class MenuPopupStack:
         first submenu, and so on. Closing level N destroys levels N, N+1, ...
 
         If anything will actually be destroyed, keyboard focus is reclaimed
-        for ``root`` *first*: whichever popup here currently holds keyboard
+        for ``root`` (or its owner, see ``_focus_home``) *first*: whichever popup here currently holds keyboard
         focus (see ``open``'s ``focus_set()``) is destroyed below, and
         destroying a Toplevel that still holds keyboard focus is unsafe on
         Windows -- it can leave the *whole application's* keyboard input
@@ -126,7 +150,7 @@ class MenuPopupStack:
         stack = list(self._popups)
         if len(stack) > level:
             try:
-                self.root.focus_set()
+                self._focus_home(level).focus_set()
             except tk.TclError:
                 pass
         while len(stack) > level:
@@ -137,6 +161,24 @@ class MenuPopupStack:
             except tk.TclError:
                 pass
         self._popups = stack
+
+    def _focus_home(self, level: int) -> tk.Misc:
+        """The widget that gets the focus when the popups from *level* on close.
+
+        Between two levels always ``root``: the menu goes on, and a text field that got the
+        focus for a moment would take it for the user coming back. When the whole menu closes
+        and ``gives_focus_back`` is set, a widget outside the menu that has the focus keeps it
+        (the user clicked there), else the last one of the window gets it back.
+        """
+        if level > 0 or not self._gives_focus_back:
+            return self.root
+        try:
+            focused = self.root.focus_displayof()
+        except KeyError:  # tkinter does not know the widget, e.g. the list of a combobox
+            focused = None
+        if focused is not None and not self.contains(focused):
+            return focused
+        return self.root.focus_lastfor() or self.root
 
     def refresh_theme(self) -> None:
         """Re-color all open popup frames without closing or rebuilding them."""
@@ -154,7 +196,7 @@ class MenuPopupStack:
 
     def open(
         self,
-        anchor_widget: tk.Widget,
+        anchor: tk.Widget | Rect,
         items: tuple[MenuItem, ...],
         level: int = 0,
         *,
@@ -162,7 +204,7 @@ class MenuPopupStack:
     ) -> None:
         """Render one popup level as a styled Toplevel window.
 
-        Positions level-0 popups below ``anchor_widget`` (the strip button).
+        Positions level-0 popups below ``anchor`` (the strip button, or a place on the screen).
         Positions level-1+ popups to the right of their anchor row.
         Closes any deeper levels before opening this one. The popup stays hidden
         until it sits at its final position (``new_overlay_window`` /
@@ -181,23 +223,27 @@ class MenuPopupStack:
         mistake for the user clicking elsewhere.
 
         Args:
-            anchor_widget: Widget to anchor the popup position to.
+            anchor: Widget or screen rectangle to anchor the popup position to.
             items: The items to render in this popup.
-            level: Depth in the popup stack (0 = top-level from strip button).
+            level: Depth in the popup stack (0 = top-level; closes another open menu).
             description_flyout: True only for the hover description flyout; tags
                 the popup (``_bw_menu_description_flyout``) and keeps it focus-free.
         """
         with self.watch.suspended():
-            self._open(anchor_widget, items, level, description_flyout)
+            self._open(anchor, items, level, description_flyout)
 
     def _open(
         self,
-        anchor_widget: tk.Widget,
+        anchor: tk.Widget | Rect,
         items: tuple[MenuItem, ...],
         level: int,
         description_flyout: bool,
     ) -> None:
         """The actual body of :meth:`open`, run while ``watch`` is suspended."""
+        # Validates the whole subtree (duplicates, invalid letters) before anything opens or closes.
+        mnemonics = collect_mnemonics(items)
+        if level == 0:
+            runtime_for(self.root).part("open_menu", lambda _runtime: _OpenMenu()).take_over(self)
         self.close_from(level)
 
         theme = get_theme(self._theme_key())
@@ -222,8 +268,6 @@ class MenuPopupStack:
         setattr(popup, "_bw_menu_body", body)
         setattr(popup, "_bw_menu_scroll_host", scroll_host)
 
-        # Validates the whole subtree (duplicates, invalid letters) before any row exists.
-        mnemonics = collect_mnemonics(items)
         navigable_rows = build_rows(body, items, theme)
         for index, (row, item) in enumerate(navigable_rows):
             self._bind_row(popup, row, item, index, level)
@@ -233,7 +277,7 @@ class MenuPopupStack:
         setattr(popup, "_bw_menu_active_index", -1)
         setattr(popup, "_bw_menu_level", level)
 
-        self._place_menu_popup(popup, anchor_widget, level)
+        self._place_menu_popup(popup, anchor, level)
 
         # `popup` must already be in the stack at its correct index before
         # `_set_keyboard_active_index` runs below: highlighting row 0 may itself
@@ -325,10 +369,10 @@ class MenuPopupStack:
                 allow_when_text_input=True,
             )
 
-    def _place_menu_popup(self, popup: tk.Toplevel, anchor_widget: tk.Widget, level: int) -> None:
+    def _place_menu_popup(self, popup: tk.Toplevel, anchor: tk.Widget | Rect, level: int) -> None:
         """Size the scroll host to its rows and position the popup on the anchor's monitor.
 
-        Level 0 opens below the strip button (flipping above if it does not fit);
+        Level 0 opens below its anchor (flipping above if it does not fit);
         deeper levels and description flyouts open right of their anchor row
         (flipping left), overlapping it by one pixel as before. If the popup is
         taller than the work area, its height is capped and the rows scroll; the
@@ -350,7 +394,7 @@ class MenuPopupStack:
         placement = (Side.BELOW, Side.ABOVE) if level == 0 else (Side.RIGHT, Side.LEFT)
         place_overlay_now(
             popup,
-            anchor=widget_rect(anchor_widget),
+            anchor=anchor if isinstance(anchor, Rect) else widget_rect(anchor),
             placement=placement,
             tk_context=self.root,
             gap=0 if level == 0 else -1,

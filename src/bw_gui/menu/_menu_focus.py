@@ -6,6 +6,8 @@ from contextlib import contextmanager
 import tkinter as tk
 from typing import Callable, Iterator
 
+from bw_gui.contracts.subscription import CompositeSubscription
+from bw_gui.runtime._removable_bind import bind_removable
 from bw_gui.runtime.key_router import router_for
 
 
@@ -34,7 +36,7 @@ class MenuFocusWatch:
         self._close = close
         self._check_after_id: str | None = None
         self._suspend_depth = 0
-        self._started = False
+        self._bindings: CompositeSubscription | None = None
 
     @contextmanager
     def suspended(self) -> Iterator[None]:
@@ -67,20 +69,30 @@ class MenuFocusWatch:
                 self._schedule_check()
 
     def start(self) -> None:
-        """Bind global click, focus and deactivate handlers (once only)."""
-        if self._started:
+        """Bind global click, focus and deactivate handlers (once only, until :meth:`stop`)."""
+        if self._bindings is not None:
             return
 
         # The `all` tag belongs to the per-interpreter router (KEYBINDING_CONTRACT.md):
         # click/focus handlers are its observers.
         router = router_for(self.root)
-        router.register_event("<Button-1>", self._on_global_click)
-        router.register_event("<FocusIn>", self._on_focus_change)
-        router.register_event("<FocusOut>", self._on_focus_change)
-        self.root.bind("<Unmap>", self._on_deactivate, add="+")
-        self.root.bind("<Deactivate>", self._on_deactivate, add="+")
+        window = str(self.root)
+        self._bindings = CompositeSubscription(
+            [
+                router.register_event("<Button-1>", self._on_global_click),
+                router.register_event("<FocusIn>", self._on_focus_change),
+                router.register_event("<FocusOut>", self._on_focus_change),
+                bind_removable(self.root, window, "<Unmap>", self._on_deactivate),
+                bind_removable(self.root, window, "<Deactivate>", self._on_deactivate),
+            ]
+        )
 
-        self._started = True
+    def stop(self) -> None:
+        """Take every handler away again and drop a pending check, for a menu that is gone for good."""
+        self.cancel()
+        if self._bindings is not None:
+            self._bindings.remove()
+            self._bindings = None
 
     def _on_deactivate(self, _event=None) -> None:
         """Close all popups when the window loses focus or is unmapped."""

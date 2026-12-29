@@ -177,8 +177,9 @@ re-exports the moved names, so import paths stay stable:
 | `widgets/radio_group.py`, `widgets/_exact_space.py` | `RadioGroup` (one exclusive choice); exact-modifier Space rule shared with `Checkbox`/`Switch` |
 | `theming/_toggle_assets.py`, `_toggle_styles.py`, `_png_codec.py` | Checkbox/Switch indicator images and ttk elements (see `TOGGLE_CONTRACT.md`) |
 | `menu/custom_menu_bar.py` | `CustomMenuBar`: strip, sections, Alt letters; owns a `MenuPopupStack` |
+| `menu/context_menu.py` | `show_context_menu`, `ContextMenu`: the same popups at a point ([CONTEXT_MENU_CONTRACT.md](CONTEXT_MENU_CONTRACT.md)); owns a `MenuPopupStack` |
 | `menu/_menu_rows.py` | what the rows of a popup look like: labels, glyphs, letter column, colours |
-| `menu/_menu_popups.py` | `MenuPopupStack`: open popups, what their rows do, description flyouts, keyboard navigation; knows no strip |
+| `menu/_menu_popups.py` | `MenuPopupStack`: open popups, what their rows do, description flyouts, keyboard navigation; knows no strip; at most one stack per interpreter is open |
 | `menu/_menu_focus.py` | `MenuFocusWatch`: closes a menu on a click or focus elsewhere; owned by the stack |
 | `menu/_menu_mnemonics.py` | pure mnemonic rules: normalisation, subtree search with uniqueness check, right-aligned letter column (no Tk) |
 | `menu/_toggle_glyphs.py`, `native_toggles.py` | binary menu entries (glyphs, click resolution, native-menu helpers) |

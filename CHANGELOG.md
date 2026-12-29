@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **`show_context_menu(widget, items, at)`: the menu of a right click** (`bw_gui.menu`, `docs/CONTEXT_MENU_CONTRACT.md`). The popups of the menu bar at a point of the screen: themed, with submenus, descriptions and keyboard. It closes before the command runs and gives the focus back; at most one menu is open, together with the menu bar. A menu item with a duplicate or invalid mnemonic now raises before anything opens or closes.
 - **`CustomMenuBar.open_popups` and `focus_watchdog_suspended()`**: what is open and "keep it open while the focus is elsewhere" as public access, for tests that so far reached into the bar's private fields.
 - **`close_topmost(widget)` and `register_overlay(close=...)`: Escape closes a popup the way its owner does** (`docs/OVERLAY_STACK_CONTRACT.md`). Programs used to destroy the window `topmost_window` returns, and its owner never learned about it: an open question about unsaved changes was skipped, a hidden list kept its entries. Popups, the settings dialog and the menu now register how they close. Without `close` the window is destroyed as before; `topmost_window` stays for pure queries.
 - **`TransformFrame.show_several(boxes, band=...)`**: outlines without grips around several selected objects, and the rectangle the user pulls up to select them. Without a call nothing changes (`docs/TRANSFORM_FRAME_CONTRACT.md`).
