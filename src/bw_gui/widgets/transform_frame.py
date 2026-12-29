@@ -227,19 +227,29 @@ class TransformFrame:
         return next((side for side in sides if self._reachable(side[1])), sides[0])
 
     def _flip_places(self, frame: OrientedBox) -> _Row:
-        """Centres of the mirror arrows: side by side under the frame, else above it, always clear of the turning point.
+        """Centres of the mirror arrows: above the frame, to both sides of a turning point there, else under it.
 
+        Above comes first because the user goes on below: a click for the next mark one line further
+        down must not hit an arrow of the last one and turn that upside down.
         At the left or right edge of the `_room` they move inwards instead of hanging over it.
         """
         x0, y0, x1, y1 = frame.bounds()
-        beside = _FLIP_HALF + 2
         left, _top, right, _bottom = self._room()
-        middle = max(left + beside + _FLIP_HALF, min(right - beside - _FLIP_HALF, (x0 + x1) / 2))
         turning = self._places.get(_TURN)
-        rows: list[_Row] = [
-            ((middle - beside, y), (middle + beside, y))
-            for y in (y1 + _FLIP_GAP, y0 - _FLIP_GAP, y1 + _FLIP_GAP + 2 * _STEM, y0 - _FLIP_GAP - 2 * _STEM)
-        ]
+
+        centre = (x0 + x1) / 2
+
+        def arrows(y: float, middle: float = centre, beside: float = _FLIP_HALF + 2) -> _Row:
+            """Two arrows at the height ``y``, each ``beside`` pixels from their middle."""
+            middle = max(left + beside + _FLIP_HALF, min(right - beside - _FLIP_HALF, middle))
+            return (middle - beside, y), (middle + beside, y)
+
+        rows: list[_Row] = []
+        for y in (y0 - _FLIP_GAP, y1 + _FLIP_GAP):
+            rows.append(arrows(y))
+            if turning is not None:
+                rows.append(arrows(y, turning[0], _FLIP_HALF + _REACH + 2))
+        rows += [arrows(y) for y in (y0 - _FLIP_GAP - 2 * _STEM, y1 + _FLIP_GAP + 2 * _STEM)]
 
         def fits(row: _Row) -> bool:
             """Reachable, and no arrow under the turning point."""

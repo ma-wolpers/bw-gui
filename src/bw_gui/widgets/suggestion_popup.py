@@ -61,7 +61,9 @@ def caret_rect(text: tk.Text) -> Rect | None:
 class SuggestionPopup:
     """Suggestions in a small window at the caret; created at the first ``show``, then only hidden and shown again."""
 
-    def __init__(self, owner: tk.Misc, on_accept: Callable[[Suggestion], object], *, preselect: bool = True) -> None:
+    def __init__(
+        self, owner: tk.Misc, on_accept: Callable[[Suggestion], object], *, preselect: bool = True, click_accepts: bool = False
+    ) -> None:
         """Prepare the list; nothing is created yet.
 
         Args:
@@ -71,10 +73,13 @@ class SuggestionPopup:
             preselect: ``True`` marks the first row at once, so accepting needs no arrow key.
                 ``False`` marks none until the user picks one: for fields where Enter must stay
                 a new line.
+            click_accepts: ``True``: one click takes a suggestion. ``False``: a click marks it, so its
+                explanation can be read, and a double click takes it.
         """
         self._owner = owner
         self._on_accept = on_accept
         self._preselect = preselect
+        self._click_accepts = click_accepts
         self._items: tuple[Suggestion, ...] = ()
         self._near: Rect | None = None
         self._resting_pointer: tuple[int, int] | None = None
@@ -171,8 +176,10 @@ class SuggestionPopup:
     # -- mouse ---------------------------------------------------------------------------
 
     def _on_press(self, event: ClickEvent) -> EventResult:
-        """Mark the pressed row."""
+        """Mark the pressed row, and take it if one click is enough here."""
         self._mark(self._list.nearest(event.y))
+        if self._click_accepts:
+            self.accept()
         return EventResult.HANDLED
 
     def _on_second_press(self, event: ClickEvent) -> EventResult:

@@ -222,6 +222,16 @@ def test_enter_takes_only_a_marked_suggestion_and_the_text_can_still_be_changed(
     assert press_key(text, "Return", state=CTRL) is True and done == ["Einheit fehlt!"]
 
 
+def test_one_click_takes_a_suggestion(canvas, editor):
+    done = _open_page(editor, "ein", suggest=_fitting)
+    canvas.update()
+    listbox = editor.suggestions._list
+    x, y, _width, height = listbox.bbox(1)
+    listbox.event_generate("<ButtonPress-1>", x=x + 5, y=y + height // 2)
+    canvas.update()
+    assert editor.field.get() == "Einheit falsch" and editor.is_open and not editor.suggestions.visible and done == []
+
+
 def test_escape_closes_the_list_first_and_then_the_editor(canvas, editor):
     done = _open_page(editor, "ein", suggest=_fitting)
     assert press_key(editor.field.text, "Escape") is True

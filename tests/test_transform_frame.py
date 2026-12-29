@@ -89,6 +89,17 @@ def test_near_the_edge_of_the_page_everything_stays_reachable(canvas, centre):
         assert 0 < x < 600 and 0 < y < 500
 
 
+@pytest.mark.parametrize("angle", [0, 15, 180])
+@pytest.mark.parametrize("way", range(24, 70, 5))
+def test_the_line_below_a_small_object_is_free_for_the_next_one(canvas, way, angle):
+    """Signs are set one below the other; an arrow there would turn the last one upside down instead."""
+    frame = TransformFrame(canvas)
+    frame.show(OrientedBox(300, 250, 16, 18, angle), corner_grips(), flips=True)
+    for aside in range(-20, 21, 4):
+        found = frame.grip_at(300 + aside, 250 + way)
+        assert found not in FLIPS and (found != TURN or angle == 180)  # turned upside down its turning point is below
+
+
 def test_moving_the_frame_makes_no_new_items(canvas):
     frame = TransformFrame(canvas)
     frame.show(OrientedBox(300, 250, 100, 60), corner_grips(), flips=True)

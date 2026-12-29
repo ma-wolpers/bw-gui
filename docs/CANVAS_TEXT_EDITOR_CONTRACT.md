@@ -22,7 +22,7 @@
 
 `suggest(typed) -> Iterable[Suggestion]` is asked after every change of the text, for a new text (`original=None`) also at once. What it returns stands in a `SuggestionPopup` below the field; nothing returned closes the list. A suggestion's `value` is the **whole text** it stands for.
 
-- No row is marked at first. ↓ and ↑ mark one; Enter takes the marked one and otherwise stays what it is without a list.
+- No row is marked at first. ↓ and ↑ mark one; Enter takes the marked one and otherwise stays what it is without a list. One click takes a row.
 - Taking a suggestion fills the field and reports nothing: the text can still be changed, and `commit` or `leave` reports it like a typed one. The list stays closed until the user changes the text.
 - **Escape closes the list first**, a second Escape the editor.
 - The list closes with the editor, and when the canvas scrolls under it. `editor.suggestions.visible` says whether it is open.

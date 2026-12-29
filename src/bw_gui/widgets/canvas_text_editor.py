@@ -13,8 +13,8 @@ Keys: Ctrl+Enter commits, Escape cancels; with ``single_line`` Enter commits too
 otherwise it starts a new line. Losing the focus is `leave`.
 
 Suggestions (``suggest``): whole texts to pick from, in a `SuggestionPopup` below the
-field. While it is open, the arrow keys mark a row, Enter takes the marked one, and
-Escape closes only the list.
+field. While it is open, the arrow keys mark a row, Enter takes the marked one, a click takes
+the clicked one, and Escape closes only the list.
 
 The editor positions nothing by itself and knows no layout: the caller gives the box
 and calls `move` after a new layout. Before ``canvas.delete("all")`` it must call
@@ -122,7 +122,7 @@ class CanvasTextEditor:
         self._validate: TextValidator | None = None
         self._on_done: TextDone | None = None
         self._suggest: TextSuggest | None = None
-        self._suggestions = SuggestionPopup(canvas, self._take_suggestion, preselect=False)
+        self._suggestions = SuggestionPopup(canvas, self._take_suggestion, preselect=False, click_accepts=True)
         self._suggested_at: tuple[int, int] | None = None
         self._taken: str | None = None
 

@@ -28,6 +28,8 @@ popup.show([Suggestion("Rechenweg fehlt")], caret_rect(text))
 
 `preselect=True` marks the first row at once. With `preselect=False` no row is marked until the user picks one with an arrow key or the mouse, and going up from the first row takes the mark off again. A pointer that only rests where the list opens picks nothing.
 
+A click marks a row, so its explanation can be read, and a double click takes it. With `click_accepts=True` one click is enough.
+
 **Escape** from outside the text field works through the overlay stack: the open list counts as `MENU` and registers `hide` as its way to close (`OVERLAY_STACK_CONTRACT.md`). Close it with `close_topmost`, not by destroying the window.
 
 **Lifetime.** A theme switch recolours it, also while hidden. If its window is destroyed, the list is closed and the next `show` builds a new one. Showing and hiding leaves no bindings behind.

@@ -22,7 +22,7 @@ The frame with grips that drawing programs show around a selected object. Two pa
 
 **Room to take the object itself.** The frame keeps 4 px distance and is at least 30 px wide and high. The middle of a tiny object therefore stays free of grips.
 
-**Near the edge.** If the turning point has no room above, it goes below; the arrows go above if there is none below, and inwards at the left and right edge. Room is the canvas' scroll region, without one its size. The arrows never cover the turning point.
+**Near the edge.** If the turning point has no room above, it goes below. The arrows stand above, to both sides of the turning point, and go below only without room there: the next mark is mostly set below the last one, and that click must not hit an arrow. At the left and right edge they move inwards. Room is the canvas' scroll region, without one its size. The arrows never cover the turning point.
 
 **Cost and lifetime.** While dragging, `show` moves its items and creates none. If the program called `canvas.delete("all")`, the next `show` draws them again. A theme switch recolours them. When the canvas is destroyed the frame ends silently.
 
