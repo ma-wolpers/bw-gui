@@ -28,9 +28,9 @@ def bar(_shared_tk_root, monkeypatch):
 
 def test_small_level0_popup_opens_below_anchor(bar):
     menu, anchor = bar
-    with menu._focus_watchdog_suspended():  # test windows give focus back; keep the popup open
+    with menu.focus_watchdog_suspended():  # test windows give focus back; keep the popup open
         menu.open_popup(anchor, (MenuItem(type="command", label="Eins"),), 0, "datei")
-        popup = menu._popup_stack[0]
+        popup = menu.open_popups[0]
         popup.update()
         assert popup.geometry().endswith(f"+{anchor.winfo_rootx()}+{anchor.winfo_rooty() + anchor.winfo_height()}")
 
@@ -46,9 +46,9 @@ def test_popup_is_not_mapped_before_its_final_position(bar, monkeypatch):
         real_apply(window, position)
 
     monkeypatch.setattr(sp, "apply_window_position", _spy_apply)
-    with menu._focus_watchdog_suspended():
+    with menu.focus_watchdog_suspended():
         menu.open_popup(anchor, (MenuItem(type="command", label="Eins"),), 0, "datei")
-        popup = menu._popup_stack[0]
+        popup = menu.open_popups[0]
         popup.update()
         assert mapped_when_positioned == [0]
         assert popup.winfo_ismapped()
@@ -57,9 +57,9 @@ def test_popup_is_not_mapped_before_its_final_position(bar, monkeypatch):
 def test_tall_popup_is_capped_to_work_area_and_scrolls(bar):
     menu, anchor = bar
     items = tuple(MenuItem(type="command", label=f"Eintrag {i}") for i in range(60))
-    with menu._focus_watchdog_suspended():
+    with menu.focus_watchdog_suspended():
         menu.open_popup(anchor, items, 0, "datei")
-        popup = menu._popup_stack[0]
+        popup = menu.open_popups[0]
         popup.update()
         assert popup.winfo_reqheight() <= 400
         top = int(popup.geometry().rsplit("+", 1)[1])

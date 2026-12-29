@@ -57,7 +57,7 @@ def test_custom_menu_renders_shared_glyphs(root) -> None:
         MenuItem(type="checkbox", label="Partly", mixed=True, on_toggle=lambda _: None),
     )
     bar.open_popup(anchor, items, 0, "view")
-    rows = [row for row, _item in bar._popup_stack[0]._bw_menu_navigable_rows]
+    rows = [row for row, _item in bar.open_popups[0]._bw_menu_navigable_rows]
     assert rows[0].cget("image") == str(toggle_image(root, "switch", "on-rest"))
     assert rows[1].cget("image") == str(toggle_image(root, "checkbox", "mixed-rest"))
     assert rows[0].cget("text") == "Grid"

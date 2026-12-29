@@ -41,9 +41,9 @@ def bar(_shared_tk_root, monkeypatch):
 
 def test_popup_with_only_disabled_rows_takes_focus(bar):
     menu, anchor, focused = bar
-    with menu._focus_watchdog_suspended():
+    with menu.focus_watchdog_suspended():
         menu.open_popup(anchor, (MenuItem(type="disabled", label="Nur ein Hinweis"),), 0, "extras")
-        popup = menu._popup_stack[0]
+        popup = menu.open_popups[0]
         assert focused[-1] is popup
         assert menu._is_menu_managed(focused[-1])  # the watchdog would keep it open
 
@@ -52,30 +52,30 @@ def test_escape_from_outside_goes_one_level_back_like_escape_inside(bar):
     """``close_topmost`` leaves no popup the bar still believes to be open."""
     menu, anchor, focused = bar
     items = (MenuItem(type="command", label="Eins"),)
-    with menu._focus_watchdog_suspended():
+    with menu.focus_watchdog_suspended():
         menu.open_popup(anchor, items, 0, "datei")
         menu.open_popup(anchor, items, 1, "datei")
         assert close_topmost(anchor) is True
-        assert len(menu._popup_stack) == 1 and focused[-1] is menu._popup_stack[0]
+        assert len(menu.open_popups) == 1 and focused[-1] is menu.open_popups[0]
         assert close_topmost(anchor) is True
-        assert menu._popup_stack == [] and menu._active_key is None
+        assert menu.open_popups == () and menu._active_key is None
         assert not overlay_state(anchor).menu_open
 
 
 def test_escape_from_outside_closes_a_flyout_with_its_popup(bar):
     menu, anchor, _focused = bar
-    with menu._focus_watchdog_suspended():
+    with menu.focus_watchdog_suspended():
         menu.open_popup(anchor, (MenuItem(type="command", label="Eins", description="Erklärung"),), 0, "datei")
-        assert len(menu._popup_stack) == 2
+        assert len(menu.open_popups) == 2
         assert close_topmost(anchor) is True
-        assert menu._popup_stack == [] and not overlay_state(anchor).menu_open
+        assert menu.open_popups == () and not overlay_state(anchor).menu_open
 
 
 def test_description_flyout_never_takes_focus(bar):
     menu, anchor, focused = bar
-    with menu._focus_watchdog_suspended():
+    with menu.focus_watchdog_suspended():
         menu.open_popup(anchor, (MenuItem(type="command", label="Eins", description="Erklärung"),), 0, "datei")
-        top, flyout = menu._popup_stack
+        top, flyout = menu.open_popups
         assert getattr(flyout, "_bw_menu_description_flyout") is True
         assert getattr(top, "_bw_menu_description_flyout") is False
         assert flyout not in focused

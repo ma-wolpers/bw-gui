@@ -81,7 +81,7 @@ def _open(root, items):
     anchor = ui.Label(root, text="anchor")
     anchor.pack()
     bar.open_popup(anchor, items, 0, "insert")
-    return bar, bar._popup_stack[0]
+    return bar, bar.open_popups[0]
 
 
 @pytest.mark.parametrize("keysym, char, state", [("t", "t", 0), ("T", "T", 0x1), ("t", "", _ALT)])
@@ -91,7 +91,7 @@ def test_letter_runs_item_from_a_closed_submenu(root, keysym, char, state) -> No
     bar, popup = _open(root, items)
     assert press_key(popup, keysym, char=char, state=state) is True
     assert ran == ["Task"]
-    assert bar._popup_stack == []
+    assert bar.open_popups == ()
 
 
 def test_umlaut_letter_and_shown_letter_column(root) -> None:
