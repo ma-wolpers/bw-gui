@@ -97,7 +97,7 @@ class _MenuPopupsMixin:
         setattr(popup, "_bw_menu_description_flyout", description_flyout)
         from bw_gui.runtime.overlay_stack import OverlayCategory, register_overlay
 
-        register_overlay(popup, OverlayCategory.MENU, toplevel=popup)
+        register_overlay(popup, OverlayCategory.MENU, toplevel=popup, close=lambda: self._close_on_escape(popup))
         popup.transient(self.root)
         popup.configure(bg=theme["border"], bd=1, highlightthickness=0)
 
@@ -411,6 +411,17 @@ class _MenuPopupsMixin:
                     self._popup_stack[-1].focus_set()
                 except tk.TclError:
                     pass
+
+    def _close_on_escape(self, popup: tk.Toplevel) -> None:
+        """Close *popup* when Escape comes from outside the menu (``close_topmost``).
+
+        Same as Escape inside the menu. A description flyout never has the keyboard, so
+        there the key belongs to the popup whose row it explains.
+        """
+        if getattr(popup, "_bw_menu_description_flyout", False):
+            level = getattr(popup, "_bw_menu_level", 0)
+            popup = self._popup_stack[level - 1]
+        self._on_menu_back_key(popup)
 
     def _show_item_description(
         self, anchor_row: tk.Widget, description: str, level: int, top_key: str

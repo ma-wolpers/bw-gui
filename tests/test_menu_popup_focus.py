@@ -17,7 +17,7 @@ import bw_gui.runtime.screen_placement as sp
 from bw_gui.contracts.screen_geometry import MonitorInfo, MonitorSource, Rect
 from bw_gui.menu.custom_menu_bar import CustomMenuBar
 from bw_gui.menu.menu_types import MenuItem
-from bw_gui.runtime import ui
+from bw_gui.runtime import close_topmost, overlay_state, ui
 
 
 @pytest.fixture
@@ -46,6 +46,29 @@ def test_popup_with_only_disabled_rows_takes_focus(bar):
         popup = menu._popup_stack[0]
         assert focused[-1] is popup
         assert menu._is_menu_managed(focused[-1])  # the watchdog would keep it open
+
+
+def test_escape_from_outside_goes_one_level_back_like_escape_inside(bar):
+    """``close_topmost`` leaves no popup the bar still believes to be open."""
+    menu, anchor, focused = bar
+    items = (MenuItem(type="command", label="Eins"),)
+    with menu._focus_watchdog_suspended():
+        menu.open_popup(anchor, items, 0, "datei")
+        menu.open_popup(anchor, items, 1, "datei")
+        assert close_topmost(anchor) is True
+        assert len(menu._popup_stack) == 1 and focused[-1] is menu._popup_stack[0]
+        assert close_topmost(anchor) is True
+        assert menu._popup_stack == [] and menu._active_key is None
+        assert not overlay_state(anchor).menu_open
+
+
+def test_escape_from_outside_closes_a_flyout_with_its_popup(bar):
+    menu, anchor, _focused = bar
+    with menu._focus_watchdog_suspended():
+        menu.open_popup(anchor, (MenuItem(type="command", label="Eins", description="Erklärung"),), 0, "datei")
+        assert len(menu._popup_stack) == 2
+        assert close_topmost(anchor) is True
+        assert menu._popup_stack == [] and not overlay_state(anchor).menu_open
 
 
 def test_description_flyout_never_takes_focus(bar):

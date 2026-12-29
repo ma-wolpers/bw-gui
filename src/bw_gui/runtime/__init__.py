@@ -7,6 +7,7 @@ from .primitives import fonts, ui, widgets
 from .overlay_stack import (
     OverlayCategory,
     blocking,
+    close_topmost,
     modal_affecting_mode,
     overlay_state,
     register_overlay,
@@ -82,6 +83,7 @@ __all__ = [
     "detect_backend",
     "OverlayCategory",
     "blocking",
+    "close_topmost",
     "modal_affecting_mode",
     "overlay_state",
     "register_overlay",

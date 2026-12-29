@@ -11,6 +11,7 @@ from bw_gui.runtime import ui
 from bw_gui.runtime.overlay_stack import (
     OverlayCategory,
     blocking,
+    close_topmost,
     modal_affecting_mode,
     overlay_state,
     register_overlay,
@@ -80,6 +81,53 @@ def test_diagnostics_reports_unregistered_visible_toplevel(root):
     assert stray in unregistered_visible_toplevels(root)
     register_overlay(root, OverlayCategory.NON_MODAL_POPUP, toplevel=stray)
     assert stray not in unregistered_visible_toplevels(root)
+
+
+def test_close_topmost_without_close_destroys_the_window(root):
+    assert close_topmost(root) is False
+    first, second = ui.Toplevel(root), ui.Toplevel(root)
+    register_overlay(root, OverlayCategory.MODAL_DIALOG, toplevel=first)
+    register_overlay(root, OverlayCategory.NON_MODAL_POPUP, toplevel=second)
+    assert close_topmost(root) is True
+    assert not second.winfo_exists() and first.winfo_exists()
+    assert topmost_window(root) is first
+
+
+def test_close_topmost_asks_the_owner_who_may_hide_or_refuse(root):
+    """Only the owner's way is used: hiding ends the registration, refusing keeps it."""
+    lower, hidden = ui.Toplevel(root), ui.Toplevel(root)
+    calls = []
+    register_overlay(root, OverlayCategory.MODAL_DIALOG, toplevel=lower, close=lambda: calls.append("refused"))
+
+    def _hide() -> None:
+        calls.append("hidden")
+        hidden.withdraw()
+        shown.remove()
+        shown.remove()  # ending it twice does no harm
+
+    shown = register_overlay(root, OverlayCategory.MENU, toplevel=hidden, close=_hide)
+    assert close_topmost(root) is True
+    assert calls == ["hidden"] and hidden.winfo_exists()
+    assert topmost_window(root) is lower
+    assert close_topmost(root) is True
+    assert calls == ["hidden", "refused"] and topmost_window(root) is lower
+
+
+def test_close_topmost_passes_an_owners_exception_on(root):
+    top = ui.Toplevel(root)
+    register_overlay(root, OverlayCategory.MODAL_DIALOG, toplevel=top, close=lambda: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        close_topmost(root)
+
+
+def test_close_topmost_respects_the_popups_question(root):
+    answers = [False, True]
+    popup = ScrollablePopupWindow(
+        root, title="x", geometry="200x100", minsize=(100, 50), request_close_confirmation=lambda: answers.pop(0)
+    )
+    assert close_topmost(root) is True and popup.winfo_exists()
+    assert close_topmost(root) is True and not popup.winfo_exists()
+    assert not overlay_state(root).entries
 
 
 def test_topmost_window_skips_transient_native_and_non_escapable(root):

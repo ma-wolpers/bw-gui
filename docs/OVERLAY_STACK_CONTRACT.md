@@ -6,7 +6,7 @@ and the toplevel scans consumer apps used to do.
 
 ## Entries and categories
 
-`OverlayEntry(overlay_id, category, toplevel, policy)`
+`OverlayEntry(overlay_id, category, toplevel, policy, close)`
 
 | Category | Who registers | Gating |
 |---|---|---|
@@ -18,7 +18,8 @@ and the toplevel scans consumer apps used to do.
 - **Native dialogs:** a native dialog has no Tk toplevel. It is a *modal invocation* with `toplevel=None`, which is allowed only for `MODAL_DIALOG` (otherwise `ValueError`). It is registered for exactly the duration of the blocking call (`try`/`finally`).
 - **What reads the entries:** gating and presets read only categories, never toplevels. Code that needs a toplevel skips `None` entries.
 - **No entry for an open combobox list:** Tk owns that window, and what counts is where a key was typed, not that a list is open. The key router keeps its keys away from shortcuts, independent of an app's preset (`KEYBINDING_CONTRACT.md`, "Open combobox list").
-- **Lifecycle:** `register_overlay(anchor, category, *, toplevel=None, policy=None) -> Subscription` ends automatically on the toplevel's `<Destroy>`.
+- **Lifecycle:** `register_overlay(anchor, category, *, toplevel=None, policy=None, close=None) -> Subscription` ends automatically on the toplevel's `<Destroy>`; `remove()` may be called any number of times.
+- **The owner says how it closes:** `close` is needed as soon as closing is more than destroying the toplevel, i.e. when the owner keeps state about the window, hides it instead of destroying it, or asks first. Without `close` the toplevel is destroyed. Registered today: `ScrollablePopupWindow` (asks `request_close_confirmation`), the settings dialog (Cancel), menu popups (as Escape inside the menu: one level back, a description flyout belongs to the popup it explains).
 
 ## Presets for a binder's `dialog_open`
 
@@ -37,7 +38,9 @@ Korrektor: same shape. Its former `PopupPolicyRegistry` plus scan counted every 
 
 `modal_affecting_mode(w)` and `blocking(w, include_non_modal=True)` have no consumer since the 2026-10 characterizations; they stay part of the contract on purpose (decision 2026-10-18: document, do not remove).
 
-`topmost_window(w)` returns the toplevel Escape may close from the main window: the most recent entry with a toplevel that is not `TRANSIENT` and whose policy allows `close_on_escape` (no policy = allowed); native invocations are skipped. It replaces the consumer registries' `active_popup()` (Korrektor, Blattwerk).
+`topmost_window(w)` returns the toplevel Escape may close from the main window: the most recent entry with a toplevel that is not `TRANSIENT` and whose policy allows `close_on_escape` (no policy = allowed); native invocations are skipped. It replaces the consumer registries' `active_popup()` (Korrektor, Blattwerk). It is a query; destroying the window it returns would bypass the owner.
+
+`close_topmost(w) -> bool` closes that same overlay through its `close` and is what an application's Escape calls. It asks exactly one overlay. `True` means there was one, even if its owner refused (the user answered "no" to a question about unsaved changes); the key press is used up either way. An exception from `close` is not swallowed.
 
 `overlay_state(w)` returns `OverlayState(modal_dialog, menu_open, non_modal_popups, modal_affecting_mode, entries)`.
 

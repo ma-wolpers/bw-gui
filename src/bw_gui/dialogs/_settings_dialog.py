@@ -83,7 +83,7 @@ class TabbedSettingsDialog:
         self._active_section_key = spec.sections[0].key
 
         self.window = ui.Toplevel(parent)
-        register_overlay(self.window, OverlayCategory.MODAL_DIALOG, toplevel=self.window)
+        register_overlay(self.window, OverlayCategory.MODAL_DIALOG, toplevel=self.window, close=self._on_cancel)
         self.window.title(title)
         self.window.transient(parent)
         self.window.geometry(geometry)

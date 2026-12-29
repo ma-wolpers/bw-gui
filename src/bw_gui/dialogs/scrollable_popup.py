@@ -116,6 +116,7 @@ class ScrollablePopupWindow:
             overlay_category,
             toplevel=self._popup_window,
             policy=PopupPolicy(policy_id="bw_gui.scrollable_popup"),
+            close=self._handle_escape_request,  # asks request_close_confirmation, unlike destroy()
         )
         self.after_idle(self._activate_modal_focus)
         self.after(80, self._activate_modal_focus)

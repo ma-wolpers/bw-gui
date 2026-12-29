@@ -17,6 +17,10 @@ Categories keep today's semantics:
 
 Gating never uses one vague "anything open" flag: :func:`overlay_state` reports the
 categories and consumers pick an explicit preset (:func:`blocking`).
+
+Closing belongs to the owner: whoever registers an overlay may say how it closes
+(``close=``), and :func:`close_topmost` asks for exactly that instead of destroying a
+window whose owner would never learn about it.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ __all__ = [
     "OverlayEntry",
     "OverlayState",
     "blocking",
+    "close_topmost",
     "modal_affecting_mode",
     "overlay_state",
     "register_overlay",
@@ -55,12 +60,16 @@ class OverlayCategory(str, Enum):
 
 @dataclass(frozen=True)
 class OverlayEntry:
-    """One open overlay; ``toplevel`` is ``None`` only for a native modal invocation."""
+    """One open overlay; ``toplevel`` is ``None`` only for a native modal invocation.
+
+    ``close`` is the owner's way to close it; ``None`` means destroying the toplevel is enough.
+    """
 
     overlay_id: int
     category: OverlayCategory
     toplevel: Any
     policy: PopupPolicy | None = None
+    close: Callable[[], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -79,8 +88,14 @@ class _OverlayStack:
         self.entries: list[OverlayEntry] = []
         self._ids = itertools.count(1)
 
-    def push(self, category: OverlayCategory, toplevel: Any, policy: PopupPolicy | None) -> tuple[OverlayEntry, Subscription]:
-        entry = OverlayEntry(next(self._ids), category, toplevel, policy)
+    def push(
+        self,
+        category: OverlayCategory,
+        toplevel: Any,
+        policy: PopupPolicy | None,
+        close: Callable[[], object] | None,
+    ) -> tuple[OverlayEntry, Subscription]:
+        entry = OverlayEntry(next(self._ids), category, toplevel, policy, close)
         self.entries.append(entry)
 
         def _remove() -> None:
@@ -100,6 +115,7 @@ def register_overlay(
     *,
     toplevel: Any = None,
     policy: PopupPolicy | None = None,
+    close: Callable[[], object] | None = None,
 ) -> Subscription:
     """Register an open overlay; the subscription ends it (also on the toplevel's ``<Destroy>``).
 
@@ -107,6 +123,9 @@ def register_overlay(
         anchor: Any widget of the interpreter (the overlay's toplevel or its parent).
         toplevel: The overlay's Tk toplevel; ``None`` is only allowed for a native modal
             invocation (``MODAL_DIALOG``).
+        close: How the owner closes the overlay, for :func:`close_topmost`. Needed as soon as
+            closing is more than destroying the toplevel (the owner keeps state about it,
+            hides instead of destroying, or asks first). It may end the registration itself.
 
     Raises:
         ValueError: ``toplevel=None`` with a category other than ``MODAL_DIALOG``.
@@ -114,7 +133,7 @@ def register_overlay(
     category = OverlayCategory(category)
     if toplevel is None and category is not OverlayCategory.MODAL_DIALOG:
         raise ValueError("toplevel=None is only allowed for native modal invocations (MODAL_DIALOG)")
-    _entry, subscription = _stack(anchor).push(category, toplevel, policy)
+    _entry, subscription = _stack(anchor).push(category, toplevel, policy, close)
     if toplevel is not None:
 
         def _on_destroy(event: Any, *, _top: Any = toplevel) -> None:
@@ -173,8 +192,8 @@ def modal_affecting_mode(widget: Any) -> Callable[[], bool]:
     return lambda: overlay_state(widget).modal_affecting_mode
 
 
-def topmost_window(widget: Any) -> Any | None:
-    """Return the toplevel of the most recently opened overlay that Escape may close, or ``None``.
+def _topmost_entry(widget: Any) -> OverlayEntry | None:
+    """The most recently opened overlay that Escape may close, or ``None``.
 
     Candidates are entries with a toplevel whose category is not ``TRANSIENT`` (tooltips
     and drag ghosts are never Escape targets) and whose policy allows
@@ -188,8 +207,38 @@ def topmost_window(widget: Any) -> Any | None:
             continue
         if entry.policy is not None and not entry.policy.close_on_escape:
             continue
-        return entry.toplevel
+        return entry
     return None
+
+
+def topmost_window(widget: Any) -> Any | None:
+    """Return the toplevel Escape may close from the main window, or ``None`` (a pure query).
+
+    To close it, call :func:`close_topmost`; destroying the returned window bypasses its owner.
+    """
+    entry = _topmost_entry(widget)
+    return None if entry is None else entry.toplevel
+
+
+def close_topmost(widget: Any) -> bool:
+    """Close the overlay :func:`topmost_window` names, the way its owner closes it.
+
+    Calls the entry's ``close``; without one the toplevel is destroyed. Exactly one overlay
+    is asked per call. An exception from ``close`` is not swallowed.
+
+    Returns:
+        ``True`` if there was an overlay to close. Its owner may still refuse, e.g. when the
+        user answers a question about unsaved changes with "no"; the key press is used up
+        either way. ``False`` if nothing Escape may close is open.
+    """
+    entry = _topmost_entry(widget)
+    if entry is None:
+        return False
+    if entry.close is not None:
+        entry.close()
+    else:
+        entry.toplevel.destroy()  # also ends the registration (<Destroy>)
+    return True
 
 
 def unregistered_visible_toplevels(widget: Any) -> list[Any]:
