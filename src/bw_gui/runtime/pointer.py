@@ -12,6 +12,10 @@ no Tk syntax and no matching decision is delegated: per the dispatch-channel rul
 gesture recognition may use raw sequences. Semantics 1:1 to Tk: on a double click
 ``count=1`` fires for the first press and ``count=2`` for the second; without a
 ``count=2`` subscription the second press is an ordinary ``count=1`` press.
+
+A widget that is dragged **and** double-clicked uses ``bind_drag(on_double=...)``
+instead of a second ``bind_click(count=2)``: Tk hands a press only to the most specific
+sequence of a tag, so next to a ``count=2`` hook the drag never sees the second press.
 """
 
 from __future__ import annotations
@@ -283,6 +287,7 @@ def bind_drag(
     on_move: Callable[[DragEvent], object] | None = None,
     on_end: Callable[[DragEvent], object] | None = None,
     on_cancel: Callable[[CancelReason], object] | None = None,
+    on_double: Callable[[DragEvent], object] | None = None,
     button: Button = Button.PRIMARY,
     threshold: int = 0,
     cancel_on_escape: bool = False,
@@ -311,6 +316,10 @@ def bind_drag(
       same drag (``on_move``, no ``on_start``); otherwise ``on_end`` follows with the
       event of the release. A key press, focus loss of the toplevel or a later press
       ends the wait at once with ``on_end``.
+    * ``on_double`` is asked at the second press of a double click (Tk's recognition),
+      before anything of that press starts; the first press has had its ``on_start`` and
+      ``on_end``. ``HANDLED``: the press is used up, no drag. Otherwise the press begins
+      a drag like any other. A third quick press is an ordinary one again.
     """
     backend = detect_backend(widget)
     state: dict[str, _DragSession | None] = {"session": None}
@@ -356,7 +365,7 @@ def bind_drag(
 
     stop = "break" if consume_when is not None else None
 
-    def _press(event: Any) -> str | None:
+    def _press(event: Any, *, double: bool = False) -> str | None:
         waiting = state["session"]
         if waiting is not None and waiting.held is not None:
             # By event time, not by the timer: a busy program delivers a much later press before the timer runs.
@@ -367,7 +376,12 @@ def bind_drag(
             _end_held()
         if consume_when is not None and not consume_when(modifiers_from_event(event, backend)):
             return None
-        session = state["session"] = _DragSession(widget, event, backend)
+        session = _DragSession(widget, event, backend)
+        if double:
+            _finish()  # nothing is left of the first press, whatever the callback does or raises
+            if coerce_result(on_double(session.make(event))) is EventResult.HANDLED:
+                return "break"
+        state["session"] = session
         if threshold <= 0:
             _begin(session, event)
         return stop
@@ -411,6 +425,11 @@ def bind_drag(
         _bind(widget, f"<B{number}-Motion>", _motion),
         _bind(widget, f"<ButtonRelease-{number}>", _release),
     ]
+    if on_double is not None:
+        parts += [
+            _bind(widget, f"<Double-ButtonPress-{number}>", lambda event: _press(event, double=True)),
+            _bind(widget, f"<Triple-ButtonPress-{number}>", _press),  # else Tk reports the third press as "Double" again
+        ]
     toplevel = widget.winfo_toplevel()
     focus_id = toplevel.bind("<FocusOut>", _focus_out, add="+")
 

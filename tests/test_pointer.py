@@ -224,6 +224,98 @@ def test_removing_the_subscription_drops_a_held_release(canvas):
     assert ended == []
 
 
+def _double_clickable(canvas, result=None, **options):
+    """A drag with every callback recorded; ``result`` is what ``on_double`` answers (an exception is raised)."""
+    log = []
+
+    def on_double(event):
+        log.append(("double", event.x, event.y))
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    subscription = bind_drag(
+        canvas,
+        on_start=lambda e: log.append("start"),
+        on_move=lambda e: log.append("move"),
+        on_end=lambda e: log.append("end"),
+        on_double=on_double,
+        **options,
+    )
+    return log, subscription
+
+
+def _click(canvas, *, time, x=5, y=5):
+    canvas.event_generate("<ButtonPress-1>", x=x, y=y, time=time)
+    canvas.event_generate("<ButtonRelease-1>", x=x, y=y, time=time + 20)
+
+
+def test_double_press_is_asked_before_a_drag_and_can_use_up_the_press(canvas):
+    log, _sub = _double_clickable(canvas, EventResult.HANDLED)
+    _click(canvas, time=1000)
+    canvas.event_generate("<ButtonPress-1>", x=5, y=5, time=1100)
+    canvas.event_generate("<B1-Motion>", x=50, y=5, time=1110)
+    canvas.event_generate("<ButtonRelease-1>", x=50, y=5, time=1120)
+    assert log == ["start", "end", ("double", 5, 5)]
+
+
+def test_a_double_press_nobody_handles_drags_as_usual(canvas):
+    log, _sub = _double_clickable(canvas)
+    _click(canvas, time=1000)
+    canvas.event_generate("<ButtonPress-1>", x=5, y=5, time=1100)
+    canvas.event_generate("<B1-Motion>", x=50, y=5, time=1110)
+    canvas.event_generate("<ButtonRelease-1>", x=50, y=5, time=1120)
+    assert log == ["start", "end", ("double", 5, 5), "start", "move", "end"]
+
+
+def test_the_third_quick_press_is_an_ordinary_one(canvas):
+    log, _sub = _double_clickable(canvas, EventResult.HANDLED)
+    for time in (1000, 1100, 1200):
+        _click(canvas, time=time)
+    assert log == ["start", "end", ("double", 5, 5), "start", "end"]
+
+
+def test_resuming_after_a_dropout_is_no_double_press(canvas):
+    log, _sub = _double_clickable(canvas, EventResult.HANDLED, resume_within=250)
+    canvas.event_generate("<ButtonPress-1>", x=5, y=5, time=1000)
+    canvas.event_generate("<B1-Motion>", x=40, y=5, time=1010)
+    canvas.event_generate("<B1-Motion>", x=5, y=5, time=1020)
+    canvas.event_generate("<ButtonRelease-1>", x=5, y=5, time=1030)
+    canvas.event_generate("<ButtonPress-1>", x=5, y=5, time=1080)
+    canvas.event_generate("<ButtonRelease-1>", x=5, y=5, time=1090)
+    assert not any(entry[0] == "double" for entry in log) and log.count("start") == 1
+
+
+def test_an_exception_in_on_double_leaves_no_drag(canvas, _shared_tk_root):
+    errors = []
+    previous = _shared_tk_root.report_callback_exception
+    _shared_tk_root.report_callback_exception = lambda *args: errors.append(args[1])
+    try:
+        log, _sub = _double_clickable(canvas, RuntimeError("boom"))
+        _click(canvas, time=1000)
+        _click(canvas, time=1100)
+        assert log == ["start", "end", ("double", 5, 5)] and len(errors) == 1
+        _click(canvas, time=9000)
+        assert log[-2:] == ["start", "end"]
+    finally:
+        _shared_tk_root.report_callback_exception = previous
+
+
+def test_consume_when_is_asked_before_on_double(canvas):
+    log, _sub = _double_clickable(canvas, EventResult.HANDLED, consume_when=lambda _modifiers: False)
+    _click(canvas, time=1000)
+    _click(canvas, time=1100)
+    assert log == []
+
+
+def test_removing_the_subscription_also_ends_on_double(canvas):
+    log, subscription = _double_clickable(canvas, EventResult.HANDLED)
+    subscription.remove()
+    for time in (1000, 1100, 1200):
+        _click(canvas, time=time)
+    assert log == []
+
+
 def test_drag_exception_resets_and_stops_callbacks(canvas, _shared_tk_root):
     events = []
     reported = []

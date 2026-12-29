@@ -35,6 +35,7 @@ Every hook binds on the widget's `bwkeys:<path>` tag (before its class bindings)
 
 - On a double click, `count=1` fires for the first press and `count=2` for the second.
 - Without a `count=2` subscription, the second press is a normal `count=1` press.
+- On a widget with `bind_drag`, use its `on_double` instead of `count=2`: Tk hands a press only to the most specific sequence of a tag, so the drag would never see the second press.
 
 ## Pointer groups (many widgets, one behaviour)
 
@@ -48,7 +49,7 @@ Lifetime: without `owner` the subscription lives as long as the interpreter (the
 
 ## Drag
 
-`bind_drag(widget, *, on_start, on_move, on_end, on_cancel, button, threshold=0, cancel_on_escape=False, consume_when=None, resume_within=0)`:
+`bind_drag(widget, *, on_start, on_move, on_end, on_cancel, on_double, button, threshold=0, cancel_on_escape=False, consume_when=None, resume_within=0)`:
 
 - **Press:** creates a candidate. `on_start` fires at press (threshold 0) or when the threshold is first exceeded.
 - **Grab:** Tk's implicit grab delivers motion and release across widget and window borders. bw-gui never calls `grab_set`.
@@ -65,6 +66,12 @@ Lifetime: without `owner` the subscription lives as long as the interpreter (the
   - Otherwise `on_end` follows with the event of the release. It comes at once if a key is pressed (modifiers aside; the key then acts on the finished drag and is not consumed), the toplevel loses the focus, or a later press begins.
   - Limit: a press on **another** widget within the time is handled before `on_end`.
   - Limit: a longer gap (reconnecting) ends the drag; 250 ms is an estimate, not a measurement.
+- **Double press:** `on_double(DragEvent)` is asked at the second press of a double click (Tk's recognition), before `on_start`.
+  - The first press has been reported completely before (`on_start`, `on_end`).
+  - `HANDLED` uses the press up: no drag, and motion and release of it report nothing. Any other result begins a drag as usual.
+  - A third quick press is an ordinary press again.
+  - A press that resumes a drag after a dropout (`resume_within`) is never a double press. `consume_when` is asked first.
+  - An exception leaves no drag behind. The callback may delete canvas items, move the focus and open an editor.
 - **Destroy:** the widget being destroyed silently discards the state.
 - **Exceptions:** an exception in a callback resets the drag (reported by Tk); no further callback of that drag runs.
 - **Re-entrancy:** callbacks may destroy the widget but must not start a new drag.
