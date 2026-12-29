@@ -68,6 +68,7 @@ Code and configuration always use the English notation above. Everything shown t
 - `compose_menu_label(label, shortcut)`: menu text `Label (Strg+Z)`.
 - `format_shortcut_label` / `compose_action_label`: compact `Label [Strg+R]`.
 - `humanize_key_group(keys)`: related keys as one group for key lines; shared modifiers are named once (`Strg+Links/Rechts`, `Strg++/-/0`), all four arrows with the same modifiers become `Pfeile` (`Strg+Shift+Pfeile`).
+- `iter_overview_lines(entries)` (`shortcuts/overview.py`): the lines of a shortcut overview, `Strg+1/2/3   Vorschau / beides / Schreibbereich`. `registry_overview_entries(registry.all())` makes the entries of a registry: `description` is the label, rows with `metadata={OVERVIEW_GROUP_KEY: <binding_id>}` add only their key to another row's line. Any other key table gets an adapter that returns `OverviewEntry`s. A group without exactly one label raises `ValueError`.
 
 All of them also take several alternatives (a tuple of shortcuts, unbound `None` entries left out), shown as `Strg+Entf oder Strg+Rücktaste`; `compose_hover_text_for_intent(intent=(a, b))` resolves one key per intent.
 

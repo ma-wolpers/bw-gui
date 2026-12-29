@@ -184,6 +184,7 @@ re-exports the moved names, so import paths stay stable:
 | `menu/_menu_mnemonics.py` | pure mnemonic rules: normalisation, subtree search with uniqueness check, right-aligned letter column (no Tk) |
 | `menu/_toggle_glyphs.py`, `native_toggles.py` | binary menu entries (glyphs, click resolution, native-menu helpers) |
 | `contracts/key_spec.py`, `key_event.py`, `events.py`, `subscription.py` | semantic keyboard contract (no Tk) |
+| `shortcuts/label_formatter.py`, `shortcuts/overview.py` | how keys are shown to the user: names, hints, and the lines of a shortcut overview (no Tk; `KEYBINDING_CONTRACT.md`, "Display") |
 | `runtime/_key_channel.py`, `key_router.py`, `shortcuts.py`, `widget_keys.py`, `text_input.py`, `_tk_identity.py` | keyboard dispatch; see `KEYBINDING_CONTRACT.md` |
 | `hosting/module_host.py` | `ModuleHost`: several `BwBaseWindow` apps as modules of one window (top layer, imported by nothing in bw-gui; `MODULE_HOST_CONTRACT.md`) |
 | `runtime/_module_slot.py` | what `BwBaseWindow` and the binders know of a host: `ModuleSlot`, the slot being built, `module_of`, conflict rule, `EmbeddedShell`, `MenuSink` (host only via the `ModuleHostLike` protocol) |
