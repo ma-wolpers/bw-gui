@@ -82,10 +82,30 @@ def _view_editor() -> Sdf:
     return union(body, tip)
 
 
+def _undo() -> Sdf:
+    """An arrow to the left that comes back in a bow: unlike ``rotate_left`` no circle."""
+    bow = union(polyline([(-5.6, -2.6), (2.0, -2.6)], STROKE), arc(2.0, 1.2, 3.8, -90.0, 90.0, STROKE),
+                polyline([(2.0, 5.0), (-2.6, 5.0)], STROKE))
+    return union(bow, polyline([(-2.6, -5.8), (-5.8, -2.6), (-2.6, 0.6)], STROKE))
+
+
+def _pin() -> Sdf:
+    """A drawing pin seen from the side."""
+    head = polyline([(-3.2, -6.0), (3.2, -6.0)], STROKE)
+    body = polygon([(-2.2, -6.0), (2.2, -6.0), (2.2, -1.6), (4.6, 1.2), (-4.6, 1.2), (-2.2, -1.6)])
+    return union(head, body, polyline([(0.0, 1.2), (0.0, 6.4)], 0.6))
+
+
+def _pointer() -> Sdf:
+    """The arrow of the mouse pointer."""
+    return polygon([(-4.2, -6.8), (-4.2, 5.2), (-1.4, 2.6), (0.5, 6.8), (2.7, 5.8), (0.9, 1.8), (4.8, 1.8)])
+
+
 def icon_shapes() -> dict[str, Sdf]:
     """Every icon by name (the names ``bw_gui.theming._icons.ICON_NAMES`` offers)."""
     rotate_left = _rotate_left()
     flip_horizontal = _flip_horizontal()
+    undo = _undo()
     chevron_down = polyline([(-4.0, -2.0), (0.0, 2.0), (4.0, -2.0)], 1.0)
     return {
         "layout_stack": union(_box(0.0, -3.8, 6.2, 2.4), _box(0.0, 3.8, 6.2, 2.4)),
@@ -100,6 +120,10 @@ def icon_shapes() -> dict[str, Sdf]:
         "chevron_right": transformed(chevron_down, SWAP_XY),
         "view_preview": _view_preview(),
         "view_editor": _view_editor(),
+        "undo": undo,
+        "redo": transformed(undo, MIRROR_X),
+        "pin": _pin(),
+        "pointer": _pointer(),
     }
 
 

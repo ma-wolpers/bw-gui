@@ -49,7 +49,7 @@ __all__ = ["ICON_NAMES", "button_icon", "refresh_button_icon", "set_button_icon"
 ICON_ASSETS = AssetRoot(__file__, "../assets/icons")
 ICON_NAMES: tuple[str, ...] = (
     "layout_stack", "layout_columns", "layout_tabs", "rotate_left", "rotate_right", "flip_horizontal",
-    "flip_vertical", "chevron_down", "chevron_right", "view_preview", "view_editor",
+    "flip_vertical", "chevron_down", "chevron_right", "view_preview", "view_editor", "undo", "redo", "pin", "pointer",
 )
 """Every drawn icon (the names ``tools/build_icon_assets.py`` renders)."""
 
@@ -88,12 +88,18 @@ def icon_image(widget: tk.Misc, name: str, colour: str) -> tk.PhotoImage:
     """
     rgb = _rgb(widget, colour)
     root = widget._root()
-    density = density_for_scaling(float(root.tk.call("tk", "scaling")))
+    density = density_for_widget(widget)
     images: dict = root.__dict__.setdefault(_IMAGES_ATTR, {})
     key = (name, density, rgb)
     if key not in images:
         images[key] = tk.PhotoImage(master=root, format="png", data=_encoded(name, density, rgb))
     return images[key]
+
+
+def image_spec(images: list[tuple[str, tk.PhotoImage]]) -> tuple:
+    """What ttk's ``-image`` takes for pictures per state (the first entry is the normal one)."""
+    (_normal, first), *per_state = images
+    return (first, *(part for entry in per_state for part in entry))
 
 
 def _rgb(widget: tk.Misc, colour: str) -> tuple[int, int, int]:
@@ -107,6 +113,28 @@ def button_icon(button: ttk.Button) -> str | None:
     return getattr(button, _ICON_ATTR, None)
 
 
+def density_for_widget(widget: tk.Misc) -> float:
+    """Density of the icons on *widget*'s screen (1.0 at 96 DPI)."""
+    return density_for_scaling(float(widget.tk.call("tk", "scaling")))
+
+
+def icon_images(button: ttk.Button, name: str) -> list[tuple[str, tk.PhotoImage]]:
+    """The icon in the text colour of *button*'s style: ``("", normal)``, then one entry per ttk state.
+
+    For bw-gui's own widgets that put the icon into a picture of theirs (the tiles of a tool
+    bar); a plain button uses :func:`set_button_icon`.
+    """
+    style_name = str(button.cget("style")) or button.winfo_class()
+    style = ttk.Style(button)
+
+    def image(state: tuple[str, ...]) -> tk.PhotoImage:
+        """The icon in the colour the text has in this state."""
+        colour = str(style.lookup(style_name, "foreground", state) or style.lookup(".", "foreground"))
+        return icon_image(button, name, colour)
+
+    return [("", image(()))] + [(state, image((state,))) for state in _STATES]
+
+
 def refresh_button_icon(button: ttk.Button) -> None:
     """Colour *button*'s icon from its style's foreground again (no-op without icon).
 
@@ -115,17 +143,7 @@ def refresh_button_icon(button: ttk.Button) -> None:
     name = button_icon(button)
     if name is None or not button.winfo_exists():
         return
-    style_name = str(button.cget("style")) or button.winfo_class()
-    style = ttk.Style(button)
-
-    def image(state: tuple[str, ...]) -> tk.PhotoImage:
-        colour = str(style.lookup(style_name, "foreground", state) or style.lookup(".", "foreground"))
-        return icon_image(button, name, colour)
-
-    spec: list = [image(())]
-    for state in _STATES:
-        spec += [state, image((state,))]
-    button.configure(image=tuple(spec), compound=getattr(button, _COMPOUND_ATTR, "image"))
+    button.configure(image=image_spec(icon_images(button, name)), compound=getattr(button, _COMPOUND_ATTR, "image"))
 
 
 def set_button_icon(button: ttk.Button, name: str, *, text_beside: bool = False) -> None:

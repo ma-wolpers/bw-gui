@@ -20,3 +20,26 @@ A narrow bar of tools beside a page. The most used tools have a fixed place each
 - `deselect(choice)` is for a selection of objects that differ; the faces stay.
 - Hidden slots (`set_hidden`) keep everything; a pinned drawer is back as soon as its slot is.
 - The bar shows shortcuts, it binds none. The program's key table stays the only place that does.
+
+## The bar
+
+```python
+bar = ToolBar(page, model, face=picture_of, on_use=use_tool, on_menu=show_bar_menu, side="right")
+bar.pack(side="right", fill="y")
+...
+model.select("wrong")   # e.g. by a key
+bar.refresh()
+```
+
+- `face(key) -> TileFace` gives a picture (`image`), a drawn icon (`icon`, `ICON_CONTRACT.md`) or a few characters (`text`); for a slot without items it gets the slot's key. It is asked at every refresh: return kept pictures. A picture is never changed in place, a new one is drawn instead.
+- **Every tile has the same size.** The picture is centred on 30 x 22 px (at 96 DPI, `face_size` changes it); a larger one raises `ValueError`. Beside it stands the key, or `›` where a drawer opens. A key of several characters ("Strg+Z") is only in the tooltip.
+- GRENZE: a disabled tile dims its text and icon, not a picture of the program: Tk cannot fade a picture.
+- `on_use(key)` runs exactly once per click, also on the item already chosen, after the model has changed. It may change the model, replace the slots or destroy the bar. If it raises, the previous choice comes back (unless the program chose something else itself) and the exception goes on.
+- `refresh()` shows the model as it is and calls nobody back. The model tells nobody that it changed, so the program calls `refresh()` after changing it; after `on_use` the bar does that itself.
+- A theme switch draws every tile again; `face` is asked for that too.
+- `on_menu(slot_key, point)` is the right click, `None` as key beside the tiles.
+- `side` turns the bar into a column or a row, the program packs it. Without room for all tiles it wraps (`FlowFrame`).
+
+## Guard
+
+`tests/test_tool_bar_model.py` (model), `tests/test_tool_bar_tk.py` (bar).

@@ -169,7 +169,7 @@ re-exports the moved names, so import paths stay stable:
 | `theming/_theme_manager.py` | theme registry, intensity, current (ambient) theme, tinting; re-exports the two below |
 | `theming/_color_math.py` | pure color math (`_mix`, luminance, contrast) |
 | `theming/_ttk_theme.py` | `configure_ttk_theme` (ttk style catalog) |
-| `theming/_button_styles.py` | button family (`TButton` neutral, `Action.Tinted`, intents with disabled state, `Dialog.*` size step, `SelectedTile`) and `configure_tinted_button_style` on `tinted_color` |
+| `theming/_button_styles.py` | button family (`TButton` neutral, `Action.Tinted`, intents with disabled state, `Dialog.*` size step, `Tile`/`SelectedTile`) and `configure_tinted_button_style` on `tinted_color` |
 | `theming/_surfaces.py` | surfaces: surface colours, transparent content styles, `surface_of`, derived styles per interpreter (`THEME_CONTRACT.md`, "Surfaces") |
 | `runtime/_surface_widgets.py` | the surface-aware primitives `Label`, `Checkbutton`, `Radiobutton`, `Frame`, `Labelframe` of `bw_gui.runtime.widgets` |
 | `theming/_icons.py` | drawn icons on ttk buttons: masks from `assets/icons`, coloured per style state, recoloured on theme switch (`ICON_CONTRACT.md`) |
@@ -204,6 +204,7 @@ re-exports the moved names, so import paths stay stable:
 | `widgets/suggestion_popup.py` | `SuggestionPopup`: suggestions beside a text field that keeps the focus; no keys of its own; see `SUGGESTION_POPUP_CONTRACT.md` |
 | `contracts/oriented_box.py`, `widgets/transform_frame.py` | frame with grips around a selected canvas object: pure geometry of a turned box and its drags, then drawing and hit test; see `TRANSFORM_FRAME_CONTRACT.md` |
 | `contracts/tool_bar.py` | `ToolBarModel`: slots, faces, selections and pinned drawer of a tool bar, without Tk; see `TOOL_BAR_CONTRACT.md` |
+| `widgets/tool_bar/` | `ToolBar` (`_bar.py`), the tile every view uses (`_tile.py`), look and use of an item (`_tools.py`); see `TOOL_BAR_CONTRACT.md` |
 | `widgets/data_grid/` | `DataGrid` (`_grid.py`), regions (`_region.py`), Tk-free layout/visibility/clipping (`_model.py`); see `DATA_GRID_CONTRACT.md` |
 | `testing/hub_guards.py` | hub-model guards for embedded apps: a public entry imports without Tk (fresh interpreter), the app never imports its hub (AST, uses `_source_index`) |
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |

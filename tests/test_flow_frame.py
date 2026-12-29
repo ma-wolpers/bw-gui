@@ -106,3 +106,20 @@ def test_add_rejects_foreign_children_and_clear_destroys(root) -> None:
     root.update()
     assert flow.items == ()
     assert not any(child.winfo_exists() for child in children)
+
+
+def test_a_vertical_flow_fills_columns_and_asks_for_their_width(root) -> None:
+    holder = widgets.Frame(root, width=300, height=90)
+    holder.pack_propagate(False)
+    holder.pack(side="top")
+    flow = FlowFrame(holder, gap_x=5, gap_y=2, vertical=True)
+    for _ in range(5):
+        flow.add(widgets.Frame(flow, width=20, height=30))
+    flow.pack(side="left", fill="y")
+    root.update()
+
+    assert [(child.winfo_x(), child.winfo_y()) for child in flow.items] == [(0, 0), (0, 32), (25, 0), (25, 32), (50, 0)]
+    assert flow.winfo_width() == 70
+    holder.configure(height=200)
+    root.update()
+    assert flow.winfo_width() == 20

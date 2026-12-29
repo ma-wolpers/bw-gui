@@ -5,12 +5,13 @@ label + entry pairs, chips) that must stay fully visible in a narrow area
 instead of being clipped at the right edge. ``pack(side="left")`` cannot wrap;
 ``FlowFrame`` places its children itself and requests exactly the height the
 wrapped rows need, so an enclosing ``ScrollableFrame`` sees the real content
-height.
+height. With ``vertical=True`` the same rule runs top to bottom: the children fill
+columns and wrap at the available height (a tool bar at the side of a page).
 
 The geometry is computed by the pure function :func:`compute_flow_layout`
 (no Tk), so the wrapping rule is testable on its own. The widget only measures
 its children, applies the positions with ``place`` and re-runs the layout when
-its width changes or a child's size changes (``bw_gui.runtime.on_resize``),
+its width (vertical: its height) changes or a child's size changes (``bw_gui.runtime.on_resize``),
 coalesced to one layout per idle cycle.
 """
 
@@ -68,30 +69,40 @@ def compute_flow_layout(
     return positions, y
 
 
+def _swapped(pairs: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The same sizes or positions with x and y exchanged: columns are rows seen across."""
+    return [(second, first) for first, second in pairs]
+
+
 class FlowFrame(widgets.Frame):
-    """A ``ttk.Frame`` whose children wrap into rows (see the module docstring).
+    """A ``ttk.Frame`` whose children wrap into rows, or into columns (see the module docstring).
 
     Children are created with the ``FlowFrame`` as master and registered with
     :meth:`add`; never ``pack``/``grid`` them yourself. The frame requests the
     width of its widest child (it can shrink down to that) and the height of
-    the wrapped rows.
+    the wrapped rows; a vertical one the height of its tallest child and the
+    width of its columns.
     """
 
-    def __init__(self, master: Any, *, gap_x: int = 8, gap_y: int = 4, **frame_kwargs: Any) -> None:
+    def __init__(
+        self, master: Any, *, gap_x: int = 8, gap_y: int = 4, vertical: bool = False, **frame_kwargs: Any
+    ) -> None:
         """Build an empty flow.
 
         Args:
             master: Parent widget.
-            gap_x: Horizontal space between children of a row (pixels).
-            gap_y: Vertical space between rows (pixels).
+            gap_x: Horizontal space between neighbours (pixels).
+            gap_y: Vertical space between neighbours (pixels).
+            vertical: ``True`` fills columns from the top and wraps at the available height.
             **frame_kwargs: Forwarded to ``ttk.Frame`` (e.g. ``style``).
         """
         super().__init__(master, **frame_kwargs)
         self._gap_x = gap_x
         self._gap_y = gap_y
+        self._vertical = vertical
         self._items: list[Any] = []
         self._layout_scheduled: str | None = None
-        self._laid_out_width: int | None = None
+        self._laid_out_room: int | None = None
         on_resize(self, self._on_own_resize)
 
     @property
@@ -126,7 +137,7 @@ class FlowFrame(widgets.Frame):
         self._schedule_layout()
 
     def relayout(self) -> None:
-        """Lay the children out now for the current width (also run on idle after changes)."""
+        """Lay the children out now for the current room (also run on idle after changes)."""
         if self._layout_scheduled is not None:
             try:
                 self.after_cancel(self._layout_scheduled)
@@ -138,14 +149,23 @@ class FlowFrame(widgets.Frame):
         live = [child for child in self._items if child.winfo_exists()]
         self._items = live
         sizes = [(child.winfo_reqwidth(), child.winfo_reqheight()) for child in live]
-        width = self.winfo_width() if self.winfo_ismapped() else None
-        positions, total_height = compute_flow_layout(sizes, width, gap_x=self._gap_x, gap_y=self._gap_y)
+        room = self._room(self.winfo_width(), self.winfo_height()) if self.winfo_ismapped() else None
+        if self._vertical:
+            across, total = compute_flow_layout(_swapped(sizes), room, gap_x=self._gap_y, gap_y=self._gap_x)
+            positions = _swapped(across)
+            requested = (max(total, 1), max((height for _width, height in sizes), default=1))
+        else:
+            positions, total = compute_flow_layout(sizes, room, gap_x=self._gap_x, gap_y=self._gap_y)
+            requested = (max((width for width, _height in sizes), default=1), max(total, 1))
         for child, (x, y) in zip(live, positions):
             child.place(x=x, y=y)
-        requested_width = max((size[0] for size in sizes), default=1)
-        if (int(self.cget("width") or 0), int(self.cget("height") or 0)) != (requested_width, max(total_height, 1)):
-            self.configure(width=requested_width, height=max(total_height, 1))
-        self._laid_out_width = width
+        if (int(self.cget("width") or 0), int(self.cget("height") or 0)) != requested:
+            self.configure(width=requested[0], height=requested[1])
+        self._laid_out_room = room
+
+    def _room(self, width: int, height: int) -> int:
+        """The side the children wrap at."""
+        return height if self._vertical else width
 
     def _schedule_layout(self) -> None:
         """Coalesce layout requests to one run per idle cycle."""
@@ -153,6 +173,6 @@ class FlowFrame(widgets.Frame):
             self._layout_scheduled = self.after_idle(self.relayout)
 
     def _on_own_resize(self, event: Any) -> None:
-        """Re-flow only when the width changed (own height changes come from the layout)."""
-        if event.width != self._laid_out_width:
+        """Re-flow only when the side that wraps changed (changes of the other one come from the layout)."""
+        if self._room(event.width, event.height) != self._laid_out_room:
             self._schedule_layout()

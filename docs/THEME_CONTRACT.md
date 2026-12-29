@@ -112,9 +112,9 @@ One family in every program (`theming/_button_styles.py`, user decisions 2026-12
 | `Action.Tinted.TButton` | opt-in tint (soft accent, accent text) for buttons that open something or lead somewhere |
 | `Action.Primary/Warn/Danger/Success.TButton` | emphasis and warning colours |
 | `Dialog.TButton`, `Dialog.Action.<Intent>.TButton` | closing buttons of a dialog (OK, Abbrechen, Speichern): only the padding `(12, 5)` |
-| `SelectedTile.TButton` | the selected one of several image buttons |
+| `Tile.TButton`, `SelectedTile.TButton` | one of several image buttons, and the selected one; a letter beside the image is small (`TOOL_BAR_CONTRACT.md`) |
 
-- Every style except `TButton` sets colours only; padding, relief and border width come from `TButton` through ttk's style chain (`Dialog.Action.Primary.TButton` → `Action.Primary.TButton` → `TButton`).
+- Every style except `TButton` sets colours only (the tiles also a smaller font); padding, relief and border width come from `TButton` through ttk's style chain (`Dialog.Action.Primary.TButton` → `Action.Primary.TButton` → `TButton`).
 - Each intent maps `disabled` itself: ttk does not fall back to the parent's map for an option the child maps.
 - A program's own button with a colour that carries meaning uses `configure_tinted_button_style(root, name, mix_color=…, degree=…, base_token=…, foreground=…)` under its own name ("Domain Colours", "Style ownership").
 

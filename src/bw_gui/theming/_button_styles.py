@@ -10,7 +10,8 @@ One family, decided 2026-12-25 for all programs:
   dialog (OK, Abbrechen, Speichern): only a larger padding. Colours and states come from
   the intent style through ttk's style chain (``Dialog.Action.Primary.TButton`` falls
   back to ``Action.Primary.TButton``, then ``TButton``).
-- ``SelectedTile.TButton`` — the selected one of several image buttons.
+- ``Tile.TButton`` and ``SelectedTile.TButton`` — one of several image buttons and the
+  selected one of them (the tiles of a tool bar); a letter beside the image is small.
 - :func:`configure_tinted_button_style` — a program's own domain button (a colour that
   carries meaning, e.g. a lesson type), built on :func:`tinted_color`.
 
@@ -36,6 +37,10 @@ DIALOG_BUTTON_PADDING = (12, 5)
 
 COMPACT_BUTTON_PADDING = (4, 2)
 """Padding of ``TButton``; every other button style inherits it through the style chain."""
+
+
+TILE_FONT = ("Segoe UI", 8)
+"""Font of the letter or the few characters on a tile."""
 
 
 def _intent_colours(theme: Mapping[str, str]) -> dict[str, tuple[str, str, str]]:
@@ -92,17 +97,19 @@ def configure_button_styles(style: ttk.Style, theme: Mapping[str, str]) -> None:
         )
     for name in ("TButton", *intents):
         style.configure(f"Dialog.{name}", padding=DIALOG_BUTTON_PADDING)
-    _configure_selected_tile(style, theme)
+    _configure_tiles(style, theme)
 
 
-def _configure_selected_tile(style: ttk.Style, theme: Mapping[str, str]) -> None:
-    """``SelectedTile.TButton``: selected image button whose icon carries its own colour.
+def _configure_tiles(style: ttk.Style, theme: Mapping[str, str]) -> None:
+    """``Tile.TButton`` (only the small font) and ``SelectedTile.TButton``: image buttons whose icon carries its own colour.
 
     A full accent fill would swallow the icon, so the selection is a soft tint plus a
     2 px accent frame (clam border: bordercolor outside, light/darkcolor inside).
     """
+    style.configure("Tile.TButton", font=TILE_FONT)
     style.configure(
         "SelectedTile.TButton",
+        font=TILE_FONT,
         background=theme["accent_soft"],
         foreground=theme["fg_primary"],
         bordercolor=theme["accent"],

@@ -145,7 +145,8 @@ own row, rows as tall as their tallest child), and it requests the wrapped
 height, so the enclosing `ScrollableFrame` scrolls the real content height.
 Children are created with the `FlowFrame` as master and registered with
 `add()`; `clear()` destroys them. `FlowFrame` lays out, it does not scroll -
-it is not a third scroll primitive.
+it is not a third scroll primitive. `FlowFrame(vertical=True)` turns the rule:
+the children fill columns and wrap at the available height (`ToolBar`).
 
 ## `ScrollableImagePreview`
 
