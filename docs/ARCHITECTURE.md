@@ -199,6 +199,7 @@ re-exports the moved names, so import paths stay stable:
 | `widgets/canvas_shapes.py` | rounded rectangles (`rounded_rect_points`, `create_rounded_rectangle`) |
 | `widgets/card_board/` | `CardBoard` (`_board.py`), Tk-free model/layout/navigation (`_model.py`, `_layout.py`, `_navigation.py`) and renderer; see `CARD_BOARD_CONTRACT.md` |
 | `widgets/canvas_text_editor.py` | `CanvasTextEditor`: text field over a spot of a canvas, as a field in a box (CardBoard) or as text on the page (`CanvasTextLook`); see `CANVAS_TEXT_EDITOR_CONTRACT.md` |
+| `contracts/oriented_box.py`, `widgets/transform_frame.py` | frame with grips around a selected canvas object: pure geometry of a turned box and its drags, then drawing and hit test; see `TRANSFORM_FRAME_CONTRACT.md` |
 | `widgets/data_grid/` | `DataGrid` (`_grid.py`), regions (`_region.py`), Tk-free layout/visibility/clipping (`_model.py`); see `DATA_GRID_CONTRACT.md` |
 | `testing/hub_guards.py` | hub-model guards for embedded apps: a public entry imports without Tk (fresh interpreter), the app never imports its hub (AST, uses `_source_index`) |
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |

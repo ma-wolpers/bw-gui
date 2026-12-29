@@ -76,14 +76,23 @@ def _encoded(name: str, density: float, colour: tuple[int, int, int]) -> str:
     return base64.b64encode(encode_rgba(width, height, pixels)).decode("ascii")
 
 
-def _photo(button: tk.Misc, name: str, colour: tuple[int, int, int]) -> tk.PhotoImage:
-    """Return the shared ``PhotoImage`` of *name* in *colour* for *button*'s interpreter."""
-    root = button._root()
+def icon_image(widget: tk.Misc, name: str, colour: str) -> tk.PhotoImage:
+    """Return the icon *name* in *colour* for *widget*'s interpreter (bw-gui's own widgets; programs use buttons).
+
+    The image is shared and kept alive by the interpreter's root, so callers need no reference.
+
+    Args:
+        widget: Any widget of the interpreter.
+        name: One of :data:`ICON_NAMES`.
+        colour: Any Tk colour.
+    """
+    rgb = _rgb(widget, colour)
+    root = widget._root()
     density = density_for_scaling(float(root.tk.call("tk", "scaling")))
     images: dict = root.__dict__.setdefault(_IMAGES_ATTR, {})
-    key = (name, density, colour)
+    key = (name, density, rgb)
     if key not in images:
-        images[key] = tk.PhotoImage(master=root, format="png", data=_encoded(name, density, colour))
+        images[key] = tk.PhotoImage(master=root, format="png", data=_encoded(name, density, rgb))
     return images[key]
 
 
@@ -111,7 +120,7 @@ def refresh_button_icon(button: ttk.Button) -> None:
 
     def image(state: tuple[str, ...]) -> tk.PhotoImage:
         colour = str(style.lookup(style_name, "foreground", state) or style.lookup(".", "foreground"))
-        return _photo(button, name, _rgb(button, colour))
+        return icon_image(button, name, colour)
 
     spec: list = [image(())]
     for state in _STATES:

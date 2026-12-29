@@ -20,6 +20,7 @@ from .scrollable_frame import ScrollableFrame
 from .scrollable_image_preview import ScrollableImagePreview
 from .segmented_buttons import SegmentedButtons, SegmentOption
 from .toggles import Checkbox, Switch
+from .transform_frame import TransformFrame, corner_grips, end_grips, stretch_grips
 from .wrapped_text_field import WrappedTextField
 from .zoomable_doc_text import ZoomableDocText
 
@@ -58,14 +59,18 @@ __all__ = [
     "TextRejection",
     "TextRun",
     "TextValidator",
+    "TransformFrame",
     "WrappedTextField",
     "ZoomableDocText",
     "compute_contiguous_spans",
     "compute_flow_layout",
     "configure_doc_text_tags",
     "configure_doc_text_theme",
+    "corner_grips",
     "draw_ring_chart",
+    "end_grips",
     "html_to_events",
     "insert_runs",
     "render_events_into_text",
+    "stretch_grips",
 ]

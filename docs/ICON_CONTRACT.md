@@ -16,6 +16,7 @@ HoverTooltip(rotate, "Links drehen")
 - `SegmentedButtons` options take an icon directly: `SegmentOption(key, label, tooltip, icon)`.
 - `refresh_button_icon(button)` colours the icon again: call it after **changing the button's style** (`SegmentedButtons` does that when the selection moves). Theme switches need nothing.
 - `button_icon(button)` returns the icon shown (`None` = none).
+- On a canvas bw-gui's own widgets use `theming._icons.icon_image(widget, name, colour)` (e.g. the mirror arrows of `TransformFrame`): same images, the widget passes the theme colour and draws again after a theme switch. Not for programs.
 - `ICON_NAMES`: `layout_stack`, `layout_columns`, `layout_tabs`, `rotate_left`, `rotate_right`, `flip_horizontal`, `flip_vertical`, `chevron_down`, `chevron_right`, `view_preview`, `view_editor`.
 
 ## Rules (binding)
