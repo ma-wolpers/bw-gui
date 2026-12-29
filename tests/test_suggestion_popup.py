@@ -135,6 +135,21 @@ def test_the_mouse_marks_and_takes_a_row_and_the_text_keeps_the_focus(field):
     assert taken == [ROWS[2]] and not popup.visible
 
 
+def test_the_mouse_brings_the_explanation_along_and_draws_a_row_only_once(field, monkeypatch):
+    popup = _open(field)
+    popup._list.event_generate("<Motion>", x=5, y=_row_y(popup, 1))
+    assert popup._detail.winfo_manager() == "pack"
+    marked = []
+    monkeypatch.setattr(popup, "_mark", marked.append)
+    popup._list.event_generate("<Motion>", x=9, y=_row_y(popup, 1))
+    assert marked == []  # still the same row
+    monkeypatch.undo()
+    popup._list.event_generate("<Button-1>", x=5, y=_row_y(popup, 0))
+    assert not popup._detail.winfo_manager()
+    popup._list.event_generate("<Button-1>", x=5, y=_row_y(popup, 1))
+    assert popup._detail.winfo_manager() == "pack"
+
+
 def test_a_pointer_that_only_rests_there_marks_nothing(field, monkeypatch):
     popup = SuggestionPopup(field, print, preselect=False)
     popup.show(ROWS, NEAR)
