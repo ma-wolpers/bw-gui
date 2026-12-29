@@ -4,7 +4,7 @@
 
 ## Two looks
 
-| | Field in a box (`look=None`) | Text on the page (`look=CanvasTextLook(family, size_px, ink, paper)`) |
+| | Field in a box (`look=None`) | Text on the page (`look=CanvasTextLook(family, size_px, ink, paper, bold=False)`) |
 |---|---|---|
 | Colours | theme | the page's own (content, not appearance); only the focus ring is the theme's `accent` |
 | Place | fills the box | its top left letter stands at the box's top left corner, where the drawn text will stand |

@@ -89,12 +89,14 @@ class CanvasTextLook:
         size_px: Font size in pixels.
         ink: Text and caret colour.
         paper: Colour behind the text.
+        bold: The bold of that family.
     """
 
     family: str
     size_px: int
     ink: str
     paper: str
+    bold: bool = False
 
 
 class CanvasTextEditor:
@@ -249,7 +251,8 @@ class CanvasTextEditor:
 
     def _dress(self, field: WrappedTextField, look: CanvasTextLook) -> tkfont.Font:
         """Give the field the look of its page text; returns the font it is measured with."""
-        font = tkfont.Font(root=self._canvas, family=look.family, size=-max(1, look.size_px))
+        weight = tkfont.BOLD if look.bold else tkfont.NORMAL
+        font = tkfont.Font(root=self._canvas, family=look.family, size=-max(1, look.size_px), weight=weight)
         accent = get_theme()["accent"]
         field.text.configure(
             font=font, foreground=look.ink, background=look.paper, insertbackground=look.ink, wrap="none", borderwidth=0,

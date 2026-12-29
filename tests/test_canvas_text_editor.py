@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from tkinter import font as tkfont
 
 import pytest
@@ -43,6 +44,13 @@ def _open_page(editor, text="", *, original=None, done=None, at=(100, 50), **opt
     done = done if done is not None else []
     editor.open("ziel", (*at, *at), text, original=original, on_done=done.append, look=LOOK, **options)
     return done
+
+
+def test_a_page_text_can_be_bold(canvas, editor):
+    for bold, weight in ((False, "normal"), (True, "bold")):
+        editor.open("ziel", (100, 50, 100, 50), "Text", original="Text", on_done=print, look=replace(LOOK, bold=bold))
+        assert tkfont.Font(root=canvas, font=editor.field.text["font"]).actual("weight") == weight
+        editor.cancel()
 
 
 def test_a_page_text_stands_where_the_drawn_text_will_and_grows(canvas, editor):
