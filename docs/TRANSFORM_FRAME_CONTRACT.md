@@ -16,6 +16,7 @@ The frame with grips that drawing programs show around a selected object. Two pa
   - `stretch_grips()`: four corners and four edges, width and height freely (`STRETCH`)
   - `end_grips()`: the two ends of a line (`END`); a line needs no turning point
   - `rotate`: turning point over the box; `flips`: two arrows to mirror, which are buttons, not grips to drag
+- `show_several(boxes, *, band=None)` replaces that by an outline around each box, without grips: several objects are selected. `band` is the rectangle the user is pulling up to select, drawn exactly between its two corners. No boxes and no band is the same as `hide`. There is no common frame around several objects; what a size or angle means for all of them is the program's rule.
 - `hide()`, `visible`, `places` (where each grip is drawn)
 - `grip_at(x, y) -> Grip | None`: the nearest grip within 8 px (arrows 10 px). The caller asks it **before** its objects, so a grip wins over what lies below.
 

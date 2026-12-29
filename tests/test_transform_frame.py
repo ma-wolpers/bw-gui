@@ -107,6 +107,43 @@ def test_another_kind_of_object_shows_only_its_own_grips(canvas):
     assert _visible(canvas) == [] and not frame.visible and frame.grip_at(300, 250) is None
 
 
+def test_several_objects_get_outlines_without_grips(canvas):
+    frame = TransformFrame(canvas)
+    frame.show(OrientedBox(100, 100, 60, 40), corner_grips(), flips=True)
+    frame.show_several([OrientedBox(100, 100, 60, 40), OrientedBox(300, 200, 80, 40, 90), OrientedBox(200, 300, 50, 50)])
+    assert frame.visible and frame.places == {} and frame.grip_at(66, 76) is None
+    items = _visible(canvas)
+    assert [canvas.type(item) for item in items] == ["line"] * 3
+    assert canvas.bbox(items[1]) == pytest.approx((276, 156, 324, 244), abs=2)  # turned, with the usual distance
+    frame.show_several([OrientedBox(100, 100, 60, 40)])
+    assert len(_visible(canvas)) == 1
+    frame.show(OrientedBox(100, 100, 60, 40), corner_grips())
+    assert len(frame.places) == 5 and len(_visible(canvas)) == 7
+
+
+def test_the_selection_rectangle_lies_exactly_between_its_corners(canvas):
+    frame = TransformFrame(canvas)
+    frame.show_several([OrientedBox(100, 100, 60, 40)], band=(250, 90, 180, 40))
+    _outline, band = _visible(canvas)
+    xs, ys = canvas.coords(band)[::2], canvas.coords(band)[1::2]
+    assert (min(xs), min(ys), max(xs), max(ys)) == (180, 40, 250, 90)
+    frame.show_several([], band=(10, 10, 10, 10))
+    assert frame.visible and len(_visible(canvas)) == 1
+    frame.show_several([])
+    assert not frame.visible and _visible(canvas) == []
+
+
+def test_several_outlines_follow_the_theme(canvas):
+    frame = TransformFrame(canvas)
+    frame.show_several([OrientedBox(100, 100, 60, 40), OrientedBox(300, 200, 80, 40)])
+    try:
+        for key in ("mono_day", "midnight_cyan"):
+            configure_ttk_theme(canvas, key)
+            assert [canvas.itemcget(item, "fill") for item in _visible(canvas)] == [get_theme(key)["accent"]] * 2
+    finally:
+        configure_ttk_theme(canvas, None)
+
+
 def test_it_comes_back_after_the_program_deleted_everything(canvas):
     frame = TransformFrame(canvas)
     frame.show(OrientedBox(300, 250, 100, 60), corner_grips())

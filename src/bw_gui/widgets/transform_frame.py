@@ -13,6 +13,7 @@ Usage::
     frame.show(OrientedBox(200, 120, 60, 40, 15), corner_grips(), flips=True)
     grip = frame.grip_at(x, y)          # canvas coordinates; None = beside every grip
     frame.show(dragged(box, grip, grab, (x, y)), corner_grips(), flips=True)
+    frame.show_several([box, other])    # several selected: outlines without grips
     frame.hide()
 
 Items are moved, not made anew, while the same grips are shown, so `show` is cheap
@@ -24,6 +25,8 @@ from __future__ import annotations
 
 import math
 import tkinter as tk
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from bw_gui.contracts.oriented_box import Grip, GripKind, OrientedBox, Point
@@ -58,6 +61,17 @@ _TURN = Grip(GripKind.ROTATE)
 _Row = tuple[Point, Point]
 
 
+@dataclass(frozen=True)
+class _View:
+    """What is shown: one box with grips, or outlines around ``boxes`` with an optional selection rectangle ``band``."""
+
+    boxes: tuple[OrientedBox, ...]
+    grips: tuple[Grip, ...] = ()
+    rotate: bool = False
+    flips: bool = False
+    band: tuple[float, float, float, float] | None = None
+
+
 def corner_grips() -> tuple[Grip, ...]:
     """Four corners that keep the proportions."""
     return tuple(Grip(GripKind.SCALE, h, v) for v in (-1, 1) for h in (-1, 1))
@@ -74,21 +88,21 @@ def end_grips() -> tuple[Grip, ...]:
 
 
 class TransformFrame:
-    """At most one frame with grips on a canvas; see the module docstring."""
+    """The frame of the selection on a canvas: one with grips, or several without; see the module docstring."""
 
     def __init__(self, canvas: Any) -> None:
         """Bind to ``canvas``; nothing is drawn yet."""
         self._canvas = canvas
         self._items: dict[object, int] = {}
         self._places: dict[Grip, Point] = {}
-        self._shown: tuple[OrientedBox, tuple[Grip, ...], bool, bool] | None = None
+        self._shown: _View | None = None
         self._cursor: str | None = None
         bind_hover(canvas, on_leave=lambda _event: self._point_at(None), on_motion=self._on_motion)
         register_theme_listener(self._on_theme, owner=self, widget=canvas)
 
     @property
     def visible(self) -> bool:
-        """True between `show` and `hide`."""
+        """True between `show` or `show_several` and `hide`."""
         return self._shown is not None
 
     @property
@@ -105,9 +119,27 @@ class TransformFrame:
             rotate: Show the turning point (a line needs none, its ends turn it).
             flips: Show the two mirror arrows. They stay upright.
         """
-        self._shown = (box, grips, rotate, flips)
+        self._show(_View((box,), grips, rotate, flips))
+
+    def show_several(self, boxes: Iterable[OrientedBox], *, band: tuple[float, float, float, float] | None = None) -> None:
+        """Show an outline without grips around each of ``boxes``, instead of what was shown before.
+
+        Args:
+            boxes: The selected objects (canvas coordinates).
+            band: Two opposite corners ``(x0, y0, x1, y1)`` of the rectangle that is being
+                pulled up to select; drawn exactly there.
+        """
+        view = _View(tuple(boxes), band=band)
+        if view.boxes or band is not None:
+            self._show(view)
+        else:
+            self.hide()
+
+    def _show(self, view: _View) -> None:
+        """Draw ``view`` and remember it for a theme switch."""
+        self._shown = view
         try:
-            self._draw(box, grips, rotate, flips)
+            self._draw(view)
         except tk.TclError:
             self._shown = None  # the canvas is gone
             self._places = {}
@@ -134,25 +166,30 @@ class TransformFrame:
 
     # -- drawing ---------------------------------------------------------------
 
-    def _draw(self, box: OrientedBox, grips: tuple[Grip, ...], rotate: bool, flips: bool) -> None:
-        """Place every item of this frame and hide those only another one had."""
+    def _draw(self, view: _View) -> None:
+        """Place every item of this view and hide those only another one had."""
         theme = get_theme()
         look = {"fill": theme["bg_surface"], "outline": theme["accent"], "width": 1}
-        frame = _frame_box(box, grips)
+        frames = [_frame_box(box, view.grips) for box in view.boxes]
         used: set[object] = set()
 
         def put(key: object, kind: str, coords: tuple[float, ...], **options: Any) -> None:
-            """Place one item and note that this frame has it."""
+            """Place one item and note that this view has it."""
             used.add(key)
             self._put(key, kind, coords, options)
 
-        self._places = {grip: frame.point(grip.h, grip.v) for grip in grips}
-        put("outline", "line", _outline(frame, grips), fill=theme["accent"], dash=(4, 3), width=1)
-        if rotate:
-            foot, self._places[_TURN] = self._turning_point(frame)
+        self._places = {grip: frames[0].point(grip.h, grip.v) for grip in view.grips}
+        outlines = [_outline(frame, view.grips) for frame in frames]
+        if view.band is not None:
+            x0, y0, x1, y1 = view.band
+            outlines.append((x0, y0, x1, y0, x1, y1, x0, y1, x0, y0))
+        for index, outline in enumerate(outlines):
+            put(("outline", index), "line", outline, fill=theme["accent"], dash=(4, 3), width=1)
+        if view.rotate:
+            foot, self._places[_TURN] = self._turning_point(frames[0])
             put("stem", "line", (*foot, *self._places[_TURN]), fill=theme["accent"], width=1)
-        if flips:
-            left, right = self._flip_places(frame)
+        if view.flips:
+            left, right = self._flip_places(frames[0])
             self._places |= {Grip(GripKind.FLIP_HORIZONTAL): left, Grip(GripKind.FLIP_VERTICAL): right}
         for grip, place in self._places.items():
             if grip.kind in _ICONS:
@@ -224,7 +261,7 @@ class TransformFrame:
             if grip is not None:
                 if self._cursor is None:
                     self._cursor = str(self._canvas.cget("cursor"))
-                self._canvas.configure(cursor=_cursor_name(self._canvas, grip, self._shown[0].angle_deg))
+                self._canvas.configure(cursor=_cursor_name(self._canvas, grip, self._shown.boxes[0].angle_deg))
             elif self._cursor is not None:
                 self._canvas.configure(cursor=self._cursor)
                 self._cursor = None
@@ -234,8 +271,7 @@ class TransformFrame:
     def _on_theme(self, _change: object) -> None:
         """Draw again in the new colours."""
         if self._shown is not None:
-            box, grips, rotate, flips = self._shown
-            self.show(box, grips, rotate=rotate, flips=flips)
+            self._show(self._shown)
 
 
 def _is_line(grips: tuple[Grip, ...]) -> bool:
