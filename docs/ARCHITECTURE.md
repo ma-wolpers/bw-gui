@@ -204,7 +204,7 @@ re-exports the moved names, so import paths stay stable:
 | `widgets/suggestion_popup.py` | `SuggestionPopup`: suggestions beside a text field that keeps the focus; no keys of its own; see `SUGGESTION_POPUP_CONTRACT.md` |
 | `contracts/oriented_box.py`, `widgets/transform_frame.py` | frame with grips around a selected canvas object: pure geometry of a turned box and its drags, then drawing and hit test; see `TRANSFORM_FRAME_CONTRACT.md` |
 | `contracts/tool_bar.py` | `ToolBarModel`: slots, faces, selections and pinned drawer of a tool bar, without Tk; see `TOOL_BAR_CONTRACT.md` |
-| `widgets/tool_bar/` | `ToolBar` (`_bar.py`), the tile every view uses (`_tile.py`), look and use of an item (`_tools.py`), drawers (`_drawers.py`: which is open, `_drawer_body.py`: content, `_floating.py`: the window and when it closes by itself); see `TOOL_BAR_CONTRACT.md` |
+| `widgets/tool_bar/` | `ToolBar` (`_bar.py`), the tile every view uses (`_tile.py`), look and use of an item (`_tools.py`), drawers and toolbox (`_drawers.py`: which is open, `_drawer_body.py`, `_toolbox.py`, `_parts.py`: content, `_floating.py`: the window and when it closes by itself); see `TOOL_BAR_CONTRACT.md` |
 | `widgets/data_grid/` | `DataGrid` (`_grid.py`), regions (`_region.py`), Tk-free layout/visibility/clipping (`_model.py`); see `DATA_GRID_CONTRACT.md` |
 | `testing/hub_guards.py` | hub-model guards for embedded apps: a public entry imports without Tk (fresh interpreter), the app never imports its hub (AST, uses `_source_index`) |
 | `testing/tcl_calls.py` | `count_tcl_calls`: deterministic Tcl-call budgets for tests and benchmarks |

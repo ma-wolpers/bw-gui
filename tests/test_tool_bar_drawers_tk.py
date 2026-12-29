@@ -6,6 +6,7 @@ import tkinter as tk
 
 import pytest
 
+from bw_gui.contracts.screen_geometry import Point
 from bw_gui.contracts.tool_bar import ToolBarMemory, ToolBarModel, ToolItem, ToolKind, ToolSlot
 from bw_gui.runtime import ui, widgets
 from bw_gui.runtime.overlay_stack import blocking, close_topmost, overlay_state
@@ -365,3 +366,63 @@ def test_a_theme_switch_reaches_the_open_drawer(page) -> None:
     edge = str(page.panel.window.cget("background"))
     configure_ttk_theme(page.window, "midnight_cyan")
     assert str(page.panel.window.cget("background")) != edge
+
+
+def _open_toolbox(page, *slot_keys: str) -> list[object]:
+    """Open it at a place on the screen; the list gets what was picked, and whether it still was open then."""
+    picked: list[object] = []
+    page.bar.open_toolbox(
+        Point(200, 150), slot_keys, lambda key: picked.append((key, page.panel.is_open)), title="Werkzeug für diese Stelle"
+    )
+    return picked
+
+
+def test_the_toolbox_only_reports_and_closes_first(page) -> None:
+    page.model.select("wrong")
+    picked = _open_toolbox(page, "wrong", "lines", "undo", "font")
+    page.bar._drawers.toolbox.tile("arrow").invoke()
+    assert picked == [("arrow", False)]
+    assert (page.model.selected(), page.model.memory.last_used, page.told) == ("wrong", {"wrong": "wrong"}, [])
+
+
+def test_the_toolbox_stands_beside_the_point_and_stays_when_the_pointer_leaves(page) -> None:
+    _open_toolbox(page, "wrong", "lines")
+    window = page.panel.window
+    assert (window.winfo_rootx() > 200, window.winfo_rooty()) == (True, 150)
+    page.over(window)
+    page.checks(1)
+    page.pointer = (0, 0)
+    page.checks(5)
+    assert page.panel.is_open
+    assert close_topmost(page.bar)
+    assert page.bar._drawers.toolbox is None
+
+
+def test_the_toolbox_shows_hidden_slots_and_goes_when_a_slot_does(page) -> None:
+    page.model.set_hidden(["undo"])
+    page.model.set_enabled("undo", False)
+    page.bar.refresh()
+    picked = _open_toolbox(page, "undo", "lines")
+    page.bar.refresh()
+    page.bar._drawers.toolbox.tile("undo").invoke()
+    assert picked == [] and page.panel.is_open
+    page.model.set_slots(SLOTS[:1])
+    page.bar.refresh()
+    assert not page.panel.is_open
+
+
+def test_only_one_of_drawer_and_toolbox_is_open(page) -> None:
+    page.bar.open_drawer("lines")
+    _open_toolbox(page, "wrong")
+    assert page.bar.open_drawer_slot is None
+    page.bar.open_drawer("lines")
+    assert page.bar._drawers.toolbox is None
+    assert page.bar.open_drawer_slot == "lines"
+
+
+def test_neighbours_that_stand_alone_share_a_row_in_the_toolbox() -> None:
+    from bw_gui.widgets.tool_bar._toolbox import _rows
+
+    right = ToolSlot.single(ToolItem("right", "Richtig"))
+    rows = _rows((right, SLOTS[0], SLOTS[1], SLOTS[2], SLOTS[3]))
+    assert [[item.key for item in row] for row in rows] == [["right", "wrong"], ["line", "arrow", "larger"], ["undo"]]

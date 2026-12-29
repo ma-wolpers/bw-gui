@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from typing import Any
 
@@ -58,6 +58,13 @@ class Tools:
     def paint_item(self, tile: Tile, key: str) -> None:
         """Show one item with its key."""
         self._paint(tile, key, self.model.item(key).shortcut)
+
+    def paint_items(self, tiles: Mapping[str, Tile], *, again: bool = False) -> None:
+        """Show each item on its tile; ``again`` also draws what did not change (another theme)."""
+        for key, tile in tiles.items():
+            if again:
+                tile.repaint()
+            self.paint_item(tile, key)
 
     def paint_slot(self, tile: Tile, slot_key: str) -> None:
         """Show what a slot shows on the bar: its face, and the mark of a drawer if it has one."""

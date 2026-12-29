@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, Literal, get_args
 
 from bw_gui.contracts.events import EventResult
@@ -132,8 +132,26 @@ class ToolBar(widgets.Frame):
         """
         self._drawers.open(slot_key)
 
+    def open_toolbox(self, at: Point, slot_keys: Iterable[str], on_pick: Callable[[str], object], *, title: str) -> None:
+        """Show the tools of several slots at a point of the screen, usually for a right click on the page.
+
+        It only reports what was picked: nothing on the bar is chosen by it, so the program can
+        use a tool once and keep the current one.
+
+        Args:
+            at: Where, e.g. the place of the click.
+            slot_keys: What to offer, in this order; hidden slots are allowed, so the model can
+                hold commands that only the toolbox shows.
+            on_pick: Gets the key exactly once, after the toolbox has closed.
+            title: What its line says while the pointer is on no tool.
+
+        Raises:
+            KeyError: There is no such slot.
+        """
+        self._drawers.open_toolbox(at, slot_keys, title, on_pick)
+
     def close_drawer(self) -> None:
-        """Close the floating drawer, if one is open. Call it where the page uses up a click
+        """Close the floating drawer or the toolbox, if one is open. Call it where the page uses up a click
         (``HANDLED``): the bar never sees such a click."""
         self._drawers.close()
 

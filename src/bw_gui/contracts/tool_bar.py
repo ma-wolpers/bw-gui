@@ -115,6 +115,11 @@ class ToolBarModel:
         """All slots that are shown now, in order."""
         return tuple(slot for slot in self._slots if slot.key not in self._hidden)
 
+    @property
+    def all_slots(self) -> tuple[ToolSlot, ...]:
+        """All slots, also hidden ones."""
+        return self._slots
+
     def set_slots(self, slots: Iterable[ToolSlot]) -> None:
         """Offer other slots; what was chosen, ticked or remembered stays wherever it still exists.
 

@@ -1,11 +1,11 @@
-"""The drawers of a bar: which one is open, what opens it, and the pinned one."""
+"""The drawers of a bar and its toolbox: which one is open, what opens it, and the pinned one."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
-from bw_gui.contracts.screen_geometry import Side
+from bw_gui.contracts.screen_geometry import Point, Side
 from bw_gui.contracts.tool_bar import ToolKind, ToolSlot
 from bw_gui.runtime.pointer_hover import bind_hover
 from bw_gui.runtime.widget_events import on_destroy
@@ -13,6 +13,7 @@ from bw_gui.runtime.widget_events import on_destroy
 from ._drawer_body import DrawerBody, Fill
 from ._floating import FloatingPanel, screen_rect
 from ._tile import Tile
+from ._toolbox import ToolboxBody
 from ._tools import Tools, is_alive
 
 __all__ = ["Drawers"]
@@ -22,7 +23,7 @@ _REST_MS = 250
 
 
 class Drawers:
-    """At most one floating drawer and one pinned one, both views of the bar's model."""
+    """At most one floating drawer or toolbox and one pinned drawer, all views of the bar's model."""
 
     def __init__(
         self,
@@ -51,6 +52,7 @@ class Drawers:
         self._panel = FloatingPanel(bar, self._on_closed)
         self.floating: DrawerBody | None = None
         self.pinned: DrawerBody | None = None
+        self.toolbox: ToolboxBody | None = None
         self._rest: str | None = None
         self._stay_closed: str | None = None
         on_destroy(bar, lambda _bar: self._cancel_rest())
@@ -99,8 +101,8 @@ class Drawers:
         self._panel.close()
 
     def _on_closed(self) -> None:
-        """The drawer is gone. If the pointer still is on its tile, resting there does not open it again."""
-        slot_key, self.floating = self.open_slot, None
+        """Drawer or toolbox is gone. If the pointer still is on the drawer's tile, resting there does not open it again."""
+        slot_key, self.floating, self.toolbox = self.open_slot, None, None
         if slot_key is None:
             return
         tile = self._bar.tile(slot_key)
@@ -169,6 +171,26 @@ class Drawers:
         """Whether the slot is shown and still has a drawer; the program may have changed the slots."""
         return is_alive(self._bar) and any(slot.key == slot_key and slot.has_drawer for slot in self._tools.model.slots)
 
+    # -- the toolbox ----------------------------------------------------------------------------
+
+    def open_toolbox(self, at: Point, slot_keys: Iterable[str], title: str, on_pick: Callable[[str], object]) -> None:
+        """Show the tiles of these slots at a point; see ``ToolBar.open_toolbox``."""
+        self._cancel_rest()
+        slots = tuple(self._tools.model.slot(key) for key in slot_keys)
+
+        def pick(key: str) -> None:
+            """Close, then tell the program; the model stays as it is."""
+            self.close()
+            on_pick(key)
+
+        body = self._panel.open(
+            lambda parent: ToolboxBody(parent, self._tools, slots, title, pick),
+            at,
+            (Side.RIGHT, Side.LEFT),
+            close_on_leave=False,
+        )
+        self.toolbox = body if self._panel.is_open else None
+
     # -- the pinned drawer ------------------------------------------------------------------
 
     def _toggle_pin(self, slot_key: str) -> None:
@@ -200,12 +222,14 @@ class Drawers:
         body.pack(fill="x")
         self.pinned = body
 
-    # -- both -------------------------------------------------------------------------------
+    # -- all -------------------------------------------------------------------------------
 
     def refresh(self) -> None:
         """Show the model in every open drawer; one whose slot changed or left the bar closes or is built anew."""
         model = self._tools.model
         if self.floating is not None and self.floating.slot not in model.slots:
+            self.close()
+        if self.toolbox is not None and not set(self.toolbox.slots) <= set(model.all_slots):
             self.close()
         if self._pin_area is not None:
             wanted = model.slot(model.pinned) if model.pinned is not None else None
@@ -216,8 +240,8 @@ class Drawers:
 
     def refill(self, slot_key: str) -> None:
         """Ask the program for its own content of this drawer anew, wherever it is open."""
-        for body in self._bodies():
-            if body.slot.key == slot_key:
+        for body in (self.floating, self.pinned):
+            if body is not None and body.slot.key == slot_key:
                 body.refill()
         self._panel.place_again()
 
@@ -227,6 +251,6 @@ class Drawers:
         for body in self._bodies():
             body.paint(again=True)
 
-    def _bodies(self) -> list[DrawerBody]:
+    def _bodies(self) -> list[DrawerBody | ToolboxBody]:
         """What is open now."""
-        return [body for body in (self.floating, self.pinned) if body is not None]
+        return [body for body in (self.floating, self.pinned, self.toolbox) if body is not None]

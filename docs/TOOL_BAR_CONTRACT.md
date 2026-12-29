@@ -67,6 +67,14 @@ After it closed under a resting pointer, hovering opens it again only once the p
 
 **Pinned.** The needle moves the drawer into `pin_area`, an empty frame of the program, usually below the page; pinning another one replaces it. It is no overlay: Escape, a chosen tool and another window leave it open. `on_pin(slot_key | None)` says that `model.memory` has changed. Without `pin_area` there is no needle.
 
+## Toolbox
+
+`bar.open_toolbox(point, slot_keys, on_pick, title=...)` shows the tiles of several slots at a point, usually for a right click on the page. Neighbouring slots with one item share a row, a group starts a new one; own content is not shown there.
+
+- **It only reports.** `on_pick(key)` runs once, after the toolbox has closed; the model stays as it is. So the program can set a mark at the clicked place and keep the current tool.
+- Hidden slots are allowed: a command only the toolbox offers ("Einfügen") lives in a slot the program hides on the bar.
+- It closes like a drawer, except that leaving it with the pointer closes nothing: it opened beside the pointer, like a menu. Only one of drawer and toolbox floats at a time.
+
 ## Guard
 
-`tests/test_tool_bar_model.py` (model), `tests/test_tool_bar_tk.py` (bar), `tests/test_tool_bar_drawers_tk.py` (drawers).
+`tests/test_tool_bar_model.py` (model), `tests/test_tool_bar_tk.py` (bar), `tests/test_tool_bar_drawers_tk.py` (drawers, toolbox).
