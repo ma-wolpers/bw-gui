@@ -23,11 +23,11 @@ from ...runtime.idle_render import IdleRenderScheduler
 from ...runtime.widget_events import on_resize
 from ...theming import ThemeChange, register_theme_listener
 from ...theming._theme_manager import get_theme
-from ._layout import BoardLayout, Box, HitKind, TextWrapper, compute_layout, cursor_box, hit_test, slot_at
+from ..canvas_text_editor import CanvasTextEditor, TextDone, TextValidator
+from ._layout import CARD_PAD_Y, BoardLayout, Box, HitKind, TextWrapper, compute_layout, cursor_box, hit_test, slot_at
 from ._model import BoardCell, BoardLane, BoardRow, BoardSlot, Cursor, Direction, EditTarget, lane_holds_cards
 from ._navigation import neighbor
 from ._render import BoardRenderer
-from ._text_editor import InlineTextEditor, TextDone, TextValidator
 
 TextCommit = Callable[[BoardCell, str], object]
 """``(cell, text)`` when an edited text cell changed."""
@@ -76,7 +76,7 @@ class CardBoard:
                                yscrollincrement=self._line_h)  # fmt: skip
         self._body.pack(side="left", fill="both", expand=True)
         self._renderer = BoardRenderer(self._body, self._header, self._font)
-        self._editor = InlineTextEditor(self._body, after_close=self._editor_closed)
+        self._editor = CanvasTextEditor(self._body, after_close=self._editor_closed)
         self._scheduler = IdleRenderScheduler(self.frame)
         self._on_cursor_change, self._on_card_activate, self._on_add = on_cursor_change, on_card_activate, on_add
         self._can_drop, self._on_drop, self._on_row_action = can_drop, on_drop, on_row_action
@@ -161,7 +161,7 @@ class CardBoard:
         return target if isinstance(target, BoardCell) else None
 
     @property
-    def editor(self) -> InlineTextEditor:
+    def editor(self) -> CanvasTextEditor:
         """The inline editor (tests: field, error message, commit/cancel)."""
         return self._editor
 
@@ -172,9 +172,9 @@ class CardBoard:
         if box is None or box.text_box is None or box.locked:
             return
         row = next(r for r in self._rows if r.key == cell.row_key)
-        commit = self._on_text_commit
-        self._editor.open(cell, box.text_box, row.texts.get(cell.lane_key, ""), self._line_h,
-                          on_done=lambda text: commit(cell, text) if commit is not None else None)  # fmt: skip
+        commit, text = self._on_text_commit, row.texts.get(cell.lane_key, "")
+        self._editor.open(cell, box.text_box, text, original=text, min_height=3 * self._line_h + 8,
+                          on_done=lambda new: commit(cell, new) if commit is not None else None)  # fmt: skip
 
     def edit_card(
         self, key: str, *, on_done: TextDone, initial: str | None = None, validate: TextValidator | None = None
@@ -196,7 +196,7 @@ class CardBoard:
             return False
         text = initial if initial is not None else self._card_text(key)
         self._see_box(card.box)
-        self._editor.open(key, card.box, text, self._line_h, on_done=on_done, card=True, validate=validate)
+        self._open_card_editor(key, card.box, text, original=text, on_done=on_done, validate=validate)
         return True
 
     def draft_card(
@@ -222,8 +222,16 @@ class CardBoard:
             self._draft = None
             return False
         self._see_box(layout.draft_box)
-        self._editor.open(slot, layout.draft_box, initial, self._line_h, on_done=on_done, card=True, validate=validate)
+        self._open_card_editor(slot, layout.draft_box, initial, original=None, on_done=on_done, validate=validate)
         return True
+
+    def _open_card_editor(
+        self, target: EditTarget, box: Box, text: str, *,
+        original: str | None, on_done: TextDone, validate: TextValidator | None,
+    ) -> None:
+        """One-line editor over a card or draft: as many text lines as the card has, Enter commits."""
+        rows = max(1, int((box[3] - box[1] - 2 * CARD_PAD_Y) // max(1, self._line_h)))
+        self._editor.open(target, box, text, original=original, on_done=on_done, single_line=True, rows=rows, validate=validate)
 
     def _card_text(self, key: str) -> str:
         for row in self._rows:

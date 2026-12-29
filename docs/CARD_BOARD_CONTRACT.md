@@ -67,7 +67,7 @@ ordered stack of cards per row, a `TEXT` lane one free text per row, a `CARDS_TE
   `can_drop(key, slot)` is true; release there → `on_drop(key, slot)`. The board never moves the
   card itself – the consumer updates its data and calls `set_rows`. Dragging near the top/bottom
   edge scrolls.
-- Inline editor (`_text_editor.py`, one editor for all targets, at most one open; `editing` names
+- Inline editor (`CanvasTextEditor`, `CANVAS_TEXT_EDITOR_CONTRACT.md`; one editor for all targets, at most one open; `editing` names
   the target):
   - **Text** (`edit_text(cell)`): Ctrl+Enter or focus loss commits, Escape cancels;
     `on_text_commit(cell, text)` fires only when the text changed (one consumer write per real change).

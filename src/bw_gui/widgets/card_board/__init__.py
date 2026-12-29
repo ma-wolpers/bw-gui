@@ -3,6 +3,7 @@
 See ``docs/CARD_BOARD_CONTRACT.md``.
 """
 
+from ..canvas_text_editor import TextRejection, TextValidator
 from ._board import CardBoard
 from ._layout import BoardLayout, Hit, HitKind, TextWrapper, compute_layout, hit_test, insertion_line, slot_at
 from ._model import (
@@ -21,7 +22,6 @@ from ._model import (
     lane_holds_text,
 )
 from ._navigation import lane_entries, neighbor
-from ._text_editor import TextRejection, TextValidator
 
 __all__ = [
     "BoardCard",

@@ -1,5 +1,6 @@
 """Shared widget primitives."""
 
+from .canvas_text_editor import CanvasTextEditor, CanvasTextLook, TextRejection, TextValidator
 from .check_list import CheckList
 from .collapsible_section import CollapsibleSection
 from .count_box import CountBox
@@ -23,6 +24,8 @@ from .wrapped_text_field import WrappedTextField
 from .zoomable_doc_text import ZoomableDocText
 
 __all__ = [
+    "CanvasTextEditor",
+    "CanvasTextLook",
     "CheckList",
     "Checkbox",
     "CollapsibleSection",
@@ -52,7 +55,9 @@ __all__ = [
     "SegmentedButtons",
     "SegmentOption",
     "Switch",
+    "TextRejection",
     "TextRun",
+    "TextValidator",
     "WrappedTextField",
     "ZoomableDocText",
     "compute_contiguous_spans",
