@@ -6,12 +6,15 @@ from tkinter import font as tkfont
 
 import pytest
 
-from bw_gui.runtime import ui
+import bw_gui.runtime.screen_placement as sp
+from bw_gui.contracts.screen_geometry import MonitorInfo, MonitorSource, Rect
+from bw_gui.runtime import topmost_window, ui
 from bw_gui.testing.keys import press_key
-from bw_gui.widgets import CanvasTextEditor, CanvasTextLook, TextRejection
+from bw_gui.widgets import CanvasTextEditor, CanvasTextLook, Suggestion, TextRejection
 
 LOOK = CanvasTextLook("Segoe UI", 20, "#d62828", "#ffffff")
 CTRL = 0x4
+WORK = Rect(-3000, 0, 0, 1000)
 
 
 @pytest.fixture
@@ -169,3 +172,89 @@ def test_a_field_in_a_box_fills_it_and_follows_move(canvas, editor):
     editor.move((30, 20, 130, 40))
     assert canvas.coords(window) == [32.0, 22.0]
     assert (float(canvas.itemcget(window, "width")), float(canvas.itemcget(window, "height"))) == (96.0, 40.0)
+
+
+# -- suggestions -------------------------------------------------------------------------
+
+TEXTS = ("Einheit fehlt", "Einheit falsch", "Rechenweg fehlt")
+
+
+def _fitting(typed: str) -> list[Suggestion]:
+    return [Suggestion(text, text) for text in TEXTS if text.lower().startswith(typed.lower()) and text != typed]
+
+
+def _labels(editor) -> list[str]:
+    return [item.label for item in editor.suggestions.items]
+
+
+def _type(canvas, editor, text: str) -> None:
+    editor.field.text.insert("insert", text)
+    canvas.update()
+
+
+def test_a_new_text_offers_suggestions_at_once_and_typing_narrows_them(canvas, editor):
+    done = _open_page(editor, suggest=_fitting)
+    canvas.update()
+    assert _labels(editor) == list(TEXTS) and editor.suggestions.selected is None
+    _type(canvas, editor, "ein")
+    assert _labels(editor) == list(TEXTS[:2])
+    _type(canvas, editor, "x")
+    assert not editor.suggestions.visible and editor.is_open and done == []
+
+
+def test_a_stored_text_offers_them_only_after_a_change(canvas, editor):
+    _open_page(editor, "Ein", original="Ein", suggest=_fitting)
+    canvas.update()
+    assert not editor.suggestions.visible
+    _type(canvas, editor, "h")
+    assert _labels(editor) == list(TEXTS[:2])
+
+
+def test_enter_takes_only_a_marked_suggestion_and_the_text_can_still_be_changed(canvas, editor):
+    done = _open_page(editor, "ein", suggest=_fitting)
+    text = editor.field.text
+    assert press_key(text, "Return") is False and press_key(text, "Up") is False  # none is marked: both belong to the text
+    assert press_key(text, "Down") is True and press_key(text, "Return") is True
+    canvas.update()
+    assert editor.field.get() == "Einheit fehlt" and not editor.suggestions.visible and done == []
+    _type(canvas, editor, "!")
+    assert not editor.suggestions.visible
+    assert press_key(text, "Return", state=CTRL) is True and done == ["Einheit fehlt!"]
+
+
+def test_escape_closes_the_list_first_and_then_the_editor(canvas, editor):
+    done = _open_page(editor, "ein", suggest=_fitting)
+    assert press_key(editor.field.text, "Escape") is True
+    assert editor.is_open and not editor.suggestions.visible
+    assert press_key(editor.field.text, "Escape") is True
+    assert not editor.is_open and done == []
+
+
+def test_every_ending_closes_the_list(canvas, editor):
+    for end in (editor.commit, editor.leave, editor.cancel):
+        _open_page(editor, "ein", suggest=_fitting)
+        assert editor.suggestions.visible
+        end()
+        assert not editor.suggestions.visible
+    _open_page(editor, "ein")
+    assert not editor.suggestions.visible  # the next text has none
+
+
+def test_the_list_stands_below_the_field_and_goes_when_the_canvas_scrolls(canvas, editor, monkeypatch):
+    monkeypatch.setattr(sp, "get_monitor_info", lambda *_a, **_k: MonitorInfo(WORK, WORK, MonitorSource.WIN32, True))
+    canvas.configure(scrollregion=(0, 0, 500, 2000))
+    _open_page(editor, "eins\nein", suggest=lambda _typed: [Suggestion("Einheit", "Einheit")])
+    canvas.update()
+    text, popup = editor.field.text, topmost_window(canvas)
+    assert (popup.winfo_rootx(), popup.winfo_rooty()) == (text.winfo_rootx(), text.winfo_rooty() + text.winfo_height() + 2)
+    canvas.yview_scroll(1, "units")
+    canvas.update()
+    assert editor.is_open and not editor.suggestions.visible
+
+
+def test_a_single_line_takes_a_marked_suggestion_before_it_ends(canvas, editor):
+    done = _open_page(editor, "ein", single_line=True, suggest=_fitting)
+    text = editor.field.text
+    assert press_key(text, "Down") is True and press_key(text, "Return") is True
+    assert editor.is_open and done == []
+    assert press_key(text, "Return") is True and done == ["Einheit fehlt"]

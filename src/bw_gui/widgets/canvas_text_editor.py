@@ -12,6 +12,10 @@ opening another leaves the open one first (`leave`). Two looks:
 Keys: Ctrl+Enter commits, Escape cancels; with ``single_line`` Enter commits too,
 otherwise it starts a new line. Losing the focus is `leave`.
 
+Suggestions (``suggest``): whole texts to pick from, in a `SuggestionPopup` below the
+field. While it is open, the arrow keys mark a row, Enter takes the marked one, and
+Escape closes only the list.
+
 The editor positions nothing by itself and knows no layout: the caller gives the box
 and calls `move` after a new layout. Before ``canvas.delete("all")`` it must call
 `leave` or `cancel`, or the field stays behind without its canvas window.
@@ -19,18 +23,20 @@ and calls `move` after a new layout. Before ``canvas.delete("all")`` it must cal
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from tkinter import font as tkfont
 from typing import Any, Union
 
 from ..contracts.events import EventResult
 from ..contracts.key_spec import KeySpec
+from ..contracts.screen_geometry import Rect
 from ..runtime import widgets as tui
-from ..runtime.widget_events import on_focus_change, on_text_modified
+from ..runtime.widget_events import on_focus_change, on_resize, on_text_modified
 from ..runtime.widget_keys import WidgetShortcutBinder
 from ..theming._theme_manager import get_theme
 from .field_error import FieldErrorLabel
+from .suggestion_popup import Suggestion, SuggestionPopup
 from .wrapped_text_field import WrappedTextField
 
 Box = tuple[float, float, float, float]
@@ -38,9 +44,8 @@ Box = tuple[float, float, float, float]
 TextDone = Callable[[str], object]
 """Receives the committed text."""
 
-_COMMIT_KEYS = (("Ctrl+Enter", "bw_gui.canvas_text.commit"),)
-_SINGLE_LINE_KEYS = (("Enter", "bw_gui.canvas_text.commit_line"),)
-_CANCEL_KEYS = (("Escape", "bw_gui.canvas_text.cancel"),)
+TextSuggest = Callable[[str], Iterable[Suggestion]]
+"""Suggestions for what is typed so far; a suggestion's ``value`` is the whole text it stands for."""
 
 _FIELD_INSET = 2
 """Distance between a box and the field in it."""
@@ -116,6 +121,10 @@ class CanvasTextEditor:
         self._original: str | None = None
         self._validate: TextValidator | None = None
         self._on_done: TextDone | None = None
+        self._suggest: TextSuggest | None = None
+        self._suggestions = SuggestionPopup(canvas, self._take_suggestion, preselect=False)
+        self._suggested_at: tuple[int, int] | None = None
+        self._taken: str | None = None
 
     @property
     def is_open(self) -> bool:
@@ -137,6 +146,11 @@ class CanvasTextEditor:
         """The open text field, ``None`` when closed."""
         return self._field
 
+    @property
+    def suggestions(self) -> SuggestionPopup:
+        """The list of suggestions, e.g. to ask whether it is open."""
+        return self._suggestions
+
     def open(
         self,
         target: Any,
@@ -150,6 +164,7 @@ class CanvasTextEditor:
         rows: int = 3,
         min_height: int | None = None,
         validate: TextValidator | None = None,
+        suggest: TextSuggest | None = None,
     ) -> None:
         """Open over *box* with *text*; an editor already open elsewhere is left first (`leave`).
 
@@ -167,6 +182,8 @@ class CanvasTextEditor:
                 pixels; ``None`` = as high as its ``rows``.
             validate: Error message (or `TextRejection`) for a text that differs from
                 *original*, ``None`` to accept.
+            suggest: Asked for suggestions after every change of the text, for a new one
+                (``original=None``) also at once.
         """
         self.leave()
         frame = tui.Frame(self._canvas)
@@ -181,17 +198,54 @@ class CanvasTextEditor:
         x, y, size = self._geometry()
         self._window = self._canvas.create_window(x, y, window=frame, anchor="nw", **size)
         self._place()
-        keys = WidgetShortcutBinder(field.text)
-        commit_keys = (*(_SINGLE_LINE_KEYS if single_line else ()), *_COMMIT_KEYS)
-        for bindings, action in ((commit_keys, self.commit), (_CANCEL_KEYS, self.cancel)):
-            for notation, binding_id in bindings:
-                keys.bind(KeySpec.parse(notation), lambda _e, act=action: self._key(act), binding_id=binding_id,
-                          intent=binding_id, allow_when_text_input=True)  # fmt: skip
+        self._bind_keys(field, single_line)
         on_focus_change(field.text, on_lost=lambda _change: self.leave())
-        if look is not None:
-            on_text_modified(field.text, lambda _text: self._place())
+        on_text_modified(field.text, lambda _text: self._on_typed())
+        on_resize(frame, lambda _event: self._follow_field())
         field.text.focus_set()
         field.text.mark_set("insert", "end")
+        self._suggest, self._taken = suggest, None
+        if original is None:
+            self._show_suggestions()
+
+    def _bind_keys(self, field: WrappedTextField, single_line: bool) -> None:
+        """Bind the field's keys (module docstring); one that finds nothing to do goes on to the text."""
+
+        def enter() -> bool:
+            """Take the marked suggestion, else end a single line, else start a new one."""
+            if self._suggestions.accept():
+                return True
+            if single_line:
+                self.commit()
+            return single_line
+
+        def escape() -> bool:
+            """Close the list, or without one the editor."""
+            if self._suggestions.visible:
+                self._suggestions.hide()
+            else:
+                self.cancel()
+            return True
+
+        def commit() -> bool:
+            """End the text as it stands."""
+            self.commit()
+            return True
+
+        keys = WidgetShortcutBinder(field.text)
+        actions: tuple[tuple[str, str, Callable[[], bool]], ...] = (
+            ("Ctrl+Enter", "commit", commit),
+            ("Enter", "enter", enter),
+            ("Escape", "escape", escape),
+            ("Up", "suggestion_up", lambda: self._suggestions.move(-1)),
+            ("Down", "suggestion_down", lambda: self._suggestions.move(1)),
+        )
+        for notation, name, action in actions:
+            binding_id = f"bw_gui.canvas_text.{name}"
+            keys.bind(
+                KeySpec.parse(notation), lambda _event, act=action: EventResult.HANDLED if act() else None,
+                binding_id=binding_id, intent=binding_id, allow_when_text_input=True,
+            )
 
     def _dress(self, field: WrappedTextField, look: CanvasTextLook) -> tkfont.Font:
         """Give the field the look of its page text; returns the font it is measured with."""
@@ -232,11 +286,46 @@ class CanvasTextEditor:
         self._box = box
         self._place()
 
-    @staticmethod
-    def _key(action: Callable[[], None]) -> EventResult:
-        """Run a key's action and consume the key."""
-        action()
-        return EventResult.HANDLED
+    # -- suggestions ---------------------------------------------------------------
+
+    def _on_typed(self) -> None:
+        """The text changed: a page text grows, and other suggestions fit."""
+        if self._field is None:
+            return
+        self._place()
+        self._show_suggestions()
+
+    def _show_suggestions(self) -> None:
+        """Show what fits the text below the field; nothing for a text that was just taken from the list."""
+        if self._field is None or self._suggest is None:
+            return
+        typed = self._field.get()
+        if typed == self._taken:
+            return
+        self._taken = None
+        text = self._field.text
+        self._canvas.update_idletasks()  # the field has its new size and place only then
+        if self._field is None:  # something that was waiting closed the editor
+            return
+        self._suggested_at = (int(text.winfo_rootx()), int(text.winfo_rooty()))
+        left, top = self._suggested_at
+        near = Rect(left, top, left + int(text.winfo_width()), top + int(text.winfo_height()))
+        self._suggestions.show(self._suggest(typed), near, width="compact")
+
+    def _take_suggestion(self, suggestion: Suggestion) -> None:
+        """Put the picked text into the field, where it can still be changed; nothing is reported yet."""
+        if self._field is None:
+            return
+        self._taken = str(suggestion.value).strip()
+        self._field.set(str(suggestion.value))
+        self._field.text.mark_set("insert", "end")
+
+    def _follow_field(self) -> None:
+        """The canvas was scrolled or laid out anew under an open list: close it, it would stay behind."""
+        if self._field is None or not self._suggestions.visible:
+            return
+        if (int(self._field.text.winfo_rootx()), int(self._field.text.winfo_rooty())) != self._suggested_at:
+            self._suggestions.hide()
 
     def leave(self) -> None:
         """The user leaves the editor (focus loss, or another editor opens): close it in any case.
@@ -298,7 +387,8 @@ class CanvasTextEditor:
         """Forget everything first, then remove the widgets: destroying them fires focus events that must find it closed."""
         frame, window, target = self._frame, self._window, self._target
         self._frame, self._field, self._error, self._window, self._target = None, None, None, None, None
-        self._validate, self._on_done, self._font, self._original = None, None, None, None
+        self._validate, self._on_done, self._font, self._original, self._suggest = None, None, None, None, None
+        self._suggestions.hide()
         if window is not None:
             self._canvas.delete(window)
         if frame is not None:

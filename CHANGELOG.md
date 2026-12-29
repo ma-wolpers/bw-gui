@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **`CanvasTextEditor.open(suggest=...)`: whole texts to pick from while writing on a canvas** (`docs/CANVAS_TEXT_EDITOR_CONTRACT.md`, "Suggestions"). The program answers what fits the typed text, the editor owns the list and its keys: arrows mark, Enter takes only a marked one, Escape closes the list first and the text after that. Without `suggest` nothing changes.
 - **`SuggestionPopup`: suggestions beside a text field** (`bw_gui.widgets`, `docs/SUGGESTION_POPUP_CONTRACT.md`), taken over from Blattwerk's editor: list, explanation of the marked row, three widths. The focus stays in the text field, the program's key table calls `move`, `accept` and `hide`, and `visible` is the only answer to "is it open". `caret_rect(text)` says where the caret is on the screen.
 - **`show_context_menu(widget, items, at)`: the menu of a right click** (`bw_gui.menu`, `docs/CONTEXT_MENU_CONTRACT.md`). The popups of the menu bar at a point of the screen: themed, with submenus, descriptions and keyboard. It closes before the command runs and gives the focus back; at most one menu is open, together with the menu bar. A menu item with a duplicate or invalid mnemonic now raises before anything opens or closes.
 - **`CustomMenuBar.open_popups` and `focus_watchdog_suspended()`**: what is open and "keep it open while the focus is elsewhere" as public access, for tests that so far reached into the bar's private fields.

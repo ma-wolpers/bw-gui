@@ -18,7 +18,7 @@ popup.show([Suggestion("Rechenweg fehlt")], caret_rect(text))
 
 **The focus stays in the text field**, also when the mouse is used. The list never has the keyboard (on Windows the window refuses activation, `runtime.platform.refuse_activation`). A field that commits when it loses the focus can therefore use it.
 
-**No keys.** The program's key table calls the commands:
+**No keys.** The program's key table calls the commands (for a text on a canvas `CanvasTextEditor` does it, `suggest=`):
 
 | Command | Returns |
 |---|---|
