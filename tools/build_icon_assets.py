@@ -101,6 +101,20 @@ def _pointer() -> Sdf:
     return polygon([(-4.2, -6.8), (-4.2, 5.2), (-1.4, 2.6), (0.5, 6.8), (2.7, 5.8), (0.9, 1.8), (4.8, 1.8)])
 
 
+def _layers() -> Sdf:
+    """Three sheets above each other: the same thing on every one of them."""
+    sheet = polygon([(0.0, -6.6), (6.4, -3.0), (0.0, 0.6), (-6.4, -3.0)])
+    below = [polyline([(-6.0, y), (0.0, y + 3.4), (6.0, y)], STROKE) for y in (0.2, 3.2)]
+    return union(sheet, *below)
+
+
+def _unlink() -> Sdf:
+    """The two halves of a chain, pulled apart."""
+    left = union(arc(-3.8, 0.0, 2.8, 90.0, 270.0, STROKE), *(polyline([(-3.8, y), (-1.9, y)], STROKE) for y in (-2.8, 2.8)))
+    slash = polyline([(1.5, -6.2), (-1.5, 6.2)], 0.6)
+    return union(left, transformed(left, MIRROR_X), slash)
+
+
 def icon_shapes() -> dict[str, Sdf]:
     """Every icon by name (the names ``bw_gui.theming._icons.ICON_NAMES`` offers)."""
     rotate_left = _rotate_left()
@@ -124,6 +138,8 @@ def icon_shapes() -> dict[str, Sdf]:
         "redo": transformed(undo, MIRROR_X),
         "pin": _pin(),
         "pointer": _pointer(),
+        "layers": _layers(),
+        "unlink": _unlink(),
     }
 
 
