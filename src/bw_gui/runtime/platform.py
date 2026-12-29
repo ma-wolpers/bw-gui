@@ -22,6 +22,44 @@ import sys
 import tkinter as tk
 
 
+def _native_window(window: tk.Misc):
+    """The handle of the native window *window* lies in; Tk's own id names only the content inside it (Windows only)."""
+    import ctypes
+
+    ga_root = 2
+    hwnd = ctypes.c_void_p(window.winfo_id())
+    try:
+        get_ancestor = ctypes.windll.user32.GetAncestor
+        get_ancestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        get_ancestor.restype = ctypes.c_void_p
+        return ctypes.c_void_p(get_ancestor(hwnd, ga_root) or hwnd.value)
+    except Exception:
+        return hwnd
+
+
+def refuse_activation(window: tk.Misc) -> None:
+    """Let a click into *window* leave the keyboard focus where it is, for lists beside a text field.
+
+    Windows normally activates the window that is clicked, and the text field would lose
+    the focus. The attribute stays on while the window is hidden and shown again. Without
+    effect on other systems.
+    """
+    if not sys.platform.startswith("win"):
+        return
+    try:
+        import ctypes
+
+        gwl_exstyle, ws_ex_noactivate = -20, 0x08000000
+        window.update_idletasks()
+        user32, hwnd = ctypes.windll.user32, _native_window(window)
+        user32.GetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        user32.SetWindowLongW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_long]
+        style = user32.GetWindowLongW(hwnd, gwl_exstyle)
+        user32.SetWindowLongW(hwnd, gwl_exstyle, style | ws_ex_noactivate)
+    except Exception:
+        pass
+
+
 def apply_window_chrome_theme(window: tk.Misc, prefer_dark: bool) -> None:
     """Set the Windows title bar and frame to dark or light mode.
 
@@ -54,17 +92,7 @@ def apply_window_chrome_theme(window: tk.Misc, prefer_dark: bool) -> None:
         window.update_idletasks()
 
         user32 = ctypes.windll.user32
-        hwnd = ctypes.c_void_p(window.winfo_id())
-
-        try:
-            ga_root = 2
-            user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-            user32.GetAncestor.restype = ctypes.c_void_p
-            root_hwnd = user32.GetAncestor(hwnd, ga_root)
-            if root_hwnd:
-                hwnd = ctypes.c_void_p(root_hwnd)
-        except Exception:
-            pass
+        hwnd = _native_window(window)
 
         dark_value = ctypes.c_int(1 if prefer_dark else 0)
         attr_size = ctypes.sizeof(dark_value)

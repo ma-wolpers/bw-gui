@@ -33,7 +33,7 @@ def bind_removable(widget: Any, tag: str, sequence: str, func: Callable[[Any], o
     def _remove() -> None:
         try:
             script = widget.tk.call("bind", tag, sequence)
-            lines = [line for line in str(script).split("\n") if funcid not in line]
+            lines = [line for line in str(script).split("\n") if line.strip() and funcid not in line]
             widget.tk.call("bind", tag, sequence, "\n".join(lines))
         except Exception:
             pass

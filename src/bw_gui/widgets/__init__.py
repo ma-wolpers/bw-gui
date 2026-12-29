@@ -20,6 +20,7 @@ from .scrollable_frame import ScrollableFrame
 from .scrollable_image_preview import ScrollableImagePreview
 from .segmented_buttons import SegmentedButtons, SegmentOption
 from .toggles import Checkbox, Switch
+from .suggestion_popup import Suggestion, SuggestionPopup, SuggestionWidth, caret_rect
 from .transform_frame import TransformFrame, corner_grips, end_grips, stretch_grips
 from .wrapped_text_field import WrappedTextField
 from .zoomable_doc_text import ZoomableDocText
@@ -55,6 +56,9 @@ __all__ = [
     "ScrollableImagePreview",
     "SegmentedButtons",
     "SegmentOption",
+    "Suggestion",
+    "SuggestionPopup",
+    "SuggestionWidth",
     "Switch",
     "TextRejection",
     "TextRun",
@@ -62,6 +66,7 @@ __all__ = [
     "TransformFrame",
     "WrappedTextField",
     "ZoomableDocText",
+    "caret_rect",
     "compute_contiguous_spans",
     "compute_flow_layout",
     "configure_doc_text_tags",

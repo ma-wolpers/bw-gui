@@ -33,6 +33,7 @@ from typing import Any, Callable
 from bw_gui.contracts.popup import POPUP_KIND_MODAL, PopupPolicy
 from bw_gui.contracts.subscription import Subscription
 
+from ._removable_bind import bind_removable
 from ._tk_identity import runtime_for
 
 __all__ = [
@@ -133,14 +134,22 @@ def register_overlay(
     category = OverlayCategory(category)
     if toplevel is None and category is not OverlayCategory.MODAL_DIALOG:
         raise ValueError("toplevel=None is only allowed for native modal invocations (MODAL_DIALOG)")
-    _entry, subscription = _stack(anchor).push(category, toplevel, policy, close)
-    if toplevel is not None:
+    _entry, registration = _stack(anchor).push(category, toplevel, policy, close)
+    if toplevel is None:
+        return registration
 
-        def _on_destroy(event: Any, *, _top: Any = toplevel) -> None:
-            if event.widget is _top:
-                subscription.remove()
+    def _on_destroy(event: Any) -> None:
+        if event.widget is toplevel:
+            registration.remove()
+            subscription._invalidate()
 
-        toplevel.bind("<Destroy>", _on_destroy, add="+")
+    def _remove() -> None:
+        """End the registration; a window that lives on (shown and hidden again) keeps no handler of it."""
+        registration.remove()
+        watch.remove()
+
+    watch = bind_removable(toplevel, str(toplevel), "<Destroy>", _on_destroy)
+    subscription = Subscription(_remove)
     return subscription
 
 
