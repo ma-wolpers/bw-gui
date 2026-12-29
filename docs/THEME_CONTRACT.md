@@ -113,6 +113,7 @@ One family in every program (`theming/_button_styles.py`, user decisions 2026-12
 | `Action.Primary/Warn/Danger/Success.TButton` | emphasis and warning colours |
 | `Dialog.TButton`, `Dialog.Action.<Intent>.TButton` | closing buttons of a dialog (OK, Abbrechen, Speichern): only the padding `(12, 5)` |
 | `Tile.TButton`, `SelectedTile.TButton` | one of several image buttons, and the selected one; a letter beside the image is small (`TOOL_BAR_CONTRACT.md`) |
+| `Row.Tile.TButton`, `Row.SelectedTile.TButton` | the same pair for buttons with a line of text below each other: text at the left |
 
 - Every style except `TButton` sets colours only (the tiles also a smaller font); padding, relief and border width come from `TButton` through ttk's style chain (`Dialog.Action.Primary.TButton` → `Action.Primary.TButton` → `TButton`).
 - Each intent maps `disabled` itself: ttk does not fall back to the parent's map for an option the child maps.

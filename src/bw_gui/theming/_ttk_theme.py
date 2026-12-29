@@ -60,7 +60,7 @@ def configure_ttk_theme(root: tk.Misc, theme_key: str | None = None) -> None:
         ``Action.Tinted.TButton`` (opt-in tint for buttons that open something),
         ``Action.Primary/Warn/Danger/Success.TButton``, the dialog size step
         ``Dialog.TButton``/``Dialog.Action.<Intent>.TButton`` and
-        ``Tile.TButton``, ``SelectedTile.TButton``.
+        ``Tile.TButton``, ``SelectedTile.TButton`` (``Row.*`` for lines of text).
 
     *Baseline* (``_ttk_baseline``, applied first)
         Root style ``.`` with every colour option, clam's state maps replaced, and

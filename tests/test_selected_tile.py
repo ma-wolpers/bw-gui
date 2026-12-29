@@ -44,3 +44,12 @@ def test_selecting_does_not_resize_the_button(top) -> None:
     button.configure(style="SelectedTile.TButton")
     top.update_idletasks()
     assert (button.winfo_reqwidth(), button.winfo_reqheight()) == size
+
+
+@pytest.mark.parametrize("name", ["Tile.TButton", "SelectedTile.TButton"])
+def test_a_row_looks_like_its_tile_with_the_text_at_the_left(top, name) -> None:
+    style = widgets.Style(top)
+    assert style.lookup(f"Row.{name}", "anchor") == "w"
+    for option in ("background", "bordercolor", "foreground"):
+        assert style.lookup(f"Row.{name}", option) == style.lookup(name, option)
+        assert style.lookup(f"Row.{name}", option, ["active"]) == style.lookup(name, option, ["active"])

@@ -32,7 +32,7 @@ from bw_gui.widgets import (
 
 LABEL_STYLES = ("TLabel", "Muted.TLabel", "Error.TLabel", "SectionTitle.TLabel", "SettingsHint.TLabel",
                 "Title.TLabel", "Status.TLabel")
-BUTTON_STYLES = ("TButton", "SelectedTile.TButton", "Action.Primary.TButton",
+BUTTON_STYLES = ("TButton", "SelectedTile.TButton", "Row.Tile.TButton", "Row.SelectedTile.TButton", "Action.Primary.TButton",
                  "Action.Warn.TButton", "Action.Danger.TButton", "Action.Success.TButton",
                  "Action.Tinted.TButton", "Dialog.TButton", "Dialog.Action.Primary.TButton",
                  "Segmented.TButton", "SegmentedActive.TButton")

@@ -12,6 +12,8 @@ One family, decided 2026-12-25 for all programs:
   back to ``Action.Primary.TButton``, then ``TButton``).
 - ``Tile.TButton`` and ``SelectedTile.TButton`` — one of several image buttons and the
   selected one of them (the tiles of a tool bar); a letter beside the image is small.
+- ``Row.Tile.TButton`` and ``Row.SelectedTile.TButton`` — the same pair for buttons with a
+  line of text below each other (a list in a drawer): the text begins at the left.
 - :func:`configure_tinted_button_style` — a program's own domain button (a colour that
   carries meaning, e.g. a lesson type), built on :func:`tinted_color`.
 
@@ -41,6 +43,9 @@ COMPACT_BUTTON_PADDING = (4, 2)
 
 TILE_FONT = ("Segoe UI", 8)
 """Font of the letter or the few characters on a tile."""
+
+ROW_FONT = ("Segoe UI", 9)
+"""Font of a line of text on a ``Row.*`` button."""
 
 
 def _intent_colours(theme: Mapping[str, str]) -> dict[str, tuple[str, str, str]]:
@@ -124,6 +129,8 @@ def _configure_tiles(style: ttk.Style, theme: Mapping[str, str]) -> None:
         lightcolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
         darkcolor=[("active", theme["accent_hover"]), ("pressed", theme["accent_hover"])],
     )
+    for name in ("Tile.TButton", "SelectedTile.TButton"):  # colours and states come through the style chain
+        style.configure(f"Row.{name}", font=ROW_FONT, anchor="w")
 
 
 def configure_tinted_button_style(
