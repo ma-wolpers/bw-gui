@@ -107,7 +107,7 @@ def measure_overlay(window: tk.Misc) -> Size:
 
 
 def apply_window_position(window: tk.Misc, position: Point) -> None:
-    """Move *window* to *position* (``+x+y`` only, size untouched).
+    """Move *window* to *position* (``+x+y`` only, size untouched); negative on a monitor left of or above the main one.
 
     Call before making the window visible to avoid flicker; calling it on a visible
     window is allowed and moves it.
@@ -121,7 +121,7 @@ def apply_window_position(window: tk.Misc, position: Point) -> None:
         exists = False
     if not exists:
         raise ValueError("apply_window_position: window has been destroyed")
-    window.geometry(f"{position.x:+d}{position.y:+d}")
+    window.geometry(f"+{position.x}+{position.y}")  # "+-37": Tk reads a bare "-37" as 37 px from the right edge
 
 
 def new_overlay_window(master: tk.Misc) -> tk.Toplevel:

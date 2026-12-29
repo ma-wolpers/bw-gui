@@ -80,6 +80,16 @@ def test_apply_window_position_sets_only_position(toplevel):
     assert toplevel.geometry().startswith("120x80")
 
 
+def test_a_negative_position_is_counted_from_the_left_and_top_of_the_main_screen(toplevel):
+    """On a monitor left of the main one; a bare ``-300`` would be 300 px from the right edge."""
+    toplevel.overrideredirect(True)
+    toplevel.geometry("120x80+0+0")
+    toplevel.update()
+    sp.apply_window_position(toplevel, Point(-300, -200))
+    toplevel.update()
+    assert (toplevel.winfo_rootx(), toplevel.winfo_rooty()) == (-300, -200)
+
+
 def test_apply_window_position_on_destroyed_window_raises(toplevel):
     toplevel.destroy()
     with pytest.raises(ValueError):
