@@ -64,7 +64,6 @@ class MenuPopupStack:
         theme_key: Callable[[], str | None],
         area: Callable[[], tk.Misc | None] = lambda: None,
         on_all_closed: Callable[[], None] = lambda: None,
-        gives_focus_back: bool = False,
     ) -> None:
         """Create an empty stack; ``watch.start()`` begins to watch for clicks elsewhere.
 
@@ -74,17 +73,11 @@ class MenuPopupStack:
                 (``None`` = the program's current theme).
             area: A widget outside the popups that still counts as the menu (the bar's strip).
             on_all_closed: Called after :meth:`close_all`, also if nothing was open.
-            gives_focus_back: The focus returns to the widget that had it, or stays where the
-                user clicked. Otherwise it goes to *root*.
-
-        BAUSTELLE(menue-fokus): the menu bar does not use ``gives_focus_back`` yet, so a click
-        into a text field while a menu is open closes the menu but takes the focus away again.
         """
         self.root = root
         self._theme_key = theme_key
         self._area = area
         self._on_all_closed = on_all_closed
-        self._gives_focus_back = gives_focus_back
         self._popups: list[tk.Toplevel] = []
         self.watch = MenuFocusWatch(
             root, is_open=lambda: bool(self._popups), contains=self.contains, close=self.close_all
@@ -167,10 +160,10 @@ class MenuPopupStack:
 
         Between two levels always ``root``: the menu goes on, and a text field that got the
         focus for a moment would take it for the user coming back. When the whole menu closes
-        and ``gives_focus_back`` is set, a widget outside the menu that has the focus keeps it
-        (the user clicked there), else the last one of the window gets it back.
+        a widget outside the menu that has the focus keeps it (the user clicked there), else the
+        last one of the window gets it back.
         """
-        if level > 0 or not self._gives_focus_back:
+        if level > 0:
             return self.root
         try:
             focused = self.root.focus_displayof()

@@ -23,7 +23,7 @@ class ContextMenu:
     def __init__(self, widget: tk.Misc) -> None:
         """Prepare a menu for the window *widget* lies in; :meth:`open` shows it."""
         self._stack = MenuPopupStack(
-            widget.winfo_toplevel(), theme_key=lambda: None, on_all_closed=self._on_closed, gives_focus_back=True
+            widget.winfo_toplevel(), theme_key=lambda: None, on_all_closed=self._on_closed
         )
         self._theme: Subscription | None = None
 

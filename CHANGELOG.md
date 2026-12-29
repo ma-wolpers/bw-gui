@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file.
 - **`release_focus_after_list(combobox)`** gives the keyboard focus back to the window whenever the combobox's list closes, also when the same entry or none was picked. For comboboxes that only navigate; without the call nothing changes (`docs/WIDGET_EVENTS_CONTRACT.md`, "Focus after a combobox list").
 
 ### Fixed
+- **The menu bar gives the keyboard focus back.** After a menu closes, the cursor is where it was before; a click into another field while a menu is open leaves the cursor in that field. Before, the focus always went to the window and typing went nowhere.
 - **Menus, tooltips and lists open at the right place on a monitor left of or above the main one.** `apply_window_position` wrote a negative position as `-300`, which Tk reads as 300 px from the right edge of the main screen; now `+-300`.
 - **A window that is hidden and shown again no longer collects handlers.** `register_overlay` now takes its `<Destroy>` handler away when the registration ends.
 - **The settings dialog's hint below a number field is German and comes from one place.** It said „integer | min=8 max=20“; now „Ganzzahl, 8 bis 20“ (`dialogs._settings_spec.field_hint_text`: „Ganzzahl“/„Dezimalzahl“, „8 bis 20“, „ab 8“ or „bis 20“, then the field's own `hint`). Apps pass only their own explanation in `SettingsFieldSpec.hint` and no longer repeat type or range (Blattwerk showed both).

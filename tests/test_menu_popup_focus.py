@@ -48,6 +48,41 @@ def test_popup_with_only_disabled_rows_takes_focus(bar):
         assert menu._popups.contains(focused[-1])  # the watchdog would keep it open
 
 
+def _entries(root) -> tuple[ui.Entry, ui.Entry]:
+    """Two text fields, the first with the focus."""
+    first, second = ui.Entry(root), ui.Entry(root)
+    first.pack()
+    second.pack()
+    root.update()
+    first.focus_set()
+    return first, second
+
+
+def test_closing_the_menu_gives_the_focus_back_also_after_changing_the_menu(bar, _shared_tk_root):
+    menu, anchor, _focused = bar
+    first, second = _entries(_shared_tk_root)
+    items = (MenuItem(type="command", label="Eins"),)
+    with menu.focus_watchdog_suspended():
+        menu.open_popup(anchor, items, 0, "datei")
+        menu.open_popup(anchor, items, 0, "ansicht")  # from one menu of the bar to the next
+        menu.close_popups_from_level(0)
+    assert _shared_tk_root.focus_lastfor() is first
+    first.destroy()
+    second.destroy()
+
+
+def test_a_click_into_another_field_leaves_the_focus_there(bar, _shared_tk_root, monkeypatch):
+    menu, anchor, _focused = bar
+    first, second = _entries(_shared_tk_root)
+    with menu.focus_watchdog_suspended():
+        menu.open_popup(anchor, (MenuItem(type="command", label="Eins"),), 0, "datei")
+        monkeypatch.setattr(tk.Misc, "focus_displayof", lambda _self: second)  # what Windows reports after the click
+        menu.close_popups_from_level(0)
+    assert _shared_tk_root.focus_lastfor() is second
+    first.destroy()
+    second.destroy()
+
+
 def test_escape_from_outside_goes_one_level_back_like_escape_inside(bar):
     """``close_topmost`` leaves no popup the bar still believes to be open."""
     menu, anchor, focused = bar
