@@ -69,7 +69,7 @@ After it closed under a resting pointer, hovering opens it again only once the p
 
 ## Toolbox
 
-`bar.open_toolbox(point, slot_keys, on_pick, title=...)` shows the tiles of several slots at a point, usually for a right click on the page. Neighbouring slots with one item share a row, a group starts a new one; own content is not shown there.
+`bar.open_toolbox(point, slot_keys, on_pick, title=..., fill=None)` shows the tiles of several slots at a point, usually for a right click on the page. Neighbouring slots with one item share a row, a group starts a new one. Own content is shown only with a `fill(slot_key, area)` of its own, because a click there means something else than in the drawer (set it here, not choose it); its widgets act for themselves and call `close_drawer()` first.
 
 - **It only reports.** `on_pick(key)` runs once, after the toolbox has closed; the model stays as it is. So the program can set a mark at the clicked place and keep the current tool.
 - Hidden slots are allowed: a command only the toolbox offers ("Einfügen") lives in a slot the program hides on the bar.

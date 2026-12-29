@@ -435,5 +435,16 @@ def test_neighbours_that_stand_alone_share_a_row_in_the_toolbox() -> None:
     from bw_gui.widgets.tool_bar._toolbox import _rows
 
     right = ToolSlot.single(ToolItem("right", "Richtig"))
-    rows = _rows((right, SLOTS[0], SLOTS[1], SLOTS[2], SLOTS[3]))
-    assert [[item.key for item in row] for row in rows] == [["right", "wrong"], ["line", "arrow", "larger"], ["undo"]]
+    slots = (right, SLOTS[0], SLOTS[1], SLOTS[2], SLOTS[3])
+    rows = _rows(slots, with_content=False)
+    assert [[item.key for item in row] for row, _own in rows] == [["right", "wrong"], ["line", "arrow", "larger"], ["undo"]]
+    assert [own for _row, own in _rows(slots, with_content=True)] == [None, None, "undo", "font"]
+
+
+def test_own_content_is_in_the_toolbox_only_with_a_fill_of_its_own(page) -> None:
+    _open_toolbox(page, "undo", "font")
+    assert page.told == []  # the fill of the drawers is not asked
+    filled: list[str] = []
+    page.bar.open_toolbox(Point(200, 150), ("wrong", "font", "undo"), lambda _key: None, title="Hier",
+                          fill=lambda key, area: (filled.append(key), widgets.Button(area, text=key).pack()))
+    assert filled == ["font", "undo"] and page.told == [] and page.bar._drawers.toolbox.tile("undo").winfo_exists()

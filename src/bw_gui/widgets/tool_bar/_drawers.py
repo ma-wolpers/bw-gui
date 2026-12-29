@@ -173,7 +173,14 @@ class Drawers:
 
     # -- the toolbox ----------------------------------------------------------------------------
 
-    def open_toolbox(self, at: Point, slot_keys: Iterable[str], title: str, on_pick: Callable[[str], object]) -> None:
+    def open_toolbox(
+        self,
+        at: Point,
+        slot_keys: Iterable[str],
+        title: str,
+        on_pick: Callable[[str], object],
+        fill: Callable[[str, Any], object] | None,
+    ) -> None:
         """Show the tiles of these slots at a point; see ``ToolBar.open_toolbox``."""
         self._cancel_rest()
         slots = tuple(self._tools.model.slot(key) for key in slot_keys)
@@ -184,7 +191,7 @@ class Drawers:
             on_pick(key)
 
         body = self._panel.open(
-            lambda parent: ToolboxBody(parent, self._tools, slots, title, pick),
+            lambda parent: ToolboxBody(parent, self._tools, slots, title, pick, fill),
             at,
             (Side.RIGHT, Side.LEFT),
             close_on_leave=False,
