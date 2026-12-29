@@ -1,5 +1,6 @@
 """Shared widget primitives."""
 
+from .button_rows import ButtonRow, ButtonRows
 from .canvas_text_editor import CanvasTextEditor, CanvasTextLook, TextRejection, TextValidator
 from .check_list import CheckList
 from .collapsible_section import CollapsibleSection
@@ -27,6 +28,8 @@ from .wrapped_text_field import WrappedTextField
 from .zoomable_doc_text import ZoomableDocText
 
 __all__ = [
+    "ButtonRow",
+    "ButtonRows",
     "BarSide",
     "CanvasTextEditor",
     "CanvasTextLook",

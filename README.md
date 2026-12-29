@@ -44,6 +44,7 @@ anti-pattern table, and API guidance.
 - Widgets: `ScrollableImagePreview` (width-fitted, vertically scrolling image preview)
 - Widgets: `CollapsibleSection` (LabelFrame with a ▾/▸ title-row toggle; content in `.content`)
 - Widgets: `ModulePanel` (scrolling side panel of collapsible modules; the user arranges them below each other, in two columns or as tabs - `docs/MODULE_PANEL_CONTRACT.md`)
+- Widgets: `ButtonRows` (a short list of lines to click, one of them highlighted)
 - Widgets: `SegmentedButtons` (row of toggle buttons, exactly one active - view modes, layouts, tabs)
 - Widgets: wrapped multiline text field with word-delete shortcuts
 - Shortcuts: shared label formatting helpers
