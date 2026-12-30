@@ -1,6 +1,6 @@
 # ModulePanel contract
 
-`bw_gui.widgets.ModulePanel` is a side panel made of collapsible modules. The user picks how the modules are arranged. It is meant for working panels with one core area and several tool areas, for example the correction panel of the Korrektor: "Bewerten" is the core, "Markierungen", "Auswahl" and "Supersymbol" are tools.
+`bw_gui.widgets.ModulePanel` is a side panel made of collapsible modules. The user picks how the modules are arranged. It is meant for working panels with one core area and several tool areas, for example the correction panel of the Korrektor: "Bewerten" is the core, "Supersymbol" is a tool (it offers no choice of layout).
 
 ## Building blocks
 
@@ -21,6 +21,8 @@
 | `columns` | Primary modules in the left column, tool modules in the right column, both columns the same width. With no tool or no primary module there is a single column. |
 | `tabs` | Primary modules on top. Below them is a tab row with one tab per tool, and below that only the chosen tool. The shown tool is always open: choosing a collapsed tool opens it, and a click on its arrow is ignored. |
 
+`layout_options` says which layouts the user may choose. With `()` there are no buttons and the modules are always stacked. A stored layout that is not offered becomes `stack`, so nobody is caught in a layout without a button to leave it. `select_layout` refuses such a layout with a `ValueError`.
+
 Modules never scroll on their own; the whole panel scrolls. A block whose height follows its content (for example `ZoomableDocText(fit_content=True)`) stays fully visible.
 
 ## State and callbacks
@@ -28,7 +30,7 @@ Modules never scroll on their own; the whole panel scrolls. A block whose height
 - `ModulePanelState(layout, collapsed, active_tab)` describes what the user arranged.
   - `collapsed` is a set of module keys.
   - `active_tab` is `None` for the first tool.
-  - `normalized()` turns an unknown stored layout into `stack`.
+  - `normalized()` turns an unknown stored layout into `stack`; the panel does the same with one it does not offer.
 - `on_change(state)` runs only after a **user action**:
   - a layout button,
   - the arrow or title of a module,

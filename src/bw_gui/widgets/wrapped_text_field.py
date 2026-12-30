@@ -32,7 +32,8 @@ class WrappedTextField:
 
     def __init__(self, master, *, initial: str = "", height: int = 3):
         self._container = widgets.Frame(master)
-        self.text = ui.Text(self._container, wrap="word", height=height, undo=True)
+        # The themed one-pixel ring instead of Tk's sunken border, whose dark edge no theme colours.
+        self.text = ui.Text(self._container, wrap="word", height=height, undo=True, relief="flat", borderwidth=0, highlightthickness=1)
         self.text.pack(fill="both", expand=True)
         # Word delete through the keyboard contract (Shift tolerated like the former Tk
         # <Control-BackSpace>/<Control-Delete>, which also fired with Shift held).
