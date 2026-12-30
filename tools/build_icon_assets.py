@@ -132,6 +132,7 @@ def icon_shapes() -> dict[str, Sdf]:
         "flip_vertical": transformed(flip_horizontal, SWAP_XY),
         "chevron_down": chevron_down,
         "chevron_right": transformed(chevron_down, SWAP_XY),
+        "chevron_left": transformed(transformed(chevron_down, SWAP_XY), MIRROR_X),
         "view_preview": _view_preview(),
         "view_editor": _view_editor(),
         "undo": undo,

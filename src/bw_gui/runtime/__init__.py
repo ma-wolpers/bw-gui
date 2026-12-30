@@ -29,6 +29,7 @@ from .selection import (
     on_treeview_select,
     treeview_selection,
 )
+from .window_icon import apply_window_icon, configure_process_identity
 from .widget_events import (
     event_in_toplevel,
     on_destroy,
@@ -100,4 +101,6 @@ __all__ = [
     "IDLE_AFTER_MS",
     "pending_preloads",
     "preload_when_idle",
+    "apply_window_icon",
+    "configure_process_identity",
 ]

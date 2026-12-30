@@ -191,6 +191,7 @@ re-exports the moved names, so import paths stay stable:
 | `contracts/screen_geometry.py` | pure screen geometry (monitor selection, overlay placement, clamping); no Tk |
 | `contracts/multicursor.py`, `multicursor_history.py`; `runtime/multicursor.py`, `multicursor_text.py`, `multicursor_view.py` | several cursors in a `Text`: pure model and cursor history, then Tk adapter, drawing and controller (`MULTICURSOR_CONTRACT.md`) |
 | `runtime/_win_monitors.py` | the only Win32 monitor-geometry adapter |
+| `runtime/window_icon.py` | the only adapter for a window's program symbol (Tk `iconbitmap` + WinAPI small/big icon) and the process's AppUserModelID; `BwBaseWindow(icon=)` / `ModuleHost(icon=)` call it, embedded modules never |
 | `runtime/clipboard.py` | the only clipboard adapter: `TextClipboard` protocol, `TkTextClipboard` (system clipboard), `MemoryTextClipboard` (tests never touch the real clipboard) |
 | `runtime/idle_preload.py` | optional warm-up (deferred imports) once the user is idle: one queue per interpreter on `user_idle_ms`, each key once, one task per check (`IDLE_PRELOAD_CONTRACT.md`) |
 | `runtime/window_geometry_memory.py` | „Fenstergröße merken“: `WindowGeometryMemory` (restore only a geometry visible on a monitor, debounced tracking, `flush`), `geometry_is_visible`; see `APPEARANCE_SETTINGS_CONTRACT.md` |

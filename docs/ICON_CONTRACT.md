@@ -18,7 +18,7 @@ HoverTooltip(rotate, "Links drehen")
 - `button_icon(button)` returns the icon shown (`None` = none).
 - On a canvas bw-gui's own widgets use `theming._icons.icon_image(widget, name, colour)` (e.g. the mirror arrows of `TransformFrame`): same images, the widget passes the theme colour and draws again after a theme switch. Not for programs.
 - Tiles of a tool bar name an icon with `TileFace(icon=...)` (`TOOL_BAR_CONTRACT.md`); they put `icon_images(button, name)`, the same picture per state, into their own.
-- `ICON_NAMES`: `layout_stack`, `layout_columns`, `layout_tabs`, `rotate_left`, `rotate_right`, `flip_horizontal`, `flip_vertical`, `chevron_down`, `chevron_right`, `view_preview`, `view_editor`, `undo`, `redo`, `pin`, `pointer`, `layers`, `unlink`.
+- `ICON_NAMES`: `layout_stack`, `layout_columns`, `layout_tabs`, `rotate_left`, `rotate_right`, `flip_horizontal`, `flip_vertical`, `chevron_down`, `chevron_right`, `chevron_left`, `view_preview`, `view_editor`, `undo`, `redo`, `pin`, `pointer`, `layers`, `unlink`.
 
 ## Rules (binding)
 

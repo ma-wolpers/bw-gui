@@ -34,6 +34,7 @@ one theme). App constructors stay unchanged.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Callable
 
 from bw_gui.menu import CustomMenuBar, MenuItem, section_spec
@@ -44,6 +45,7 @@ from bw_gui.theming._theme_manager import get_theme
 from ._module_slot import EmbeddedShell, MenuSink, ModuleSlot, building_slot
 from .app_shell import AppShellConfig, TkinterAppShell
 from .primitives import widgets
+from .window_icon import apply_window_icon
 from .root_host import TkRootHost
 
 
@@ -75,6 +77,7 @@ class BwBaseWindow(TkRootHost):
         on_close: Callable[[], bool | None] | None = None,
         start_maximized: bool = True,
         appearance: Mapping[str, object] | None = None,
+        icon: Path | None = None,
     ) -> None:
         """Initialise the window, menu bar, and content frame.
 
@@ -106,6 +109,9 @@ class BwBaseWindow(TkRootHost):
                 ``APPEARANCE_SETTINGS_CONTRACT.md``), theme intensity, text font and
                 reduce motion. The theme itself comes from ``theme_key``. Ignored embedded
                 (the host decides them).
+            icon:       The program's ``.ico`` (``runtime.window_icon.apply_window_icon``):
+                title bar, dialogs and taskbar. ``None`` keeps Tk's symbol. Ignored
+                embedded (the symbol is the host's, invariant 5).
         """
         slot = building_slot()
         if slot is None:
@@ -131,6 +137,7 @@ class BwBaseWindow(TkRootHost):
                 ),
                 on_close=on_close,
             )
+            apply_window_icon(self.tk_root, icon)
         else:
             super().__init__(slot.host.tk_root)
             self._module_slot = slot

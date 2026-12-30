@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, Callable
 
 from bw_gui.contracts import EventResult, KeySpec
@@ -47,6 +48,7 @@ from bw_gui.runtime._module_slot import SLOT_BUILT, SLOT_FAILED, SLOT_NEW, SLOTS
 from bw_gui.runtime._tk_identity import runtime_for
 from bw_gui.runtime.base_window import theme_menu_items
 from bw_gui.runtime.root_host import TkRootHost
+from bw_gui.runtime.window_icon import apply_window_icon
 from bw_gui.theming import DEFAULT_THEME
 from bw_gui.widgets.segmented_buttons import SegmentedButtons, SegmentOption
 
@@ -96,6 +98,7 @@ class ModuleHost(TkRootHost):
         on_open_settings: Callable[[], None] | None = None,
         on_close: Callable[[], bool | None] | None = None,
         retention_settings: Callable[[], Mapping[str, object]] | None = None,
+        icon: Path | None = None,
     ) -> None:
         """Create the root, shell, menu bar, module bar, module area and the host's switch keys.
 
@@ -121,6 +124,8 @@ class ModuleHost(TkRootHost):
             retention_settings: Returns the hub's stored values of the section „Löschfristen“; they
                              then count for every module (``RETENTION_CONTRACT.md``, invariant 6).
                              ``None`` leaves the setting to the modules.
+            icon:            The hub's ``.ico``, like ``BwBaseWindow(icon=...)``; the modules' own
+                             symbols never show (invariant 5).
         """
         super().__init__()
         self._on_open_settings = on_open_settings
@@ -146,6 +151,7 @@ class ModuleHost(TkRootHost):
                            theme_key=theme_key, start_maximized=start_maximized),
             on_close=self._modules_agree_to_close,
         )
+        apply_window_icon(self.tk_root, icon)
         self.menu_bar = CustomMenuBar(self.tk_root, self._host_definitions(), theme_key=theme_key)
         self.menu_bar.build()
         bar = widgets.Frame(self.tk_root, style="Toolbar.TFrame", padding=(8, 4))

@@ -49,7 +49,7 @@ __all__ = ["ICON_NAMES", "button_icon", "refresh_button_icon", "set_button_icon"
 ICON_ASSETS = AssetRoot(__file__, "../assets/icons")
 ICON_NAMES: tuple[str, ...] = (
     "layout_stack", "layout_columns", "layout_tabs", "rotate_left", "rotate_right", "flip_horizontal",
-    "flip_vertical", "chevron_down", "chevron_right", "view_preview", "view_editor", "undo", "redo", "pin", "pointer",
+    "flip_vertical", "chevron_down", "chevron_right", "chevron_left", "view_preview", "view_editor", "undo", "redo", "pin", "pointer",
     "layers", "unlink",
 )
 """Every drawn icon (the names ``tools/build_icon_assets.py`` renders)."""
