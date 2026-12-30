@@ -144,6 +144,10 @@ answers one of them.
   the window icon, the first placement on the screen and storing a theme choice as
   the app's own. Process-wide setup (e.g. the Windows AppUserModelID) moves into the
   app's standalone entry instead of being skipped behind this check (invariant 4).
+- Program symbol: `BwBaseWindow(icon=path)` shows it standalone and ignores it
+  embedded; `ModuleHost(icon=path)` shows the hub's. `configure_process_identity(id)`
+  (`runtime/window_icon.py`) belongs in the standalone entry (invariant 4), never in
+  a `gui_module`.
 - The module gate sits in `_ShortcutScope.handle` and the window/application
   `_peer_definitions`; the key channel is unchanged (`KEYBINDING_CONTRACT.md`, "Binders").
 - `theme_menu_items(active, select)` (`runtime/base_window.py`) is the one builder of
