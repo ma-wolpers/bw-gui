@@ -9,6 +9,8 @@ Contract: ``docs/MODULE_PANEL_CONTRACT.md``. In short:
   top row: ``stack`` (all modules one below the other), ``columns`` (primary
   modules left, tools right) and ``tabs`` (primary modules always on top, the
   tools share a tab row below them - only the chosen one is shown, expanded).
+  The program may offer fewer layouts; without any, the modules are stacked and
+  there are no buttons.
 * The whole panel scrolls (one ``ScrollableFrame``); modules never scroll on
   their own.
 * State = ``ModulePanelState(layout, collapsed, active_tab)``. ``on_change``
@@ -28,7 +30,7 @@ is drawn above an earlier one; ``tkraise`` keeps it so after every move).
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from bw_gui.runtime import widgets
 
@@ -90,16 +92,19 @@ class ModulePanel(widgets.Frame):
 
         Args:
             parent:         Parent widget.
-            state:          Initial (stored) state; ``None`` = all expanded, ``stack``.
+            state:          Initial (stored) state; ``None`` = all expanded, ``stack``. A layout that
+                            is not offered becomes ``stack``.
             on_change:      Receives the new state after each user action; raise to reject.
-            layout_options: ``(layout, label, tooltip)`` for the three layout buttons.
+            layout_options: The layouts the user may choose, ``(layout, label, tooltip)`` each;
+                            ``()`` = always ``stack``, without buttons.
             style:          ttk style of the panel surface (panel, scroll area, columns).
             **frame_kwargs: Further ``ttk.Frame`` options for the outer frame.
         """
         surface = {"style": style} if style else {}
         super().__init__(parent, **surface, **frame_kwargs)
         self._on_change = on_change
-        self._state = (state or ModulePanelState()).normalized()
+        self._offered = frozenset(option[0] for option in layout_options) & frozenset(LAYOUTS)
+        self._state = self._offered_state(state or ModulePanelState())
         self._modules: dict[str, CollapsibleSection] = {}
         self._primary: set[str] = set()
         self._hidden: set[str] = set()
@@ -110,7 +115,8 @@ class ModulePanel(widgets.Frame):
         self._layout_buttons = SegmentedButtons(
             self.top_row, options=layout_options, selected=self._state.layout, on_select=self.select_layout, button_width=3, **surface
         )
-        self._layout_buttons.pack(side="right")
+        if self._offered:
+            self._layout_buttons.pack(side="right")
         self.scroll = ScrollableFrame(self, **surface)
         self.scroll.pack(fill="both", expand=True, pady=(4, 0))
         content = self.scroll.content
@@ -163,13 +169,14 @@ class ModulePanel(widgets.Frame):
 
     def set_state(self, state: ModulePanelState) -> None:
         """Show ``state`` - **without** calling ``on_change`` (e.g. stored settings)."""
-        self._state = state.normalized()
-        self._layout_buttons.set_selected(self._state.layout)
+        self._state = self._offered_state(state)
+        if self._offered:
+            self._layout_buttons.set_selected(self._state.layout)
         self._apply()
 
     def select_layout(self, layout: str) -> None:
         """Switch the layout like a click on its button (``on_change``, rollback if it raises)."""
-        if layout not in LAYOUTS:
+        if layout not in self._offered:
             raise ValueError(f"unknown layout {layout!r}")
         self._change(ModulePanelState(layout, self._state.collapsed, self._state.active_tab))
 
@@ -180,6 +187,11 @@ class ModulePanel(widgets.Frame):
         self._change(ModulePanelState(self._state.layout, self._state.collapsed - {key}, key))
 
     # -- internals ------------------------------------------------------------------
+
+    def _offered_state(self, state: ModulePanelState) -> ModulePanelState:
+        """``state`` in a layout the user can also leave again: one that is not offered becomes ``stack``."""
+        state = state.normalized()
+        return state if state.layout in self._offered else replace(state, layout=LAYOUT_STACK)
 
     def _on_section_toggled(self, key: str, requested_collapsed: bool) -> None:
         """Arrow/title click of a module: record the new collapsed state (the section already shows it).

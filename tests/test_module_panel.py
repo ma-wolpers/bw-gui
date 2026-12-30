@@ -141,3 +141,15 @@ def test_segmented_buttons_style_the_active_one_and_report_only_real_changes(roo
     assert row.keys == ("c",) and row.selected is None
     with pytest.raises(ValueError):
         row.set_options([("x", "X", None), ("x", "Y", None)])
+
+
+def test_without_layouts_to_choose_the_modules_are_stacked_and_only_collapse(root):
+    panel, changes = _panel(root, layout_options=(), state=ModulePanelState(LAYOUT_TABS, frozenset({"marks"}), "tools"))
+    assert not panel._layout_buttons.winfo_ismapped() and panel.top_row.winfo_height() <= 1
+    assert panel.layout == LAYOUT_STACK and _shown(panel) == ["grade", "marks", "tools"] and panel.module("marks").collapsed
+    with pytest.raises(ValueError):
+        panel.select_layout(LAYOUT_COLUMNS)
+    panel.set_state(ModulePanelState(LAYOUT_COLUMNS, frozenset()))
+    assert panel.layout == LAYOUT_STACK and changes == []
+    panel._on_section_toggled("marks", True)
+    assert changes == [ModulePanelState(LAYOUT_STACK, frozenset({"marks"}))]
