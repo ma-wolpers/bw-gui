@@ -33,6 +33,8 @@ import sys
 import tkinter as tk
 from pathlib import Path
 
+from bw_gui.files import query as file_query
+
 __all__ = ["apply_window_icon", "configure_process_identity"]
 
 _IMAGE_ICON = 1
@@ -86,7 +88,7 @@ def apply_window_icon(window: tk.Misc, icon_path: Path | None) -> None:
         icon_path: The program's ``.ico`` (e.g. ``AssetRoot.path_for_library("app.ico")``);
             ``None`` or a missing file changes nothing.
     """
-    if not _is_windows() or icon_path is None or not Path(icon_path).is_file():
+    if not _is_windows() or icon_path is None or not file_query.is_file(icon_path):
         return
     try:
         window.iconbitmap(default=str(icon_path))
