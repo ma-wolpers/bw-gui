@@ -158,6 +158,16 @@ One family in every program (`theming/_button_styles.py`, user decisions 2026-12
   - Tk itself (`tk.call(w, "cget", "-style")`) holds the derived name;
   - widgets created with `tkinter.ttk` directly instead of `bw_gui.runtime.widgets` get no surface (the policy forbids it; the audit finds them).
 
+## Rows of a list
+
+A `ttk.Treeview` colours rows through tags, and a tag holds a fixed colour that would survive a theme switch. Programs therefore never call `tag_configure` with a colour, they call **`theme_tree_tags(tree, {tag: token})`** once (`theming/_tree_tags.py`):
+
+- Background = the token (soft ones for whole rows), text = `fg_primary` or the theme's readable ink on it.
+- A theme listener with the tree as owner sets the tags again after every switch and ends with the tree.
+- An unknown token raises `ValueError`. The selected row looks like every selected row.
+- Colour is never the only sign: the row's text says the same.
+- Guard: `tests/test_tree_tags.py` (every theme: token colour, 4.5:1, distinct from a plain row).
+
 ## Classic Tk widgets
 
 **No widget keeps Tk's system colours.** Classic Tk widgets (`ui.Frame`, `ui.PanedWindow`, `ui.Menu`, `ui.Label` …) have no ttk style; on their own they show the compiled-in system colours (on Windows `SystemButtonFace`, `SystemWindow` …). `theming/_classic_widgets.py` is the single source for their colours:

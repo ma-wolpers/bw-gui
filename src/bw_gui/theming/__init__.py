@@ -68,6 +68,7 @@ from ._text_font import (
     set_text_font,
     text_font_char_width,
 )
+from ._tree_tags import theme_tree_tags
 from ._widget_utils import (
     canvas_domain_fill,
     canvas_domain_outline,
@@ -114,6 +115,7 @@ __all__ = [
     "theme_label_tinted",
     "theme_widget_border",
     "theme_listbox",
+    "theme_tree_tags",
     # Shared font of classic Text widgets (settings choice + live switch)
     "set_text_font",
     "normalize_text_font_choice",

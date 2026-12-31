@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **`theme_tree_tags(tree, {tag: token})`: coloured rows in a list** (`docs/THEME_CONTRACT.md`, "Rows of a list"). The tags of a Treeview hold fixed colours; this sets them from theme tokens, picks readable text and follows every theme switch. Used by Korrektor's page list for new and doubled pages.
 - **The program symbol of a window: `BwBaseWindow(icon=...)` and `ModuleHost(icon=...)`** (`bw_gui.runtime.apply_window_icon`, `configure_process_identity`): the `.ico` shows in the title bar, in dialogs, in the taskbar and at Alt+Tab instead of the Python symbol. Embedded modules show the host's symbol. `configure_process_identity("Name.Desktop")` at the start of a program's own entry keeps its taskbar button apart from other Python programs. Programs used to carry their own copy of this code.
 - **Icon `chevron_left`**, the counterpart of `chevron_right`, for buttons that so far showed ◀ (missing from Segoe UI).
 - **`ModulePanel(layout_options=())`: a panel without a choice of layout** (`docs/MODULE_PANEL_CONTRACT.md`): no buttons, modules below each other, still collapsible. A stored layout that is not offered becomes `stack`. Without the argument nothing changes.
