@@ -78,6 +78,14 @@ _theme_intensity: str = DEFAULT_THEME_INTENSITY
 
 _current_theme_key: str = DEFAULT_THEME
 
+# ── Resolved-theme cache ────────────────────────────────────────────────────
+# ``get_theme`` is pure in (palette, intensity): the three resolution steps read
+# only constants besides those two. Widgets ask for the theme hundreds of times
+# per screen rebuild (Kursplaner: ~400 per course load, 37 % of its time), so the
+# result is kept per (theme key, intensity). ``register_theme`` clears it, the
+# intensity is part of the key; callers get a copy, never the cached dict.
+_resolved_themes: dict[tuple[str, str], dict[str, str]] = {}
+
 
 def set_theme_intensity(level: str) -> None:
     """Set the global accent intensity level for the current process.
@@ -364,6 +372,7 @@ def register_theme(theme_key: str, values: dict[str, str], *, append_order: bool
                       ``THEME_ORDER``, append it so the View menu includes it.
     """
     THEMES[theme_key] = dict(values)
+    _resolved_themes.clear()
     if append_order and theme_key not in THEME_ORDER:
         THEME_ORDER.append(theme_key)
 
@@ -402,15 +411,24 @@ def get_theme(theme_key: str | None = None) -> dict[str, str]:
        (text flips dark/white where the scaled background no longer reaches 4.5:1).
 
     Returns a new dict; the original palette in ``THEMES`` is never mutated.
+    The resolved theme is computed once per (theme, intensity) and cached;
+    every call still returns its own copy, so a caller may change it freely.
+    ``register_theme`` drops the cache. GRENZE: Changing a palette in
+    ``THEMES`` in place (instead of via ``register_theme``) is not seen while a
+    resolved copy is cached.
 
     When *theme_key* is ``None``, returns the globally tracked current theme
     (set by the most recent ``configure_ttk_theme`` call) rather than the static
     default.  Consumer code should not need to call this directly — use
     ``tinted_color`` or the widget utility helpers instead.
     """
-    key = _current_theme_key if theme_key is None else theme_key
-    base = _ensure_semantic_defaults(THEMES[normalize_theme_key(key)])
-    return _ensure_text_contrast(_apply_intensity(base))
+    key = normalize_theme_key(_current_theme_key if theme_key is None else theme_key)
+    cache_key = (key, _theme_intensity)
+    resolved = _resolved_themes.get(cache_key)
+    if resolved is None:
+        resolved = _ensure_text_contrast(_apply_intensity(_ensure_semantic_defaults(THEMES[key])))
+        _resolved_themes[cache_key] = resolved
+    return dict(resolved)
 
 
 def theme_contract_keys() -> tuple[str, ...]:

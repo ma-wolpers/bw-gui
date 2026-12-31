@@ -33,6 +33,8 @@ Every registered theme must define or derive these base keys:
 
 `get_theme(...)` guarantees all keys listed by `theme_contract_keys()`.
 
+Every call returns a new dict. The resolved theme is cached per (theme key, intensity): `register_theme` drops the cache, `set_theme_intensity` changes the key, so both are seen at once. Changing a palette in `THEMES` in place is not supported (GRENZE in `_theme_manager.get_theme`). Guard: `tests/test_theme_cache.py` (same result as computing it, own copy per call; red against a cache without copy, without intensity in the key, or kept across `register_theme`).
+
 This currently includes:
 
 - Base and structure: `label`, `bg_panel`, `panel_strong`, `secondary`, `secondary_soft`
